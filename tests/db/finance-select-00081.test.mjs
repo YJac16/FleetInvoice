@@ -34,6 +34,17 @@
  *     and supervisor; log_fuel_fillup masks money for dispatcher/supervisor but
  *     not for manager or the self driver; rollback-00086 restores it all.
  *
+ *   - 00103: list_fuel_fillup_amounts returns 0 rows to drivers (00086 driver
+ *     branch removed); log_fuel_fillup refuses a price from anyone but
+ *     owner/admin/manager and returns money nulled for them (self driver
+ *     included). rollback-00103 restores the 00086 bodies.
+ *   - 00104: direct client writes of trips manual_unit_price /
+ *     manual_price_area_key / reprice_on_next_sync are refused (manager too);
+ *     direct fuel_fillups unit_price / total_amount writes are refused for
+ *     non-admin/manager. rollback-00104 drops both triggers.
+ *   - 00105: sync_staff_trip_invoice_line is not executable by authenticated.
+ *     rollback-00105 restores the 00070 grant.
+ *
  *   - 00087: generate_weekly_fuel_invoice is CALLED as admin and manager with
  *     seeded fuel fills and succeeds (it raised 42702 period_end ambiguous);
  *     dispatcher/supervisor still refused; rollback-00087 restores the 00085
@@ -115,6 +126,10 @@ if (!process.env.SKIP_BOOTSTRAP) {
 // column grants replace. Hosted Supabase applies migrations after its default
 // grants, so re-apply 00086 here to get the hosted end state (idempotent).
 applyFile("supabase/migrations/00086_fuel_cost_finance_only.sql");
+// 00103 supersedes the 00086 RPC bodies; 00105 re-revokes the grant that the
+// bootstrap's broad GRANT EXECUTE re-opened. 00104 triggers are not grants.
+applyFile("supabase/migrations/00103_fuel_amounts_finance_only.sql");
+applyFile("supabase/migrations/00105_invoice_sync_service_role_only.sql");
 
 // Local harness only (same as tests/db/run-pr-a-waybill-rate.sh): invoker RPCs
 // such as upsert_company_with_trip_rate call auth.uid(); hosted Supabase
@@ -432,7 +447,7 @@ check("00086: dispatcher list_fuel_fillup_amounts returns 0 rows", fuelAmounts(U
 check("00086: supervisor list_fuel_fillup_amounts returns 0 rows", fuelAmounts(U.supervisor) === "0|0", fuelAmounts(U.supervisor));
 check("00086: manager list_fuel_fillup_amounts returns org rows", fuelAmounts(U.manager) === "2|1500.00", fuelAmounts(U.manager));
 check("00086: admin list_fuel_fillup_amounts returns org rows", fuelAmounts(U.admin) === "2|1500.00", fuelAmounts(U.admin));
-check("00086: driver list_fuel_fillup_amounts returns own rows only", fuelAmounts(U.driver) === "1|1000.00", fuelAmounts(U.driver));
+check("00103: driver list_fuel_fillup_amounts returns 0 rows (own rows too)", fuelAmounts(U.driver) === "0|0", fuelAmounts(U.driver));
 check("00086: company_manager list_fuel_fillup_amounts returns 0 rows", fuelAmounts(U.cm) === "0|0", fuelAmounts(U.cm));
 const anonAmounts = spawnSync(
   "psql",
@@ -448,18 +463,97 @@ const logFuel = (user, odo) =>
     `select (to_jsonb(public.log_fuel_fillup('${ORG}'::uuid, '${VEHICLE}'::uuid, ${odo}, 10, null, null, null, 30, null, null)))::text;`,
     { allowError: true }
   );
-for (const [who, user, odo] of [["dispatcher", U.dispatcher, 1100], ["supervisor", U.supervisor, 1200]]) {
-  const r = logFuel(user, odo);
+const logFuelNoPrice = (user, odo) =>
+  psqlAs(
+    user,
+    `select (to_jsonb(public.log_fuel_fillup('${ORG}'::uuid, '${VEHICLE}'::uuid, ${odo}, 10)))::text;`,
+    { allowError: true }
+  );
+const priceRefused = (r) => !r.ok && /only an admin or manager can record a fuel price/i.test(r.text);
+for (const [who, user, odo] of [["dispatcher", U.dispatcher, 1100], ["supervisor", U.supervisor, 1200], ["driver", U.driver, 1250]]) {
+  const withPrice = logFuel(user, odo);
+  check(`00103: ${who} log_fuel_fillup with a price is refused`, priceRefused(withPrice), withPrice.text.slice(0, 160));
+  const r = logFuelNoPrice(user, odo);
   const j = r.ok ? JSON.parse(r.out) : {};
-  check(`00086: ${who} log_fuel_fillup works, money masked`, r.ok && j.unit_price === null && j.total_amount === null && j.currency === null && Number(j.litres) === 10, r.text.slice(0, 160));
+  check(`00103: ${who} log_fuel_fillup without a price works, money null`, r.ok && j.unit_price === null && j.total_amount === null && j.currency === null && Number(j.litres) === 10, r.text.slice(0, 160));
+  check(`00103: ${who}-logged row stored without money`, psqlAdmin(`select coalesce(unit_price::text, 'null') || '|' || coalesce(total_amount::text, 'null') from public.fuel_fillups where odometer_km = ${odo} and organisation_id = '${ORG}'`) === "null|null");
 }
 const mgrLog = logFuel(U.manager, 1300);
 const mj = mgrLog.ok ? JSON.parse(mgrLog.out) : {};
 check("00086: manager log_fuel_fillup keeps money", mgrLog.ok && Number(mj.unit_price) === 30 && Number(mj.total_amount) === 300 && mj.currency === "ZAR", mgrLog.text.slice(0, 160));
-const drvLog = logFuel(U.driver, 1400);
-const dj = drvLog.ok ? JSON.parse(drvLog.out) : {};
-check("00086: self driver log_fuel_fillup keeps money", drvLog.ok && Number(dj.total_amount) === 300, drvLog.text.slice(0, 160));
-check("00086: dispatcher-logged row still stored with its money", psqlAdmin(`select total_amount::text from public.fuel_fillups where odometer_km = 1100 and organisation_id = '${ORG}'`) === "300.00");
+check("00103: manager-logged row stored with its money", psqlAdmin(`select total_amount::text from public.fuel_fillups where odometer_km = 1300 and organisation_id = '${ORG}'`) === "300.00");
+check("00103: driver list_fuel_fillup_amounts still 0 rows after logging", fuelAmounts(U.driver) === "0|0", fuelAmounts(U.driver));
+
+// ---------------------------------------------------------------------------
+// 00104: price / amount columns are not client-writable
+// ---------------------------------------------------------------------------
+const TRIP_104 = "f8100000-0000-4000-8000-000000000a01";
+psqlAdmin(`insert into public.trips (id, organisation_id, planned_start, planned_end, status, is_staff_transport, company_id, area_text)
+values ('${TRIP_104}', '${ORG}', timestamptz '2027-04-01 06:00:00+00', timestamptz '2027-04-01 07:00:00+00', 'planned', true, '${COMPANY}', 'Trigger test')
+on conflict (id) do nothing;`);
+const tripPriceRefused = (r) => !r.ok && /trip price columns can only be changed by staff billing actions/i.test(r.text);
+const TRIP_WRITES = {
+  "update manual_unit_price": `update public.trips set manual_unit_price = 1 where id = '${TRIP_104}';`,
+  "update manual_price_area_key": `update public.trips set manual_price_area_key = 'x' where id = '${TRIP_104}';`,
+  "update reprice_on_next_sync": `update public.trips set reprice_on_next_sync = true where id = '${TRIP_104}';`,
+  "insert with manual_unit_price": `insert into public.trips (organisation_id, planned_start, planned_end, status, is_staff_transport, company_id, area_text, manual_unit_price)
+    values ('${ORG}', timestamptz '2027-04-02 06:00:00+00', timestamptz '2027-04-02 07:00:00+00', 'planned', true, '${COMPANY}', 'Trigger test', 9);`,
+};
+for (const [who, id] of [["admin", U.admin], ["manager", U.manager], ["dispatcher", U.dispatcher], ["supervisor", U.supervisor]]) {
+  for (const [name, q] of Object.entries(TRIP_WRITES)) {
+    const r = psqlAs(id, q, { allowError: true });
+    check(`00104: ${who} direct trips ${name} is refused`, tripPriceRefused(r), r.text.slice(0, 160));
+  }
+}
+check("00104: supervisor can still update other trips columns", psqlAs(U.supervisor, `update public.trips set notes = 'ok' where id = '${TRIP_104}';`, { allowError: true }).ok);
+check(
+  "00104: owner-role (security definer path) can still set the trip price",
+  (() => { psqlAdmin(`update public.trips set manual_unit_price = 5 where id = '${TRIP_104}';`); return psqlAdmin(`select manual_unit_price::text from public.trips where id = '${TRIP_104}'`) === "5.00" || psqlAdmin(`select manual_unit_price::text from public.trips where id = '${TRIP_104}'`) === "5"; })()
+);
+psqlAdmin(`update public.trips set manual_unit_price = null where id = '${TRIP_104}';`);
+
+const fuelAmountRefused = (r) => !r.ok && /only an admin or manager can record a fuel price/i.test(r.text);
+const FUEL_ROW = psqlAdmin(`select id from public.fuel_fillups where organisation_id = '${ORG}' and odometer_km = 1000`);
+for (const [who, id] of [["dispatcher", U.dispatcher], ["supervisor", U.supervisor]]) {
+  const ins = psqlAs(id, `insert into public.fuel_fillups (organisation_id, vehicle_id, odometer_km, litres, unit_price) values ('${ORG}', '${VEHICLE2}', 5000, 10, 20);`, { allowError: true });
+  check(`00104: ${who} direct fuel insert with unit_price is refused`, fuelAmountRefused(ins), ins.text.slice(0, 160));
+  const upd = psqlAs(id, `update public.fuel_fillups set total_amount = 1 where id = '${FUEL_ROW}';`, { allowError: true });
+  check(`00104: ${who} direct fuel update of total_amount is refused`, fuelAmountRefused(upd), upd.text.slice(0, 160));
+}
+{
+  const drvPriced = psqlAs(U.driver, `insert into public.fuel_fillups (organisation_id, vehicle_id, driver_id, odometer_km, litres, total_amount) values ('${ORG}', '${VEHICLE}', '${DRIVER_ROW}', 5100, 10, 50);`, { allowError: true });
+  check("00104: driver direct fuel insert with total_amount is refused", fuelAmountRefused(drvPriced), drvPriced.text.slice(0, 160));
+  const drvPlain = psqlAs(U.driver, `insert into public.fuel_fillups (organisation_id, vehicle_id, driver_id, odometer_km, litres) values ('${ORG}', '${VEHICLE}', '${DRIVER_ROW}', 5100, 10);`, { allowError: true });
+  check("00104: driver direct fuel insert without money still works", drvPlain.ok, drvPlain.text.slice(0, 160));
+  const mgrUpd = psqlAs(U.manager, `update public.fuel_fillups set unit_price = 26 where id = '${FUEL_ROW}';`, { allowError: true });
+  check("00104: manager may still set unit_price directly", mgrUpd.ok, mgrUpd.text.slice(0, 160));
+  psqlAdmin(`update public.fuel_fillups set unit_price = 25 where id = '${FUEL_ROW}';
+    delete from public.fuel_fillups where organisation_id = '${ORG}' and odometer_km = 5100;`);
+}
+
+// ---------------------------------------------------------------------------
+// 00105: sync_staff_trip_invoice_line is service_role only
+// ---------------------------------------------------------------------------
+const syncDirect = (user) => psqlAs(user, `select public.sync_staff_trip_invoice_line('${TRIP_104}'::uuid);`, { allowError: true });
+for (const [who, id] of [["admin", U.admin], ["manager", U.manager], ["dispatcher", U.dispatcher], ["driver", U.driver]]) {
+  const r = syncDirect(id);
+  check(`00105: ${who} cannot execute sync_staff_trip_invoice_line`, !r.ok && /permission denied for function/i.test(r.text), r.text.slice(0, 160));
+}
+check(
+  "00105: service_role keeps EXECUTE",
+  psqlAdmin(`select has_function_privilege('service_role', 'public.sync_staff_trip_invoice_line(uuid,boolean)', 'execute')::text`) === "true"
+);
+check(
+  "00105: every security-definer caller's owner can still execute it",
+  psqlAdmin(`select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef and p.prosrc like '%sync_staff_trip_invoice_line(%' and p.proname <> 'sync_staff_trip_invoice_line' and not has_function_privilege(pg_get_userbyid(p.proowner), 'public.sync_staff_trip_invoice_line(uuid,boolean)', 'execute')`) === "0"
+);
+check(
+  "00105: the listed definer callers still reference it",
+  psqlAdmin(`select string_agg(proname, ',' order by proname) from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%sync_staff_trip_invoice_line(%' and proname <> 'sync_staff_trip_invoice_line'`) ===
+    "admin_create_staff_trip,approve_driver_trip,backfill_staff_waybill,clear_trip_billing_override,reject_driver_trip,set_staff_trip_status,set_trip_billing_override,update_staff_trip"
+);
+psqlAdmin(`delete from public.trips where id = '${TRIP_104}';`);
+
 const weekly = psqlAs(U.manager, `select count(*)::text from (select 1 from public.invoices where organisation_id = '${ORG}') t;`, { allowError: true });
 check("00086: invoices still readable by manager", weekly.ok);
 
@@ -514,6 +608,18 @@ function applyFile(rel) {
     { encoding: "utf8" }
   );
   check(`apply ${rel}`, res.status === 0, (res.stderr || res.stdout || "").slice(0, 200));
+}
+
+applyFile("supabase/rollback-00105.sql");
+check("rollback-00105: authenticated can execute sync_staff_trip_invoice_line again (00070)", psqlAdmin(`select has_function_privilege('authenticated', 'public.sync_staff_trip_invoice_line(uuid,boolean)', 'execute')::text`) === "true");
+applyFile("supabase/rollback-00104.sql");
+check("rollback-00104: both triggers are gone", psqlAdmin(`select count(*) from pg_trigger where tgname in ('trips_reject_direct_billing_price', 'fuel_fillups_reject_direct_amount')`) === "0");
+applyFile("supabase/rollback-00103.sql");
+check("rollback-00103: driver list_fuel_fillup_amounts returns own rows again (00086; seeded row + 1250 fill)", fuelAmounts(U.driver) === "2|1000.00", fuelAmounts(U.driver));
+{
+  const r = logFuel(U.dispatcher, 1350);
+  const j = r.ok ? JSON.parse(r.out) : {};
+  check("rollback-00103: dispatcher log_fuel_fillup with a price works again, masked (00086)", r.ok && j.total_amount === null, r.text.slice(0, 160));
 }
 
 applyFile("supabase/rollback-00086.sql");
@@ -579,6 +685,19 @@ applyFile("supabase/migrations/00086_fuel_cost_finance_only.sql");
 check("re-applied 00086: dispatcher cannot SELECT total_amount", permDenied(fuelDirect(U.dispatcher, "total_amount")));
 check("re-applied 00086: supervisor list_fuel_fillup_amounts empty", fuelAmounts(U.supervisor).startsWith("0|"));
 check("re-applied 00086: manager list_fuel_fillup_amounts returns rows", Number(fuelAmounts(U.manager).split("|")[0]) >= 2);
+applyFile("supabase/migrations/00103_fuel_amounts_finance_only.sql");
+applyFile("supabase/migrations/00104_price_columns_not_client_writable.sql");
+applyFile("supabase/migrations/00105_invoice_sync_service_role_only.sql");
+check("re-applied 00103: driver list_fuel_fillup_amounts empty", fuelAmounts(U.driver) === "0|0", fuelAmounts(U.driver));
+check("re-applied 00103: driver log_fuel_fillup with a price refused", priceRefused(logFuel(U.driver, 9000)));
+check("re-applied 00104: manager direct trips price write refused", (() => {
+  psqlAdmin(`insert into public.trips (id, organisation_id, planned_start, planned_end, status, is_staff_transport, company_id, area_text)
+    values ('${TRIP_104}', '${ORG}', timestamptz '2027-04-01 06:00:00+00', timestamptz '2027-04-01 07:00:00+00', 'planned', true, '${COMPANY}', 'Trigger test') on conflict (id) do nothing;`);
+  const r = psqlAs(U.manager, TRIP_WRITES["update manual_unit_price"], { allowError: true });
+  psqlAdmin(`delete from public.trips where id = '${TRIP_104}';`);
+  return tripPriceRefused(r);
+})());
+check("re-applied 00105: authenticated cannot execute sync_staff_trip_invoice_line", psqlAdmin(`select has_function_privilege('authenticated', 'public.sync_staff_trip_invoice_line(uuid,boolean)', 'execute')::text`) === "false");
 
 checkWeeklyFuel("re-applied 00087");
 

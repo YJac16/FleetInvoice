@@ -65,7 +65,14 @@ describe("00086 fuel cost is finance only", () => {
         /public\.is_platform_owner\(\)\s+or public\.has_org_role_names\(\s*p_organisation_id,\s*array\['organisation_admin', 'manager'\]\s*\) then\s+return query[\s\S]*?f\.organisation_id = p_organisation_id\s+and f\.deleted_at is null;/
       );
     });
-    it("gives non-dispatcher/supervisor drivers own rows only, everyone else none", () => {
+    // 00086 file content as shipped. The driver branch is removed by 00103
+    // (migration-00103-00105-price-blockers.test.ts); assert that here too.
+    it("00086 had a driver own-rows branch that 00103 removes", () => {
+      const latest = fn(strip(read("supabase/migrations/00103_fuel_amounts_finance_only.sql")), "list_fuel_fillup_amounts");
+      expect(latest).not.toMatch(/current_driver_id/);
+      expect(latest.match(/return query/g)).toHaveLength(1);
+    });
+    it("(00086 as shipped) gives non-dispatcher/supervisor drivers own rows only, everyone else none", () => {
       expect(body).toMatch(
         /elsif not public\.has_org_role_names\(\s*p_organisation_id,\s*array\['dispatcher', 'supervisor'\]\s*\) then[\s\S]*?f\.driver_id = public\.current_driver_id\(p_organisation_id\);/
       );
@@ -87,7 +94,12 @@ describe("00086 fuel cost is finance only", () => {
         .replace(/\s*if not \(\s*public\.is_platform_owner\(\)[\s\S]*?end if;\n\n(?=\s*return row;)/, "\n");
       expect(stripped.replace(/\s+/g, " ")).toBe(original.replace(/\s+/g, " "));
     });
-    it("masks money for non-finance, non-self-driver callers before returning", () => {
+    it("00103 supersedes the self-driver exception: drivers never get money back or persist a price", () => {
+      const latest = fn(strip(read("supabase/migrations/00103_fuel_amounts_finance_only.sql")), "log_fuel_fillup");
+      expect(latest).toMatch(/if not is_finance then\s+row\.unit_price := null;/);
+      expect(latest).toMatch(/if p_unit_price is not null and not is_finance then\s+raise exception/);
+    });
+    it("(00086 as shipped) masks money for non-finance, non-self-driver callers before returning", () => {
       expect(body).toMatch(
         /if not \(\s*public\.is_platform_owner\(\)\s+or public\.has_org_role_names\(\s*p_organisation_id,\s*array\['organisation_admin', 'manager'\]\s*\)\s+or is_self_driver\s*\) then\s+row\.unit_price := null;\s+row\.total_amount := null;\s+row\.currency := null;\s+end if;\s+return row;/
       );
