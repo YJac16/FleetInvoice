@@ -26,7 +26,9 @@ type FuelAmountRow = {
 };
 
 /**
- * Money columns for the fill-ups the caller may price. Uses the 00086 RPC.
+ * Money columns for the fill-ups the caller may price. Uses the 00086 RPC
+ * (00103: admin/manager/platform owner only; drivers and dispatcher/supervisor
+ * get no rows).
  * Deploy order is app first, then 00086: until 00086 is applied the RPC does
  * not exist (PGRST202 / 42883) but the money columns are still selectable, so
  * fall back to reading them directly (RLS still applies). If they are not
@@ -100,6 +102,11 @@ export type LogFuelFillupInput = {
   notes?: string | null;
 };
 
+/**
+ * unitPrice is admin/manager/owner only: log_fuel_fillup (00103) refuses it
+ * from anyone else and never returns money to them. The driver page does not
+ * send it.
+ */
 export async function logFuelFillup(
   input: LogFuelFillupInput
 ): Promise<FuelFillup> {
