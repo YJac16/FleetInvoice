@@ -20,7 +20,11 @@
 --   and supervisor off all finance data, so SELECT here is organisation_admin
 --   and manager only (plus platform owner). PR #76 also allowed dispatcher
 --   and "anyone who can see one of the driver's invoices"; both are dropped.
---   Writes go only through set_driver_invoice_print_override (org admins).
+--   Writes go only through set_driver_invoice_print_override: organisation_admin
+--   of the driver's org, plus the platform owner (has_org_role_names returns
+--   true for the platform owner, as everywhere else in this schema).
+--   When a banking block is present, account_name and account_number are
+--   required (non-blank strings) so a half-filled account can never print.
 --   The audit row records which blocks changed, never the values.
 -- Rollback: supabase/rollback-00106.sql
 -- =============================================================================
@@ -126,6 +130,13 @@ begin
       raise exception 'Override block % must be a JSON object', v_key;
     end if;
   end loop;
+
+  if p_settings ? 'banking' and (
+       coalesce(btrim(p_settings #>> '{banking,account_name}'), '') = ''
+    or coalesce(btrim(p_settings #>> '{banking,account_number}'), '') = ''
+  ) then
+    raise exception 'Banking requires account_name and account_number';
+  end if;
 
   insert into public.driver_invoice_print_overrides as o
     (driver_id, organisation_id, settings, updated_by)

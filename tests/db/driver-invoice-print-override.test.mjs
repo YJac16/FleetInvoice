@@ -62,7 +62,10 @@ const users = {
   freddyLogin: u(15),
   zainLogin: u(16),
   otherAdmin: u(17),
+  companyManager: u(18),
+  platformOwner: u(19),
 };
+const deletedDriver = "d7200000-0000-4000-8000-000000000203";
 const freddy = "d7200000-0000-4000-8000-000000000201";
 const zain = "d7200000-0000-4000-8000-000000000202";
 const companyId = "d7200000-0000-4000-8000-000000000301";
@@ -130,8 +133,15 @@ insert into public.organisation_members (organisation_id, user_id, role, status)
   ('${ORG}', '${users.supervisor}', 'supervisor', 'active'),
   ('${ORG}', '${users.freddyLogin}', 'driver', 'active'),
   ('${ORG}', '${users.zainLogin}', 'driver', 'active'),
+  ('${ORG}', '${users.companyManager}', 'company_manager', 'active'),
   ('${OTHER_ORG}', '${users.otherAdmin}', 'organisation_admin', 'active')
 on conflict do nothing;
+insert into public.profiles (id, email, full_name, is_platform_owner)
+values ('${users.platformOwner}', 'platformOwner@override.test', 'Platform Owner', true)
+on conflict (id) do update set is_platform_owner = true;
+insert into public.drivers (id, organisation_id, full_name, status, deleted_at)
+values ('${deletedDriver}', '${ORG}', 'Deleted Driver', 'inactive', now())
+on conflict (id) do nothing;
 insert into public.drivers (id, organisation_id, profile_id, full_name, status) values
   ('${freddy}', '${ORG}', '${users.freddyLogin}', 'Freddy', 'active'),
   ('${zain}', '${ORG}', '${users.zainLogin}', 'Zain', 'active')
@@ -143,10 +153,10 @@ values ('${ORG}', '${companyId}', '${freddy}', date '2026-11-16', date '2026-11-
 `);
 
 const override = JSON.stringify({
-  contact: { name: "Demo Mansur Logistics" },
+  contact: { name: "Demo Override Logistics" },
   banking: {
     bank: "DEMO-NEDBANK",
-    account_name: "Demo Mansur Logistics",
+    account_name: "Demo Override Logistics",
     account_number: "DEMO-ACC-3003",
     branch_code: "DEMO-BR-3",
     account_type: "Current Account",
@@ -165,21 +175,40 @@ const stored = () =>
   psqlAdmin(`select coalesce(settings #>> '{banking,account_name}', '') from public.driver_invoice_print_overrides where driver_id = '${freddy}'`);
 
 // Writes
-for (const who of ["manager", "dispatcher", "supervisor", "freddyLogin", "zainLogin", "otherAdmin"]) {
+for (const who of ["manager", "dispatcher", "supervisor", "freddyLogin", "zainLogin", "companyManager"]) {
   const r = setOverride(users[who], freddy, override);
-  check(`${who} cannot set override`, !r.ok && /Only organisation admins|Driver not found/.test(r.text), r.text);
+  check(`${who} cannot set override`, !r.ok && /Only organisation admins can set a driver invoice override/.test(r.text), r.text);
 }
+// Another org's admin cannot even see the driver's org rows through the RPC lookup.
+const crossOrg = setOverride(users.otherAdmin, freddy, override);
+check("other org admin cannot set override", !crossOrg.ok && /Only organisation admins can set a driver invoice override/.test(crossOrg.text), crossOrg.text);
 check("nothing written by non-admins", stored() === "");
 
 const set = setOverride(users.admin, freddy, override);
 check("org admin sets override", set.ok, set.text);
-check("override stored", stored() === "Demo Mansur Logistics", stored());
+check("override stored", stored() === "Demo Override Logistics", stored());
+
+// Banking needs account_name AND account_number.
+for (const [label, banking] of [
+  ["no account number", { account_name: "Demo Override Logistics" }],
+  ["no account name", { account_number: "DEMO-ACC-3003" }],
+  ["blank account number", { account_name: "Demo Override Logistics", account_number: "  " }],
+  ["empty banking block", {}],
+]) {
+  const r = setOverride(users.admin, freddy, JSON.stringify({ banking }));
+  check(`rejects banking with ${label}`, !r.ok && /Banking requires account_name and account_number/.test(r.text), r.text);
+}
+check("override unchanged after invalid banking", stored() === "Demo Override Logistics");
+
+// Soft-deleted driver
+const gone = setOverride(users.admin, deletedDriver, override);
+check("cannot set override for a soft-deleted driver", !gone.ok && /Driver not found/.test(gone.text), gone.text);
 
 const bad = setOverride(users.admin, freddy, JSON.stringify({ driver_label: "X" }));
 check("rejects unsupported block", !bad.ok && /Unsupported override block/.test(bad.text), bad.text);
 const badShape = setOverride(users.admin, freddy, JSON.stringify({ banking: "x" }));
 check("rejects non-object block", !badShape.ok && /must be a JSON object/.test(badShape.text), badShape.text);
-check("override unchanged after rejected writes", stored() === "Demo Mansur Logistics");
+check("override unchanged after rejected writes", stored() === "Demo Override Logistics");
 
 const direct = psqlAs(
   users.admin,
@@ -190,7 +219,7 @@ const direct = psqlAs(
 check(
   "no direct update even for admin",
   ((direct.ok && direct.out === "") || /permission denied/.test(direct.text)) &&
-    stored() === "Demo Mansur Logistics",
+    stored() === "Demo Override Logistics",
   direct.text
 );
 const directInsert = psqlAs(
@@ -207,6 +236,8 @@ check("supervisor cannot read override (finance)", visibleCount(users.supervisor
 check("Freddy's own driver login cannot read", visibleCount(users.freddyLogin) === "0");
 check("other driver (Zain) cannot read", visibleCount(users.zainLogin) === "0");
 check("other org admin cannot read", visibleCount(users.otherAdmin) === "0");
+check("company_manager cannot read override", visibleCount(users.companyManager) === "0", visibleCount(users.companyManager));
+check("platform owner reads override", visibleCount(users.platformOwner) === "1", visibleCount(users.platformOwner));
 
 // Audit carries no banking values
 const audit = psqlAdmin(
@@ -215,9 +246,18 @@ const audit = psqlAdmin(
 check("audit row written", /blocks/.test(audit), audit);
 check("audit has no account number", !/DEMO-ACC-3003|DEMO-BR-3/.test(audit), audit);
 
-// Clear
+// Clear: null, and {} (empty Save in the UI)
 const cleared = setOverride(users.admin, freddy, null);
-check("admin clears override", cleared.ok && stored() === "", cleared.text);
+check("admin clears override with null", cleared.ok && stored() === "", cleared.text);
+check("admin re-sets override", setOverride(users.admin, freddy, override).ok && stored() === "Demo Override Logistics");
+const clearedEmpty = setOverride(users.admin, freddy, "{}");
+check("admin clears override with {}", clearedEmpty.ok && stored() === "", clearedEmpty.text);
+
+// Platform owner can write via the RPC (has_org_role_names includes the platform owner).
+const ownerSet = setOverride(users.platformOwner, freddy, override);
+check("platform owner can set override via RPC", ownerSet.ok && stored() === "Demo Override Logistics", ownerSet.text);
+const ownerClear = setOverride(users.platformOwner, freddy, null);
+check("platform owner can clear override via RPC", ownerClear.ok && stored() === "", ownerClear.text);
 
 if (failed) {
   console.error("driver-invoice-print-override: FAILED");

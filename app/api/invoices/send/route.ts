@@ -99,13 +99,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: orgError.message }, { status: 500 });
   }
 
-  const driverOverride = invoice.driver_id
-    ? await fetchDriverInvoicePrintOverride(
+  // Never fall back to org banking when the override cannot be read.
+  let driverOverride: Awaited<
+    ReturnType<typeof fetchDriverInvoicePrintOverride>
+  > = null;
+  if (invoice.driver_id) {
+    try {
+      driverOverride = await fetchDriverInvoicePrintOverride(
         supabase as unknown as OverrideClient,
         organisationId,
         invoice.driver_id
-      )
-    : null;
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : (error as { message?: string } | null)?.message ??
+            "Could not load driver invoice issuer";
+      return NextResponse.json({ error: message }, { status: 500 });
+    }
+  }
 
   const printSettings = resolveInvoicePrintSettings(
     {

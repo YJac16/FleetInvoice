@@ -261,6 +261,13 @@ export function parseDriverInvoicePrintOverride(
   return Object.keys(result).length > 0 ? result : null;
 }
 
+/** The org's normal header name, never its bank account name. */
+function orgHeaderName(base: InvoicePrintSettings, organisationName: string): string {
+  const supplierName = base.supplier?.name?.trim();
+  if (supplierName && supplierName !== organisationName) return supplierName;
+  return base.contact?.name?.trim() || supplierName || organisationName;
+}
+
 /**
  * Applies a driver's override on top of the org print settings.
  *
@@ -275,7 +282,8 @@ export function parseDriverInvoicePrintOverride(
  */
 export function applyDriverInvoicePrintOverride(
   base: InvoicePrintSettings,
-  override: DriverInvoicePrintOverride | null | undefined
+  override: DriverInvoicePrintOverride | null | undefined,
+  organisationName = ""
 ): InvoicePrintSettings {
   if (!override) return base;
 
@@ -295,10 +303,14 @@ export function applyDriverInvoicePrintOverride(
       : undefined;
 
   if (ovContact || ovSupplier) {
+    // Issuer name: override supplier, else override contact, else the override's
+    // own account name (only when the override carries banking), else the org's
+    // normal header name. The org's bank account name is never borrowed.
     const issuerName =
       ovSupplier?.name?.trim() ||
       ovContact?.name?.trim() ||
-      next.banking?.account_name?.trim() ||
+      override.banking?.account_name?.trim() ||
+      orgHeaderName(base, organisationName) ||
       undefined;
     next.supplier = {
       name: issuerName,
@@ -324,6 +336,7 @@ export function resolveInvoicePrintSettings(
 ): InvoicePrintSettings {
   return applyDriverInvoicePrintOverride(
     parseInvoicePrintSettings(organisation),
-    driverOverride
+    driverOverride,
+    organisation.name
   );
 }

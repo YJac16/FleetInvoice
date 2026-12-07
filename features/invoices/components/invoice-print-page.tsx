@@ -75,6 +75,7 @@ export function InvoicePrintPage({
         : ["driver-invoice-print-override", "none"],
     queryFn: () => getDriverInvoicePrintOverride(organisationId!, driverId!),
     enabled: Boolean(organisationId && driverId) && canView,
+    retry: false,
   });
 
   const linesQuery = useQuery({
@@ -114,6 +115,22 @@ export function InvoicePrintPage({
     return (
       <div className="p-6">
         <LoadingSkeleton rows={8} />
+      </div>
+    );
+  }
+
+  // Never print with org banking when the driver override could not be read:
+  // that could put the wrong party's account on the invoice.
+  if (driverOverrideQuery.isError) {
+    return (
+      <div className="space-y-4 p-6">
+        <EmptyState
+          title="Could not load invoice issuer"
+          description="The driver's invoice issuer details could not be loaded, so this invoice cannot be printed. Try again, or contact an administrator."
+        />
+        <Link href={backHref} className="text-sm underline">
+          Back to invoices
+        </Link>
       </div>
     );
   }

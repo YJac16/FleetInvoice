@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { FormDialog } from "@/components/forms/form-dialog";
@@ -12,6 +12,7 @@ import {
   buildDriverInvoicePrintOverride,
   overrideToIssuerForm,
   EMPTY_ISSUER_FORM,
+  validateIssuerForm,
   type IssuerForm,
 } from "@/features/drivers/lib/invoice-issuer-form";
 import {
@@ -30,13 +31,13 @@ type Props = {
 
 const SECTIONS: Array<{
   title: string;
-  fields: Array<{ key: keyof IssuerForm; label: string; placeholder?: string }>;
+  fields: Array<{ key: keyof IssuerForm; label: string; placeholder?: string; multiline?: boolean }>;
 }> = [
   {
     title: "Supplier (letterhead)",
     fields: [
       { key: "supplier_name", label: "Issuer name" },
-      { key: "supplier_address", label: "Address lines", placeholder: "One line per comma" },
+      { key: "supplier_address", label: "Address lines", placeholder: "One address line per row", multiline: true },
       { key: "supplier_phone", label: "Phone" },
       { key: "supplier_email", label: "Email" },
     ],
@@ -78,17 +79,35 @@ export function DriverInvoiceIssuerDialog({ open, onOpenChange, organisationId, 
     enabled: open && Boolean(driver),
   });
 
+  // Load the form once per open (and per driver), not on every refetch, so
+  // background refetches never overwrite what the admin is typing.
+  const loadedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (open) setForm(overrideToIssuerForm(overrideQuery.data ?? null));
-  }, [open, overrideQuery.data]);
+    if (!open || !driver) {
+      loadedFor.current = null;
+      return;
+    }
+    if (loadedFor.current === driver.id) return;
+    if (overrideQuery.isSuccess && !overrideQuery.isFetching) {
+      loadedFor.current = driver.id;
+      setForm(overrideToIssuerForm(overrideQuery.data ?? null));
+    }
+  }, [open, driver, overrideQuery.isSuccess, overrideQuery.isFetching, overrideQuery.data]);
 
   const saveMutation = useMutation({
-    mutationFn: async (clear: boolean) => {
-      if (!driver) return;
-      await setDriverInvoicePrintOverride(driver.id, clear ? null : buildDriverInvoicePrintOverride(form));
+    mutationFn: async (clear: boolean): Promise<boolean> => {
+      if (!driver) return clear;
+      const settings = clear ? null : buildDriverInvoicePrintOverride(form);
+      if (settings) {
+        const invalid = validateIssuerForm(form);
+        if (invalid) throw new Error(invalid);
+      }
+      await setDriverInvoicePrintOverride(driver.id, settings);
+      // An empty Save clears the override.
+      return settings === null;
     },
-    onSuccess: async (_data, clear) => {
-      toast.success(clear ? "Invoice issuer cleared" : "Invoice issuer saved");
+    onSuccess: async (cleared) => {
+      toast.success(cleared ? "Invoice issuer cleared" : "Invoice issuer saved");
       await queryClient.invalidateQueries({ queryKey: ["driver-invoice-print-override", organisationId] });
       onOpenChange(false);
     },
@@ -137,13 +156,24 @@ export function DriverInvoiceIssuerDialog({ open, onOpenChange, organisationId, 
             return (
               <div key={field.key} className="space-y-1">
                 <Label htmlFor={inputId}>{field.label}</Label>
-                <Input
-                  id={inputId}
-                  value={form[field.key]}
-                  placeholder={field.placeholder}
-                  autoComplete="off"
-                  onChange={(event) => setForm((prev) => ({ ...prev, [field.key]: event.target.value }))}
-                />
+                {field.multiline ? (
+                  <textarea
+                    id={inputId}
+                    rows={3}
+                    className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
+                    value={form[field.key]}
+                    placeholder={field.placeholder}
+                    onChange={(event) => setForm((prev) => ({ ...prev, [field.key]: event.target.value }))}
+                  />
+                ) : (
+                  <Input
+                    id={inputId}
+                    value={form[field.key]}
+                    placeholder={field.placeholder}
+                    autoComplete="off"
+                    onChange={(event) => setForm((prev) => ({ ...prev, [field.key]: event.target.value }))}
+                  />
+                )}
               </div>
             );
           })}
