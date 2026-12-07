@@ -1,58 +1,128 @@
-# GO.md
+# GO.md — Per-driver invoice print override (main / live candidate)
 
-Fix the Claude Code review blockers on PR #87, on this branch only (`fix/driver-price-leak-main`). Commit and push here. Do not open a new PR, do not merge, do not undraft, and do not run anything against a remote DB.
+This file replaces the leftover PR #87 `GO.md` that is still on `main`. Ignore that old brief.
 
-New migrations MUST be numbered 00103, 00104, 00105… because demo already uses 00088–00102. Each new migration needs `begin;`/`commit;`, idempotence where possible, and a matching `supabase/rollback-00103.sql` (and so on).
 
-Do not touch rate card values, 00076, PR #83, or the Freddy override (00089). Drivers never see prices anywhere. Invoices show no flight numbers.
+Do GO.md. You are Claude Code. **Build this yourself.** Do not ask Engineering to write the feature. Commit on this branch, open a **DRAFT** PR into `main`, and **do not merge**.
 
-## Facts already verified on this branch (do not rediscover, do not fight them)
+This branch was cut from `main` @ `c9d4db20549e12b552620ae2319de06e9af0c274` (Live: driver price leak + finance role isolation, #87, 2 Dec 2026). The old branch `feat/driver-invoice-print-override` and draft PR #76 are closed, unmerged, and stale (base `25a2ded`, migration number `00072`). Do not push to that branch and do not reopen #76.
 
-### B1 — fuel amounts
-- Latest RPCs: `supabase/migrations/00086_fuel_cost_finance_only.sql`.
-  - `list_fuel_fillup_amounts` still has a driver branch: the `elsif not has_org_role_names(..., ['dispatcher','supervisor'])` path returns the caller's own rows via `current_driver_id`. Remove that branch. Only `is_platform_owner()` or `has_org_role_names(p_organisation_id, ['organisation_admin','manager'])` may receive rows. Everyone else (including drivers): no rows.
-  - `log_fuel_fillup` currently stores `p_unit_price`, returns the row, and only nulls money for callers who are neither finance nor the self-driver. Change it so non-admin/manager/owner callers cannot persist amounts, and the returned row never includes amounts for drivers (null `unit_price`, `total_amount`, `currency`). Admin/manager/owner may still pass and receive amounts.
-- Driver UI: `features/fuel/components/driver-fuel-page.tsx`. It still has a "Unit price (optional)" field and passes `unitPrice` into `logFuelFillup`. Remove the unit price input and any amount display. Drivers log litres, odometer, station/receipt and notes only; copy should say admin/manager add the price later. Keep `unit_price` on `features/fuel/schemas/fuel-fillup.ts` for the admin page (`features/fuel/components/fuel-fillups-page.tsx`).
-- Client service: `services/fuel-fillups.service.ts` (`FUEL_FILLUP_SAFE_COLUMNS`, `list_fuel_fillup_amounts`, `logFuelFillup`). Do not `select *` on `fuel_fillups`.
-- Leave `generate_weekly_fuel_invoice` alone (already admin/manager since 00085).
-- Update `tests/unit/migration-00086-fuel-cost.test.ts` (it currently asserts the driver branch and the self-driver return mask). Extend or add tests for the new behaviour.
+## Goal
 
-### B2 — dispatcher/supervisor must not write prices
-- `trips_update` was last defined in `supabase/migrations/00004_phase3_routes_scheduling.sql` and was never replaced. It still allows `organisation_admin`, `manager`, `dispatcher`, `supervisor` (and platform owner) to UPDATE every trips column, including `manual_unit_price`, `manual_price_area_key`, `reprice_on_next_sync`. 00079 only revoked SELECT on the two price columns.
-- Port the trigger from `cursor/invoice-sync-auth-c383` `supabase/migrations/00071_invoice_sync_auth.sql`: `trips_reject_direct_billing_price`, BEFORE INSERT OR UPDATE, block changes to those three columns when `current_user in ('authenticated','anon','authenticator')`. Do not add an admin/manager client exception. Admin/manager set prices via SECURITY DEFINER `update_staff_trip` (`p_unit_price` / `p_apply_unit_price` in `services/staff-trips.service.ts`); those RPCs run as owner and must keep working, as must service_role.
-- `fuel_fillups_insert` / `fuel_fillups_update` were last defined in `supabase/migrations/00007_phase5_fuel_and_invoices.sql` and were never replaced. Insert allows owner, admin, manager, dispatcher, supervisor, or the self-driver (so a direct insert can still set `unit_price` / `total_amount`). Update allows owner plus those four staff roles.
-- Restrict fuel amount writes: add a trigger in the same spirit as 00071 so a non-admin/manager/owner authenticated caller cannot set or change `unit_price` or `total_amount`. Drivers can still insert fill-ups with those columns null. Because `log_fuel_fillup` is SECURITY DEFINER (owner bypasses a `current_user` check), the function itself must refuse or null `p_unit_price` for non-finance callers — the trigger alone is not enough.
+Invoice print today on `main` / live fyx reads **only** `organisations.settings.invoice_print` (see `parseInvoicePrintSettings` in `features/invoices/lib/invoice-print-settings.ts`). Freddy is in Fadia Org with Shaheed and Zain, but his invoices must print with Mansur Jacobs' header and ABSA account ending **0332**. Finance currently hand-swaps Fadia Org's settings every Monday, prints Freddy, then restores Shaheed's banking (`/workspace/goops-invoices/WEEKLY-INVOICE-RUNBOOK.md` Freddy rules).
 
-### B3 — `sync_staff_trip_invoice_line` auth
-- Latest body on this branch is 00070 (`supabase/migrations/00070_route_price_templates.sql`). 00055 revoked EXECUTE from `public, anon, authenticated` and granted `service_role` only. **00070 then re-granted it to `authenticated`** (revoke public/anon, grant authenticated). That is the live hole.
-- There are no TypeScript `.rpc("sync_staff_trip_invoice_line")` callers. It is not in `scripts/db/00060-client-rpc-allowlist.mjs` `AUTHENTICATED_CLIENT_RPCS`.
-- Server-side SECURITY DEFINER callers still invoke it with the end-user's `auth.uid()`. Latest on this branch:
-  - `set_staff_trip_status` (00025) ← `end_staff_trip`, `cancel_staff_trip`, `start_staff_trip` (00080)
-  - `update_staff_trip`, `approve_driver_trip`, `reject_driver_trip` (00080)
-  - `admin_create_staff_trip` (00070)
-  - `backfill_staff_waybill` (00059)
-  - `set_trip_billing_override`, `clear_trip_billing_override` (00063)
-- Port `00071_invoice_sync_auth.sql` from `cursor/invoice-sync-auth-c383` as a new number: keep that file's inner auth check (platform owner, org admin/manager/dispatcher/supervisor; assigned driver may sync but not `p_remove`; `auth.uid()` null covers service_role / definer owners), then `revoke all … from public, anon, authenticated` and `grant execute … to service_role`.
-- **Do not tighten the inner check to admin/manager only.** That would break driver `end_staff_trip` invoice-line creation and dispatcher/supervisor cancel (`p_remove` via `set_staff_trip_status`). The fix is the revoke. Confirm the listed RPCs still compile and call it.
-- Put the trips trigger in the B2 migration, not twice.
+Fix: a driver may optionally hold its own invoice header name and banking. Print uses the driver's override when set, otherwise the org settings as today, so Shaheed, Zain, Paulin and Yaseen print exactly as now. Admins can edit the override on the driver page. Drivers never see invoices or prices.
 
-## Nits
-- `supabase/migrations/00079_hide_trip_prices_from_drivers.sql`: wrap in `begin;`/`commit;`. Add a prominent do-not-rerun-after-00084 guard comment — 00079's `rate_cards_select` still includes `dispatcher`; 00084 dropped dispatcher. Re-running 00079 after 00084 would restore dispatcher SELECT on rate cards. Also `revoke select on table public.trips from anon` (today it only revokes `authenticated`). Update `supabase/rollback-00079.sql` and `tests/unit/migration-00079-hide-trip-prices.test.ts` to match.
-- `lib/auth/invoice-access.ts`: `has_org_role_names` allowed list is still `organisation_admin`, `manager`, `dispatcher`. Make it admin/manager only (keep `is_platform_owner()`). Update `tests/unit/invoice-access.test.ts` to assert that list and that a dispatcher is rejected.
-- `features/driver-portal/components/staff-trip-card.tsx`: remove the `showRate` prop, the `R{STAFF_TRANSPORT_FLAT_RATE_ZAR}` render, and the constant import. No caller passes `showRate`. Leave `STAFF_TRANSPORT_FLAT_RATE_ZAR` in `lib/constants.ts`.
-- `features/reports/lib/report-kinds.ts`: the comment is stale. After 00081 / the permissions change, dispatcher and supervisor both lack `invoices:view`, so both lose the commercial report. Dispatcher does not "see invoices only". Rewrite the comment to match the code (`invoices:view` / `payroll:view` only; no role names that are now wrong).
+## Hard rules
 
-## Suggested migration split
-- 00103: B1 — replace `list_fuel_fillup_amounts` and `log_fuel_fillup` (00086 successors).
-- 00104: B2 — trips billing-price trigger (from 00071) + fuel amount write trigger; `log_fuel_fillup` amount refusal can live here or in 00103, but not only in the trigger.
-- 00105: B3 — 00071's `sync_staff_trip_invoice_line` body + revoke/grant. Do not duplicate the trips trigger.
+- No merge, no prod deploy, no domain, no live fyx write, no `supabase db push`.
+- Live DB is `fyxyajsugvhjgukzhlkc` only. Never touch `tggxnvombexvxblsntsm` or KhayrCape.
+- **Do not apply this migration to goops-demo** (`afeeqbcwwpquqjeowksa`). Demo already has `00089_driver_invoice_print_override` applied (25 Nov 2026) and the objects already exist.
+- **Do not apply anything to live fyx.** Engineering has separate live steps for Yaseen.
+- Never invent banking or contact details. Never hardcode real or demo account numbers in repo code, tests, seeds, logs, or the PR body. Tests use obviously fake values only (`DEMO-*`, `…0002`, `…3003`, etc.).
+- Never print a full account number. Mask as `…0332` / `…0256` if you must mention live accounts.
+- Do not touch rate cards or `/workspace/goops-invoices/PRICING-REFERENCE.md`.
+- Do not read `/workspace/finance/` or `/workspace/personal/`.
+- Drivers never see invoices or prices (live rule, #87). Do not weaken 00077/00079/00080/00081/00084/00085/00103–00105.
+- No Cursor / Codex implementation route; you are the builder.
 
-## Verify
-- `tsc --noEmit`
-- `npm test`
-- lint
-- Add or extend tests for B1–B3 (SQL text tests in the 00086/00079/00085 style are fine; also cover invoice-access and the driver fuel page / staff-trip-card UI).
-- Update the PR #87 description with the new migration files, the apply order (app first, then 00077, 79, 80, 81, 84, 85, 86, 87, then the new ones in order), and the rollback filenames. Do not merge or undraft.
+## Port, do not invent
 
-## End with a summary
-The commits, the new migration files, the test results, and anything you could not do.
+The feature already exists on the **`demo`** branch (`490b8daeb2bb717a8fdd0295b7f0011e232a0e4a`, production of https://demo.goops.co.za) as migration **`00089_driver_invoice_print_override`**. Port that implementation onto this `main`-based branch. Prefer `demo` @ `490b8da` over the stale PR #76 / `00072` code.
+
+Port these (adapt paths/names to 00106):
+
+- `supabase/migrations/00089_driver_invoice_print_override.sql` → **`supabase/migrations/00106_driver_invoice_print_override.sql`**
+- `supabase/rollback-00089.sql` → **`supabase/rollback-00106.sql`**
+- `features/invoices/lib/driver-invoice-print-override.ts`
+- Driver-override helpers already on demo in `features/invoices/lib/invoice-print-settings.ts`: `parseDriverInvoicePrintOverride`, `applyDriverInvoicePrintOverride`
+- `services/driver-invoice-print-override.service.ts`
+- `features/invoices/components/invoice-print-page.tsx` (load override, pass through `resolveInvoicePrintSettings` / `applyDriverInvoicePrintOverride`)
+- Invoice email path if demo already uses the override issuer name (PR #76's third commit; confirm it is still on `demo` and port that too)
+- `features/drivers/components/driver-invoice-issuer-dialog.tsx` plus the **Invoice issuer** item on `features/drivers/components/drivers-page.tsx` (org admin + `invoices:manage` only)
+- `tests/unit/driver-invoice-print-override.test.ts`
+- `tests/db/driver-invoice-print-override.test.mjs` (and the npm script that runs it; rename any `00072` / `00089` script tag to `00106`)
+
+### Do **not** port from demo onto main
+
+- `00088` owner columns, `00090`–`00092` Jacobs / source-org seeds, `00073`–`00076` maintenance/entitlements, or any other demo-only migration.
+- `parseOwnerInvoicePrintOverride` / `settings.invoice_print.owners.{yaseen|fadia}` and `invoices.owner_tag` print layer. Those depend on 00088, which is **not** on `main`. On this branch the resolver is:
+
+  **driver override > org `settings.invoice_print`**
+
+  No owner-tag middle layer. If you copy `resolveInvoicePrintSettings` from demo, strip the owner-block step so it does not assume `owner_tag` or `settings.invoice_print.owners`.
+
+## Migration 00106
+
+`main` already has `00077`, `00079`–`00081`, `00084`–`00087`, `00103`–`00105`. Next number is **00106**. Do not reuse `00072` (PR #76) or `00089` (already in goops-demo history).
+
+If `docs/migrations/SKIPPED.md` exists on this branch after the port, record that `00072` and `00089` must not be applied on fyx (00072 never landed; 00089 is demo-only and 00106 is the live number). If a later demo→main merge would introduce `00089`, it must be skipped on fyx because 00106 already creates the same objects.
+
+Shape (keep the demo 00089 design; do not put banking on `public.drivers` — `drivers_select` is visible to supervisors and the driver):
+
+- New table `public.driver_invoice_print_overrides` (`driver_id` PK → `drivers`, `organisation_id`, `settings jsonb` object, timestamps, `updated_by`).
+- `settings` mirrors org `invoice_print` blocks: `{ supplier?, contact?, banking? }` with the same keys (`name`, `address_lines`, `phone`, `email` / `bank`, `account_name`, `account_number`, `branch_code`, `account_type`).
+- RLS enabled. No insert/update/delete policies; writes only through `set_driver_invoice_print_override(p_driver_id, p_settings)` SECURITY DEFINER, `search_path = pg_catalog, public`, org **organisation_admin** only, anon revoked. `null` or `{}` clears the row (fallback to org). Audit logs block names only, never banking values (`driver.invoice_print_override.set` / `.cleared`).
+- SELECT policy: **platform owner, or `organisation_admin` / `manager` of that org**. This is the 00089 security change vs PR #76: do **not** give dispatcher or supervisor SELECT (main already has 00081/00084/00085 finance isolation). Drivers, employees, and company managers must not read the table. Do not add a "can see one of this driver's invoices" subquery if 00089 already dropped it — stay aligned with 00089.
+- App print: if the table is missing (`42P01` / `PGRST205`), fall back to org settings so a deploy before the migration still prints. Permission errors (`42501`) must **not** silently fall back to org banking.
+- Resolver fallback is **per block, not per field** (`applyDriverInvoicePrintOverride`): an override banking block fully replaces org banking; an override supplier or contact replaces the issuer/letterhead. Never mix two parties' account name and account number. Driver label, REG NO, and filename stay as they are today.
+- Idempotent SQL (`create table if not exists`, `create or replace function`) is fine, but **still do not apply 00106 on goops-demo**.
+- Include `supabase/rollback-00106.sql` (drop function + table, IF EXISTS, no CASCADE onto `drivers` / `organisations`).
+
+## Admin UI
+
+On the drivers page, org admins with `invoices:manage` get an **Invoice issuer** action that opens the existing dialog (port it). Managers may see the override (SELECT) but must not write it (RPC is admin-only). Drivers never see this action or the banking fields. No hardcoded banking in the form; it loads and saves via the RPC / service.
+
+## Tests
+
+Keep and adapt the existing unit tests. They must cover:
+
+- No override → org letterhead and banking unchanged (Zain / org fallback).
+- Override present → issuer and banking are the override party's (Freddy-style); nothing of the org party leaks.
+- No mixing of banking fields across parties.
+- Per-block fallback when the override omits a block.
+- Driver label and vehicle reg stay on the org/trip path.
+- Fetch returns null when the table is missing; permission errors are not swallowed.
+
+Add or keep a local Postgres RLS test: admin can set/read; manager can read but not set; dispatcher / driver / employee cannot read or write; driver role cannot see prices or invoices (existing #87 tests must still pass).
+
+Use fake names and fake banks only in tests (e.g. "Demo Mansur Logistics" / `DEMO-NEDBANK` / last4 `3003` vs org "Demo Fadia Org Accounts" / last4 `0002`). Do not use real Mansur or Shaheed account numbers.
+
+`npm run lint`, `npx tsc --noEmit`, `npm test`, plus the 00106 DB/RLS script. Fix anything you break.
+
+## Demo preview and seed (goops-demo only, fake data)
+
+| | |
+|---|---|
+| App (current production) | https://demo.goops.co.za (also `goops-demo.vercel.app`) |
+| Vercel project | `goops-demo` (`prj_A5Mx8nYZF4jpQbsyWmSGSiK2uyDT`), production branch **`demo`** |
+| Demo DB | `afeeqbcwwpquqjeowksa` (connector `user-Supabase`). Fake data only. Nothing paid. |
+| Live app (do not use for this work) | `workops` / https://goops.co.za — production env is live fyx |
+
+**Already true on goops-demo / 00089:**
+
+- Jacobs Org and Demo Fadia Org have fake drivers `Freddy Demo` and `Zain Demo`.
+- `Freddy Demo` has a driver override: contact/account name "Demo Mansur Logistics", bank `DEMO-NEDBANK`, account last4 `3003`.
+- `Zain Demo` has **no** override, so print falls back to the org (`Demo Fadia Org Accounts` last4 `0002` on the source org, or `Jacobs Org Accounts` last4 `0900` on the copy).
+- These are FAKE. Real Mansur details are for the live step only and must not be seeded into demo.
+
+If you need a preview of **this** branch (the main port) against the demo DB:
+
+1. Do **not** test on a `workops` PR preview. `workops` is the live project. A PR into `main` may auto-preview there. Do not log into that preview and do not point it at fyx.
+2. If the ported app code is behaviour-identical to `demo` @ `490b8da`, Engineering will use the existing https://demo.goops.co.za prints as the demo proof. You do not need a second deploy.
+3. If you must change print behaviour vs current demo, cherry-pick **only the TypeScript/UI/test commits** onto a new branch cut from `demo` (e.g. `feat/driver-invoice-print-override-00106-demo-preview`) and open a **separate DRAFT PR into `demo`**. Do not add `00106` to the `demo` branch (00089 already created the objects). That PR is how the `goops-demo` Vercel project builds a preview on `afeeqbcwwpquqjeowksa`.
+4. Do not merge the demo preview PR, do not apply 00106 to afeeq, and do not change demo seed banking to real accounts.
+
+## PR
+
+- One DRAFT PR, **base `main`**, head this branch.
+- Title along the lines of: `Per-driver invoice print override (00106)`.
+- Body: what it does, that it is a port of demo 00089 (not a rewrite), that 00106 is **not** applied on demo or fyx, that workops previews must not be used for QA, link to #76 as superseded, and "Do not merge or apply on fyx without Yaseen's go."
+- You may delete this `GO.md` in a follow-up commit on the same branch before opening the PR, or leave it; either is fine.
+- Report: lint / tsc / tests, the draft PR URL, and whether a demo-preview PR was needed.
+
+## Out of scope
+
+- Applying migrations to any remote DB.
+- Writing Freddy's live override (Engineering has a chmod 600 SQL file for Yaseen).
+- Rate cards, weekly invoice entry, renaming Lee Freddy, Google Wallet, or ignore-builds work on the `workops` project.
