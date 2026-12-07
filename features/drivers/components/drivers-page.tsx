@@ -11,6 +11,7 @@ import { ComplianceExpiryBadge } from "@/features/compliance/components/complian
 import { PRDP_SHORT_LABEL } from "@/features/compliance/lib/prdp-label";
 import { DriverCaptureForm } from "@/features/drivers/components/driver-capture-form";
 import { useComplianceScanAssist } from "@/hooks/use-compliance-scan-assist";
+import { DriverInvoiceIssuerDialog } from "@/features/drivers/components/driver-invoice-issuer-dialog";
 import { DriverVehicleAssignDialog } from "@/features/drivers/components/driver-vehicle-assign-dialog";
 import { EntityCrudPage } from "@/components/shared/entity-crud-page";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -78,9 +79,12 @@ export function DriversPage() {
   const { can } = useOrg();
   const organisationId = useActiveOrgId();
   const canManage = can("drivers:manage");
+  // Issuer/banking override: org admins only (RPC enforces organisation_admin).
+  const canManageIssuer = canManage && can("invoices:manage");
   const queryClient = useQueryClient();
   const [importOpen, setImportOpen] = useState(false);
   const [assignDriver, setAssignDriver] = useState<Driver | null>(null);
+  const [issuerDriver, setIssuerDriver] = useState<Driver | null>(null);
 
   const assignmentsQuery = useQuery({
     queryKey: organisationId
@@ -228,6 +232,15 @@ export function DriversPage() {
                   >
                     Vehicle
                   </Button>
+                  {canManageIssuer ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setIssuerDriver(row)}
+                    >
+                      Invoice issuer
+                    </Button>
+                  ) : null}
                 </>
               )
             : undefined
@@ -293,6 +306,15 @@ export function DriversPage() {
           onOpenChange={(open) => !open && setAssignDriver(null)}
           organisationId={organisationId}
           driver={assignDriver}
+        />
+      ) : null}
+
+      {organisationId && canManageIssuer ? (
+        <DriverInvoiceIssuerDialog
+          open={Boolean(issuerDriver)}
+          onOpenChange={(open) => !open && setIssuerDriver(null)}
+          organisationId={organisationId}
+          driver={issuerDriver}
         />
       ) : null}
     </>
