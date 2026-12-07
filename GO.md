@@ -106,6 +106,12 @@ Use fake names and fake banks only in tests (e.g. "Demo Mansur Logistics" / `DEM
 - `Zain Demo` has **no** override, so print falls back to the org (`Demo Fadia Org Accounts` last4 `0002` on the source org, or `Jacobs Org Accounts` last4 `0900` on the copy).
 - These are FAKE. Real Mansur details are for the live step only and must not be seeded into demo.
 
+Captured "before" prints (7 Dec 2026 16:40 SAST, Africa/Johannesburg) are in `/workspace/goops-invoices/driver-override/before/`:
+
+- Freddy Demo, Jacobs Org, draft 23–29 Nov (`0c28d5bb-197f-40d7-a6b9-ac83ab53f164`): letterhead **Demo Mansur Logistics**, bank `DEMO-NEDBANK`, account `DEMO-ACC-3003`. This is the driver override.
+- Zain Demo, Jacobs Org, void 16–22 Nov (`5a2c4288-9d77-4fe0-a704-56dce4d8155d` — his only invoice on demo): letterhead **Jacobs Fadia (Demo)**, bank `DEMO-ABSA`, account `DEMO-ACC-2009`. Zain has no driver override. On demo this comes from the **fadia owner block** (`settings.invoice_print.owners.fadia` / `owner_tag`), not from the bare org block (`Jacobs Org Accounts`, last4 `0900`). Do not port that owner layer onto main. The proof that matters is: Zain does **not** show Freddy's Demo Mansur / `DEMO-ACC-3003` details. On live, Zain must keep printing Fadia Org's Shaheed letterhead (`…0256`).
+
+
 If you need a preview of **this** branch (the main port) against the demo DB:
 
 1. Do **not** test on a `workops` PR preview. `workops` is the live project. A PR into `main` may auto-preview there. Do not log into that preview and do not point it at fyx.
