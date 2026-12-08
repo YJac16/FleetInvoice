@@ -57,3 +57,7 @@ Tests changed because a rule was deliberately changed here:
 | `tests/unit/driver-invoice-print-override.test.ts` | kept-#112 | |
 
 Also: 00089 + `rollback-00089.sql` deleted (replaced by 00106). Demo's settings "Prints as" owner card (`prints-as-card.tsx`, `owner-print-form.ts`) removed: nothing reads `settings.invoice_print.owners` any more, so the card would save blocks that never print. `owner_tag` columns (00088) and the owner filters/reports stay; 00101 still stamps `invoices.owner_tag`. Tests changed for the rule change: `ui-p0-print-void-drivers.test.ts` (owner print blocks are ignored), `jacobs-org-owner.test.ts` (policy read from 00106; issuer gate admin-only). Script `test:driver-invoice-override-00089` renamed `test:driver-invoice-override-00106`.
+
+## Step 1.4: #111 and #109
+
+`git merge origin/fix/demo-busy-97` and `git merge origin/feat/demo-nav-visuals` merged without conflicts on this branch (the `dashboard-page.tsx` overlap resolved automatically: #111's `AdminQueryGate` busy/loading states and #109's CompactSelect "Jump to" + collapsible rail are both present). Neither adds anything under `supabase/`. #111's removal of its own GO.md did not touch this release's GO.md. PRs #111 and #109 are left open for Engineering.
