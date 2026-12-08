@@ -113,10 +113,10 @@ drop policy if exists invoices_update on public.invoices;
 -- ---------------------------------------------------------------------------
 -- 4) Subscription payment identifiers
 -- ---------------------------------------------------------------------------
--- Safe for module access: lib/auth/module-access.ts and app/api/billing/* use
--- the service client, org_entitled_modules() and maintenance_assert_writer()
--- are security definer, and the Membership page (subscriptions:view) is only
--- available to platform_owner and organisation_admin.
+-- Safe for module access: app/api/billing/* use the service client,
+-- org_entitled_modules() and maintenance_assert_writer() are security definer,
+-- and the Membership page (subscriptions:view) is only available to
+-- platform_owner and organisation_admin.
 
 drop policy if exists subscriptions_select on public.subscriptions;
 create policy subscriptions_select on public.subscriptions

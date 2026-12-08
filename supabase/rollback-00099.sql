@@ -25,6 +25,7 @@ drop function if exists public.reject_platform_owner_membership_role();
 
 -- Drop the column-level grants, then restore the table-level UPDATE.
 revoke update (full_name, phone, avatar_url) on table public.profiles from authenticated;
+-- anon is intentionally not re-granted: live anon held no grants on profiles pre-00099.
 grant update on table public.profiles to authenticated;
 
 drop policy if exists invoices_update on public.invoices;
