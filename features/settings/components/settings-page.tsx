@@ -40,7 +40,6 @@ import {
   uploadOrganisationLogo,
 } from "@/services/org-logo.service";
 import { InvoicePrintPreview } from "@/features/settings/components/invoice-print-preview";
-import { PrintsAsCard } from "@/features/settings/components/prints-as-card";
 import { ServiceLocationsSettings } from "@/features/settings/components/service-locations-settings";
 import { getErrorMessage } from "@/utils/errors";
 import { queryKeys } from "@/utils/query";
@@ -449,8 +448,6 @@ export function SettingsPage() {
             organisationName={orgQuery.data?.name ?? ""}
           />
           </div>
-
-          {orgQuery.data ? <PrintsAsCard organisation={orgQuery.data} /> : null}
 
           <ServiceLocationsSettings organisationId={organisationId} />
         </>

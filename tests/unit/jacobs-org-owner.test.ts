@@ -123,7 +123,8 @@ describe("applyDriverInvoicePrintOverride per driver / owner", () => {
     expect(src).not.toMatch(/console\./);
     expect(src).not.toMatch(/writeAuditLog/);
     const page = read("features/drivers/components/drivers-page.tsx");
-    expect(page).toMatch(/canManage && can\("invoices:manage"\)/);
+    // 00106 (#112): organisation_admin or platform owner only, not managers.
+    expect(page).toMatch(/canManage &&\s*can\("invoices:manage"\) &&\s*\(isPlatformOwner \|\| activeRole === "organisation_admin"\)/);
   });
 });
 
@@ -366,8 +367,8 @@ describe("owner_tag capture + import", () => {
 // Permissions, actor names, revoked columns
 // ---------------------------------------------------------------------------
 describe("permissions + columns", () => {
-  it("dispatcher cannot read print overrides (00089 policy is admin/manager only)", () => {
-    const sql = read("supabase/migrations/00089_driver_invoice_print_override.sql");
+  it("dispatcher cannot read print overrides (00106 policy is admin/manager only)", () => {
+    const sql = read("supabase/migrations/00106_driver_invoice_print_override.sql");
     const policy = sql.slice(
       sql.indexOf("create policy driver_invoice_print_overrides_select"),
       sql.indexOf("-- No insert/update/delete policies")

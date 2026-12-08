@@ -1,5 +1,5 @@
 -- =============================================================================
--- ROLLBACK: 00089_driver_invoice_print_override.sql
+-- ROLLBACK: 00106_driver_invoice_print_override.sql
 -- =============================================================================
 -- Manual script, not part of the migration chain. Drops the per-driver
 -- invoice issuer override table and its RPC. Print falls back to the org's

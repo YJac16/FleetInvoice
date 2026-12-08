@@ -7,10 +7,7 @@ import { useOrg } from "@/components/layout/org-context";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { InvoicePrintView } from "@/features/invoices/components/invoice-print-view";
-import {
-  resolveInvoicePrintSettings,
-} from "@/features/invoices/lib/invoice-print-settings";
-import { resolveInvoiceOwner } from "@/lib/owner-tag";
+import { resolveInvoicePrintSettings } from "@/features/invoices/lib/invoice-print-settings";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
 import { getCompany } from "@/services/companies.service";
 import { getDriverInvoicePrintOverride } from "@/services/driver-invoice-print-override.service";
@@ -78,6 +75,7 @@ export function InvoicePrintPage({
         : ["driver-invoice-print-override", "none"],
     queryFn: () => getDriverInvoicePrintOverride(organisationId!, driverId!),
     enabled: Boolean(organisationId && driverId) && canView,
+    retry: false,
   });
 
   const linesQuery = useQuery({
@@ -121,6 +119,22 @@ export function InvoicePrintPage({
     );
   }
 
+  // Never print with org banking when the driver override could not be read:
+  // that could put the wrong party's account on the invoice.
+  if (driverOverrideQuery.isError) {
+    return (
+      <div className="space-y-4 p-6">
+        <EmptyState
+          title="Could not load invoice issuer"
+          description="The driver's invoice issuer details could not be loaded, so this invoice cannot be printed. Try again, or contact an administrator."
+        />
+        <Link href={backHref} className="text-sm underline">
+          Back to invoices
+        </Link>
+      </div>
+    );
+  }
+
   const invoice = invoiceQuery.data;
   const organisation = orgQuery.data;
 
@@ -146,7 +160,6 @@ export function InvoicePrintPage({
       lines={linesQuery.data ?? []}
       printSettings={resolveInvoicePrintSettings(
         organisation,
-        resolveInvoiceOwner(invoice),
         driverOverrideQuery.data ?? null
       )}
       backHref={backHref}

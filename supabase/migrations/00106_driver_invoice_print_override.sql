@@ -1,9 +1,9 @@
 -- =============================================================================
--- 00089: per-driver invoice print override (PR #76's 00072, renumbered and
---   adapted for demo; additive: new table + one RPC)
---   A driver-week invoice can be issued FROM someone other than the org's
---   default letterhead, e.g. per owner: Yaseen's drivers print Yaseen's
---   issuer + banking, Fadia's drivers print their own issuer + banking.
+-- 00106: per-driver invoice print override (port of demo 00089; PR #76's 00072
+--   is superseded; additive: new table + one RPC). Do NOT apply on goops-demo:
+--   00089 already created these objects there.
+--   A driver's invoices can be issued FROM someone other than the org's
+--   default letterhead and banking.
 --
 --   driver_invoice_print_overrides.settings mirrors the org block shape:
 --     { "supplier": {name, address_lines[], phone, email},
@@ -16,13 +16,17 @@
 --   Kept OFF public.drivers on purpose: drivers_select lets supervisors and
 --   the driver himself read the row.
 --
---   SECURITY CHANGE vs PR #76: on demo, 00081/00084/00085 keep dispatcher
+--   SECURITY CHANGE vs PR #76: 00081/00084/00085 keep dispatcher
 --   and supervisor off all finance data, so SELECT here is organisation_admin
 --   and manager only (plus platform owner). PR #76 also allowed dispatcher
 --   and "anyone who can see one of the driver's invoices"; both are dropped.
---   Writes go only through set_driver_invoice_print_override (org admins).
+--   Writes go only through set_driver_invoice_print_override: organisation_admin
+--   of the driver's org, plus the platform owner (has_org_role_names returns
+--   true for the platform owner, as everywhere else in this schema).
+--   When a banking block is present, account_name and account_number are
+--   required (non-blank strings) so a half-filled account can never print.
 --   The audit row records which blocks changed, never the values.
--- Rollback: supabase/rollback-00089.sql
+-- Rollback: supabase/rollback-00106.sql
 -- =============================================================================
 
 create table if not exists public.driver_invoice_print_overrides (
@@ -126,6 +130,13 @@ begin
       raise exception 'Override block % must be a JSON object', v_key;
     end if;
   end loop;
+
+  if p_settings ? 'banking' and (
+       coalesce(btrim(p_settings #>> '{banking,account_name}'), '') = ''
+    or coalesce(btrim(p_settings #>> '{banking,account_number}'), '') = ''
+  ) then
+    raise exception 'Banking requires account_name and account_number';
+  end if;
 
   insert into public.driver_invoice_print_overrides as o
     (driver_id, organisation_id, settings, updated_by)

@@ -38,3 +38,22 @@ Tests changed because a rule was deliberately changed here:
 - `tests/unit/driver-no-prices-ui.test.tsx`: the admin fuel page no longer collects a unit price (option B); the driver page text changed.
 - `tests/unit/migration-00103-00105-price-blockers.test.ts`: "no demo numbers 00088-00102" became "only the release-approved demo numbers".
 - `tests/unit/migration-00093-fuel-prices.test.ts`: numbering test allows 00103+.
+
+## Merge-conflict log (step 1.3, #112 `feat/driver-invoice-print-override-00106`)
+
+00106 resolver (driver override > org settings, per block, no owner layer) wins over demo 00089.
+
+| File | Resolution | Why |
+|---|---|---|
+| `GO.md` | kept-branch | #112 deleted its own GO.md; this release's GO.md stays until ready-for-review. |
+| `app/api/invoices/send/route.ts` | hand-merged | demo's billing `guardModuleApi`, server-built print link and `drivers.owner_tag` select kept; #112's resolver (no owner arg) and "never fall back to org banking when the override cannot be read" (500) taken. |
+| `features/drivers/components/driver-invoice-issuer-dialog.tsx` | kept-#112 | reviewed 00106 version. |
+| `features/drivers/components/drivers-page.tsx` | hand-merged | demo's overflow menu; #112's issuer gate (organisation_admin / platform owner only). |
+| `features/drivers/lib/invoice-issuer-form.ts` | kept-#112 | |
+| `features/invoices/components/invoice-print-page.tsx` | kept-#112 | no owner layer; `retry: false`. |
+| `features/invoices/lib/driver-invoice-print-override.ts` | kept-#112 | |
+| `features/invoices/lib/invoice-print-settings.ts` | kept-#112 | `parseOwnerInvoicePrintOverride` / `PRINT_OWNER_KEYS` (the demo "fadia owner block" fallback) removed; the org bank account name is never borrowed as issuer. |
+| `tests/db/driver-invoice-print-override.test.mjs` | kept-#112 | |
+| `tests/unit/driver-invoice-print-override.test.ts` | kept-#112 | |
+
+Also: 00089 + `rollback-00089.sql` deleted (replaced by 00106). Demo's settings "Prints as" owner card (`prints-as-card.tsx`, `owner-print-form.ts`) removed: nothing reads `settings.invoice_print.owners` any more, so the card would save blocks that never print. `owner_tag` columns (00088) and the owner filters/reports stay; 00101 still stamps `invoices.owner_tag`. Tests changed for the rule change: `ui-p0-print-void-drivers.test.ts` (owner print blocks are ignored), `jacobs-org-owner.test.ts` (policy read from 00106; issuer gate admin-only). Script `test:driver-invoice-override-00089` renamed `test:driver-invoice-override-00106`.
