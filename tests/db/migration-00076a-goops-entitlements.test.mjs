@@ -1,25 +1,28 @@
 #!/usr/bin/env node
 /**
- * GoOps refocus step 3 — migration 00076:
+ * GoOps v2 release — migration 00076a (demo 00076 minus the maintenance rows,
+ * which are deferred to supabase/deferred/maintenance/00076b):
  *   (a) 'passengers' allowed by module_entitlements_key_check (list == APP_MODULES)
  *   (b) org_entitled_modules fallback == FAIL_OPEN_MODULES (no portal,
  *       passengers or maintenance), member / platform-owner gate kept
- *   (c) Starter +billing -portal; Growth and Scale +maintenance -portal
+ *   (c) Starter +billing -portal; Growth and Scale -portal; NO plan gets
+ *       maintenance (Starter/Growth/Scale have no maintenance key)
+ *   A Fadia-Org-shaped org (no subscription) gets the fail-open set only.
  *
  * Static checks always run. Integration checks need local Postgres
  * (workops_audit via scripts/local-db/bootstrap-native.sh). Never points at a
  * hosted project.
  *
- * Run: npm run test:migration-00076
+ * Run: npm run test:migration-00076a
  */
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const MIGRATION = join(root, "supabase/migrations/00076_goops_entitlements.sql");
-const ROLLBACK = join(root, "supabase/rollback-00076.sql");
+const MIGRATION = join(root, "supabase/migrations/00076a_goops_entitlements.sql");
+const ROLLBACK = join(root, "supabase/rollback-00076a.sql");
 const sql = readFileSync(MIGRATION, "utf8");
 const sqlCode = sql.replace(/--.*$/gm, "");
 const entitlementsTs = readFileSync(join(root, "lib/entitlements.ts"), "utf8");
@@ -82,11 +85,22 @@ check(
     /grant execute on function public\.org_entitled_modules\(uuid\) to authenticated, service_role;/.test(sqlCode)
 );
 check("static no passengers plan row", !/\('[a-z]+',\s*'passengers'\)/.test(sqlCode));
+check("static no maintenance plan row (00076b is deferred)", !/\('[a-z]+',\s*'maintenance'\)/.test(sqlCode));
+check("static header says not applied to any remote database", /Not applied to any remote database/.test(sql));
+check("static 00076b is deferred, not in migrations", !readdirSync(join(root, "supabase/migrations")).some((f) => f.startsWith("00076b")));
 
 const rollback = readFileSync(ROLLBACK, "utf8").replace(/--.*$/gm, "");
 check(
   "static rollback restores 00060 fallback with portal",
   /array\[\s*'core',\s*'gps',\s*'attendance',\s*'billing',\s*'payroll',\s*'reports',\s*'portal'\s*\]::text\[\]/.test(rollback)
+);
+check(
+  "static rollback narrows the key check back to the 00016 list (no maintenance)",
+  /module_key in \(\s*'core',\s*'gps',\s*'attendance',\s*'billing',\s*'payroll',\s*'reports',\s*'portal',\s*'white_label',\s*'sso',\s*'integrations',\s*'ai'\s*\)/.test(rollback)
+);
+check(
+  "static rollback refuses while maintenance rows exist (00076b first)",
+  /module_key = 'maintenance'\) then\s+raise exception/.test(rollback)
 );
 check(
   "static rollback deletes passengers rows before narrowing constraint",
@@ -155,10 +169,10 @@ if (process.env.WORKOPS_STATIC_ONLY) {
   }
   const pgArray = (s) => (s === "{}" || s === "" ? [] : s.replace(/^\{|\}$/g, "").split(","));
 
-  // 1. Idempotent: bootstrap already applied 00076 once; apply twice more.
+  // 1. Idempotent: bootstrap already applied 00076a once; apply twice more.
   for (const n of [1, 2]) {
     const r = psqlFile(MIGRATION);
-    check(`re-apply 00076 (#${n}) succeeds`, r.status === 0, r.stderr);
+    check(`re-apply 00076a (#${n}) succeeds`, r.status === 0, r.stderr);
   }
 
   // Seeded by scripts/local-db/seed-audit-fixtures.sql
@@ -192,7 +206,7 @@ if (process.env.WORKOPS_STATIC_ONLY) {
       )
     );
   const STARTER = ["core", "gps", "reports", "billing"];
-  const GROWTH = ["core", "gps", "attendance", "billing", "payroll", "reports", "maintenance"];
+  const GROWTH = ["core", "gps", "attendance", "billing", "payroll", "reports"];
   const SCALE = [...GROWTH, "white_label", "sso", "integrations", "ai"];
   for (const [code, expected] of [
     ["starter", STARTER],
@@ -202,6 +216,7 @@ if (process.env.WORKOPS_STATIC_ONLY) {
     const got = planMods(code);
     check(`plan ${code} entitlements`, same(got, expected), JSON.stringify(got));
     check(`plan ${code} has no portal / passengers`, !got.includes("portal") && !got.includes("passengers"));
+    check(`plan ${code} has no maintenance key`, !got.includes("maintenance"));
   }
 
   // 4. Fallback: ORG_B with no subscription, then with a past_due one.
@@ -212,6 +227,7 @@ if (process.env.WORKOPS_STATIC_ONLY) {
   };
   psqlAdmin(`delete from public.subscriptions where organisation_id = '${ORG_B}';`);
   let got = modsAs(adminB, ORG_B);
+  // Fadia-Org shape: no subscription -> fail-open core set only.
   check("fallback (no subscription) equals FAIL_OPEN_MODULES", same(got, FAIL_OPEN), JSON.stringify(got));
   for (const m of NEVER_FAIL_OPEN) check(`fallback (no subscription) excludes ${m}`, !got.includes(m));
 
@@ -228,7 +244,11 @@ if (process.env.WORKOPS_STATIC_ONLY) {
     on conflict (organisation_id) do update set plan_id = excluded.plan_id, status = excluded.status;`);
   got = modsAs(adminA, ORG_A);
   check("growth org gets plan modules", same(got, GROWTH), JSON.stringify(got));
-  check("growth org includes maintenance, excludes portal", got.includes("maintenance") && !got.includes("portal"));
+  check("growth org excludes maintenance and portal", !got.includes("maintenance") && !got.includes("portal"));
+  check(
+    "no plan row anywhere carries maintenance",
+    psqlAdmin(`select count(*) from public.module_entitlements where module_key = 'maintenance'`) === "0"
+  );
 
   // 6. Gate kept.
   got = modsAs(adminB, ORG_A);
