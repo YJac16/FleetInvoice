@@ -2,6 +2,43 @@
 
 Branch `release/goops-v2` (from `demo` @ 490b8da). PR target `demo`. Nothing in this branch has been applied to any remote database.
 
+## Release summary (read this first)
+
+### Migrations in this release (one line each)
+| File | What it does | Rollback |
+|---|---|---|
+| `00076a_goops_entitlements` | Entitlement key list + fail-open set; portal off all plans; Starter gets billing; no maintenance anywhere | `rollback-00076a.sql` |
+| `00088_owner_and_audit_columns` | `owner_tag` (drivers, vehicles, invoices) + `updated_by` audit stamping; no workshop_bills | `rollback-00088.sql` |
+| `00097_void_release_trip_ids` | Voiding an invoice moves its trip ids to `voided_trip_id` so the week can be regenerated; backfills existing voids | `rollback-00097.sql` |
+| `00099_security_privilege_and_billing` | No self-granted platform owner; platform_owner not assignable; no direct invoice UPDATE; subscriptions SELECT admin/owner only (unchanged from demo) | `rollback-00099.sql` |
+| `00101_period_invoice_owner_stamp` | Period invoice stamps the owner (unchanged) | `rollback-00101.sql` |
+| `00106_driver_invoice_print_override` | Per-driver invoice letterhead/banking override table + RPC (unchanged from main/#112) | `rollback-00106.sql` |
+| `00107_fuel_slips` | Fuel slip photo (private bucket), slip amount is the record, admin review RPC, checklist, price audit; weekly fuel invoice service_role only | `rollback-00107.sql` (00103/00087 bodies) |
+| `00108_period_invoice_fuel_skip_unpriced` | Period invoice skips fill-ups with no amount (no R0 line) | `rollback-00108.sql` (00101 body) |
+| `00109_employees_select_restrict` | employees SELECT: ops roles, self, scoped company manager, drivers only for their passengers | `rollback-00109.sql` (00057 policy) |
+| `00110_attendance_events_restrict` | attendance_events SELECT: drivers see only rows they recorded | `rollback-00110.sql` (00057 policy) |
+| `00111_invoice_sync_skip_void` | 00105 sync body + skip void weekly invoices; service_role only | `rollback-00111.sql` (00105 body) |
+| `00112_gps_ingest_geofence_switch` | `ingest_gps_points(..., p_detect_geofences default true)`; app passes false while geofences are hidden | `rollback-00112.sql` (00021 body) |
+
+Deferred, not in any bootstrap: `supabase/deferred/maintenance/` (00073-00075, 00078, 00082, 00083, 00098, 00076b, 00088b), `supabase/deferred/jacobs/` (00090-00092 + org copy), `supabase/deferred/fuel-rates/` (00093-00095: superseded by the slip-amount decision, GO.md 10.8).
+
+### Live apply order (singly, backup first)
+00099 -> 00106 -> 00076a -> 00088 -> 00097 -> 00101 -> 00107 -> 00108 -> 00109 -> 00110 -> 00111 -> 00112
+
+This replaces the order in GO.md section 2 (00093/00094/00095 are deferred; 00110, 00111 and 00112 are new). Both this order (`scripts/local-db/run-release-live-shaped.sh`) and the fresh numeric order (`scripts/local-db/run-release-fresh.sh`) pass locally (step 8).
+
+### Deploy traps
+1. **00107 and the app are ONE window**, and 00107 needs the phase-B slip upload UI first: without it every fuel log gets "A fuel slip photo is required" (Open question 3). `log_fuel_fillup` has 12 parameters; no overload was added.
+2. **00112 and the app:** the app falls back to the 2-arg ingest call while 00112 is not applied, so either order works. Geofence events stop only once both are deployed.
+3. **00106 must not be applied on goops-demo** (demo 00089 created the same objects); the demo DB history is reset by Engineering.
+4. 00079 is byte-identical to main; never re-run it after 00084.
+5. 00111 must run after 00105 (it does in both orders); never grant `sync_staff_trip_invoice_line` to authenticated.
+6. Rollbacks restore the PRE-release live state (00103, 00105, 00057, 00021 bodies), not older versions.
+7. 00099 and 00106 have no `begin;/commit;` (kept byte-identical, Open question 2): apply each in its own transaction by hand.
+
+### Not ported (demo-only, must never reach live)
+The role switcher (a87b44c), the demo bar, `app/api/demo`, `lib/demo/accounts.ts`. They are left as they are on this branch; no new code or test relies on them.
+
 ## Merge-conflict log (step 1.2, `git merge origin/main`)
 
 Rule: main is the live truth for everything #87 touched; demo additions re-applied only where in scope.
@@ -195,6 +232,26 @@ The file is not wired into an npm script; run it with `psql -v ON_ERROR_STOP=1 -
 - `tests/unit/finance-nav-guard.test.ts`: /pay-rates and /payroll are hidden for every role; the attendance report kind is gone; managers get `hidePayroll` true.
 - `tests/unit/notification-process-resend.test.ts`, `tests/unit/compliance-cron-auth.test.ts`: the supabase mock chain gained `.or()` (the processor's new hidden-type filter). Assertions unchanged.
 
+## Step 8: fresh-DB run and live-shaped run (local throwaway Postgres only)
+
+Nothing was applied to goops-demo (afeeqbcwwpquqjeowksa), live or any other remote database: GO.md forbids it and this session has no database connector. The "demo gate" is these two local runs; Engineering applies to goops-demo after review.
+
+**`scripts/local-db/run-release-fresh.sh`** (`npm run test:release-fresh`): empty DB, stubs, every file in `supabase/migrations/` in numeric order with ON_ERROR_STOP (89 of 89), then the release DB tests. Result: all PASS.
+
+| Test | Result |
+|---|---|
+| fresh bootstrap, 89/89 migrations, all 12 release migrations applied | PASS |
+| test:fuel-option-b (103) · test:void-regenerate-00097 (49) · test:migration-00076a (47) · test:finance-00081 (282) | PASS |
+| test:driver-invoice-override-00106 (43) · test:staff-waybill-billing (12) · test:employees-attendance-rls (79) · test:gps-ingest-00112 (12) | PASS |
+| test:driver-trip-privacy-rls (33) · test:company-portal-rls (110) | PASS |
+
+**`scripts/local-db/run-release-live-shaped.sh`** (`npm run test:release-live-shaped`), 64 checks, all PASS:
+- Baseline = `origin/main` c9d4db2 (no 00106): its 77 migration files taken with `git show`, plus the live index drift script. Default privileges mimic hosted Supabase (new tables and functions granted to anon, authenticated, service_role), so revokes behave as on live.
+- Seed `tests/db/fixtures/live-shaped-seed.sql` (fake data only): 3 orgs (Starter, Growth, no subscription), 13 profiles (owner, 3 admins, manager, 5 drivers, 2 employees, company manager), a driver-week invoice (print override candidate), 4 legacy priced fill-ups, a void invoice still holding its 15 trips, an issued and a draft invoice, 45 completed staff trips.
+- Snapshot: money fingerprint (every invoice total, line amount and fuel amount), the week-C period invoice generated in a rolled-back transaction (R12,031.91: 15 trips × R450 + 4 fill-ups), catalog fingerprint (`scripts/local-db/catalog-fingerprint.sql`: function bodies and ACLs, relations, columns and column ACLs, policies, triggers, indexes, constraints, enums, buckets).
+- Live order, singly. After EVERY migration: no money change, and `sync_staff_trip_invoice_line` still service_role only. Plus: 00097 releases the void invoice's 15 trips and week A then regenerates to R6,750.00 (blocked at baseline by the unique trip index); 00107 marks the 4 legacy fill-ups `legacy` with money unchanged; 00108 and the end state regenerate week C to the cent of the pre-release snapshot; 00109 leaves a driver with no assigned passengers seeing 0 employees.
+- Reverse chain (12 rollbacks, reverse order): all apply; the catalog fingerprint equals the baseline exactly (0 differences, so no intended-difference list is needed); no money change; week C still matches the snapshot.
+
 ## Open questions
 
 1. **00111 instead of editing 00097.** Live 00105 sorts after demo 00097, so the void skip moved to a new migration 00111 that runs after 00105 in both the fresh and the live order (step 4).
@@ -215,6 +272,7 @@ The file is not wired into an npm script; run it with `psql -v ON_ERROR_STOP=1 -
 16. **00112 is a new migration** (not in GO.md's list): the geofence events are created inside the ingest RPC, so the app cannot skip them without a DB switch. The default `true` keeps any other 2-arg caller on the old behaviour.
 17. **Payroll admin tier.** /pay-rates and /payroll are hidden for organisation_admin too (GO.md 7.1 lists them without exception).
 18. **Pending hidden-module notifications** stay in the outbox as pending. Engineering may want to cancel them instead before re-enabling the modules.
+19. **Live-shaped baseline privileges.** The run uses hosted-style default privileges, not the local test harness's broad grants. It does not reproduce live's real data volume or any live-only manual changes beyond the known index drift. Engineering should still take a backup and apply singly.
 
 ## DB test status (local throwaway Postgres, after step 7)
 

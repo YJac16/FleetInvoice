@@ -37,6 +37,8 @@ Numeric order (fresh DB) — what the folder must contain when you finish:
 
 Live apply order (singly, backup first; used by the live-shaped run): 00099 → 00106 → 00076a → 00088 → 00093 → 00094 → 00095 → 00097 → 00101 → 00107 → 00108 → 00109. Both orders must pass.
 
+> Implementation note (step 8): 00093–00095 were deferred (section 10.8) and 00110, 00111, 00112 were added, so the live order actually used is 00099 → 00106 → 00076a → 00088 → 00097 → 00101 → 00107 → 00108 → 00109 → 00110 → 00111 → 00112 (see docs/release-notes-goops-v2.md, Release summary).
+
 Moved OUT of the folder (`git mv`, do not delete, keep history) into `supabase/deferred/` with a `README.md` saying why and "not applied, not in any bootstrap":
 - `supabase/deferred/maintenance/`: 00073, 00074, 00075, 00078, 00082, 00083, 00098, 00076b (new, step 3), 00088b (new, step 3), their rollbacks, and the maintenance tests/scripts (keep the `package.json` script names but point at the new path, or remove the script and note it).
 - `supabase/deferred/jacobs/`: 00090, 00091, 00092, their rollbacks, `supabase/archive-source-orgs-jacobs.sql` and its rollback, `rollback-jacobs-org-copy.sql`, `tests/db/jacobs-org-copy.test.mjs`. (00091 re-creates `generate_driver_weekly_invoice` and would clobber live; never apply it.)

@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
  * features/employees/** and services/employees.service.ts stay in the repo
  * (attendance dialogs use the service). The /employee/* portal is separate.
  */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- Next.js passes children; the page never renders
 export default async function EmployeesLayout(_props: { children: React.ReactNode }) {
   await guardHiddenRoute("/employees");
   notFound();

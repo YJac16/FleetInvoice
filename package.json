@@ -19,6 +19,8 @@
     "test:fuel-option-b": "WORKOPS_AUDIT_PG_PORT=5432 node tests/db/fuel-option-b.test.mjs",
     "test:employees-attendance-rls": "WORKOPS_AUDIT_PG_PORT=5432 node tests/db/employees-attendance-rls.test.mjs",
     "test:gps-ingest-00112": "WORKOPS_AUDIT_PG_PORT=5432 node tests/db/gps-ingest-00112.test.mjs",
+    "test:release-fresh": "bash scripts/local-db/run-release-fresh.sh",
+    "test:release-live-shaped": "bash scripts/local-db/run-release-live-shaped.sh",
     "test:compliance-rls": "bash tests/rls/run-compliance-pr36.sh",
     "test:compliance-phase2": "bash tests/rls/run-compliance-phase2.sh",
     "test:admin-capture-rls": "bash tests/rls/run-admin-capture-rls.sh",
