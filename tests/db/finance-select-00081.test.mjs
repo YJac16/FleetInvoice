@@ -370,7 +370,10 @@ for (const name of Object.keys(WRITES)) {
   const r = psqlAs(U.manager, WRITES[name], { allowError: true });
   check(`00085: manager can ${name}`, r.ok, r.text.slice(0, 160));
 }
-check("00085: manager can update invoices", Number(updatedInvoices(U.manager)) > 0);
+// 00099 drops invoices_update on purpose: status and totals go through the
+// SECURITY DEFINER RPCs below (set_invoice_status etc.), never a direct UPDATE.
+check("00099: manager direct invoice update changes 0 rows (invoices_update dropped)", updatedInvoices(U.manager) === "0", updatedInvoices(U.manager));
+check("00099: admin direct invoice update changes 0 rows (invoices_update dropped)", updatedInvoices(U.admin) === "0", updatedInvoices(U.admin));
 for (const name of ["apply_company_trip_rate", "generate_payroll_run", "set_invoice_status", "void_payroll_run"]) {
   const r = psqlAs(U.manager, RPCS[name], { allowError: true });
   check(`00085: manager can ${name}`, r.ok, r.text.slice(0, 160));
