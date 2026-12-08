@@ -100,6 +100,16 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/supabase/admin", () => ({
   createServiceClient: vi.fn(() => (serviceAvailable ? { from: (t: string) => query(t) } : null)),
 }));
+// The GoOps v2 hide package (lib/hidden-routes.ts) runs before these module
+// guards and is covered by tests/unit/hidden-routes.test.ts. Here it is turned
+// off so the module guards behind it (what a rollback of the hide config
+// restores) stay tested.
+vi.mock("@/lib/hidden-routes", () => ({
+  HIDDEN_ROUTES: [],
+  HIDDEN_REPORT_KINDS: [],
+  HIDDEN_MODULE_JOBS_ENABLED: true,
+  isHiddenRoute: () => false,
+}));
 vi.mock("@/components/layout/company-shell", () => ({ CompanyShell: () => null }));
 vi.mock("@/components/layout/employee-shell", () => ({ EmployeeShell: () => null }));
 
@@ -210,9 +220,10 @@ describe("explicit expectations", () => {
   const layout = (route: string) => LAYOUTS.find((l) => l.route === route)!;
   const render = async (route: string) => (await layout(route).load()).default({ children: "page" });
 
-  it("/employees is hidden: always 404s, whatever the org's plan", async () => {
+  it("/employees without the hide package: always 404s, whatever the org's plan", async () => {
+    signIn("u-admin-full", ORG.full);
     const { default: EmployeesLayout } = await import("@/app/(dashboard)/employees/layout");
-    expect(() => EmployeesLayout()).toThrow("NEXT_NOT_FOUND");
+    await expect(EmployeesLayout({ children: "page" })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
   it.each(["/company/*", "/employee/*"])("%s never fails open", async (route) => {

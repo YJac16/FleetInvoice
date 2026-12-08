@@ -20,6 +20,7 @@ import {
   type NavGroupId,
   type NavItem,
 } from "@/lib/navigation";
+import { isHiddenRoute } from "@/lib/hidden-routes";
 import { cn } from "@/lib/utils";
 
 /** Desktop rail collapse preference. Not used by the phone sheet menu. */
@@ -93,7 +94,7 @@ function NavLink({
 
 export function AppSidebar({ onNavigate, rail = false }: AppSidebarProps) {
   const pathname = usePathname();
-  const { can, canModule } = useOrg();
+  const { can, canModule, isPlatformOwner } = useOrg();
   const [collapsed, setCollapsed] = useState<Partial<Record<NavGroupId, boolean>>>(
     {}
   );
@@ -103,16 +104,22 @@ export function AppSidebar({ onNavigate, rail = false }: AppSidebarProps) {
   const primary = useMemo(
     () =>
       MAIN_NAV.filter(
-        (item) => can(item.permission) && canModule(item.module)
+        (item) =>
+          !isHiddenRoute(item.href, { isPlatformOwner }) &&
+          can(item.permission) &&
+          canModule(item.module)
       ),
-    [can, canModule]
+    [can, canModule, isPlatformOwner]
   );
   const secondary = useMemo(
     () =>
       SECONDARY_NAV.filter(
-        (item) => can(item.permission) && canModule(item.module)
+        (item) =>
+          !isHiddenRoute(item.href, { isPlatformOwner }) &&
+          can(item.permission) &&
+          canModule(item.module)
       ),
-    [can, canModule]
+    [can, canModule, isPlatformOwner]
   );
 
   const filterQuery = filter.trim().toLowerCase();

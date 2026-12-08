@@ -172,6 +172,29 @@ Owner stamp, auth, search_path and the `issued` status are untouched.
 
 The file is not wired into an npm script; run it with `psql -v ON_ERROR_STOP=1 -d workops_audit -f tests/rls/period_invoice_owner_stamp_checks.sql`.
 
+## Step 7: hide package and RLS checks
+
+### 7.1/7.2 Hidden routes (one config)
+- `lib/hidden-routes.ts` (client-safe) is the only list. Hidden: /areas, /sites, /pickup-points, /routes, /schedules, /dispatch, /geofences, /attendance, /payroll, /pay-rates, /employees, /white-label (still visible to the platform owner), the company portal (/company), the passenger portal (/employee) and /passengers.
+- Each hidden segment layout calls `guardHiddenRoute` (`lib/auth/hidden-route-guard.ts`) before any other guard: no session goes to /login, everyone else goes to /app/no-access. The existing module guards stay behind it, untouched.
+- The same config filters the sidebar (`isNavItemVisible`, `app-sidebar.tsx`), the dashboard quick links and browse groups, and the report kinds (the attendance boardings report; the payroll report is hidden while /payroll is).
+- Hiding is not access control: no service, RPC or entitlement key changed. Rollback = empty `HIDDEN_ROUTES` and set `HIDDEN_MODULE_JOBS_ENABLED = true`.
+- Kept and reachable: dashboard, invoices, rate cards, route prices, companies, trips, staff transport, drivers, vehicles, compliance, fuel, reports, and the GPS ingest API (`tests/unit/hidden-routes.test.ts`, 57 checks).
+
+### 7.3 RLS
+- **00109 `employees_select`** (only that policy; INSERT/UPDATE/DELETE unchanged). SELECT for platform owner; organisation_admin, manager, dispatcher, supervisor (same company scoping as before); the employee themself; the company manager for companies they can see; a driver only for passengers on trips currently assigned to them (new SECURITY DEFINER helper `driver_can_see_employee`, so the policy does not read `trip_passengers` under RLS). Before, every member, drivers and passengers included, read every employee in scope. Rollback restores the exact 00057 policy and drops the helper.
+- **00110 `attendance_events_select`** (addendum 10.5). Drivers see only rows they recorded (`recorded_by = auth.uid()`; the table has no driver column). Admin, manager, dispatcher, supervisor see all; company manager scoped; employee own rows: all unchanged. Rollback restores the exact 00057 policy.
+- `tests/db/employees-attendance-rls.test.mjs` (79 checks): per-role matrix for both tables (admin, manager, dispatcher, supervisor, assigned driver, driver with a released assignment, employee, scoped company manager, other-org admin); the trip_passengers → employees embed used by the driver trips page, the manager passengers dialog and the dispatch board; rollback to the exact pre-release text and the pre-release visibility; double re-apply. Staff waybill billing and driver trip privacy suites re-run green with 00109/00110 applied.
+
+### 7.4 Jobs of hidden modules off
+- Notification types enqueued by hidden modules (enumerated from the migrations): `attendance.qr_issued`, `attendance.boarded` (00008/00015), `geofence.transition` (00009/00021). Dispatch (00019) enqueues none. The processor (`app/api/notifications/process/route.ts`) no longer picks up rows whose template key starts with `attendance.`, `geofence.` or `dispatch.`; they stay pending and untouched, so turning the module back on sends them.
+- **00112 (new)** `ingest_gps_points` gains `p_detect_geofences boolean default true`; the geofence loop (events + alert email) runs only when it is true. Body otherwise byte-identical to 00021; the 2-arg function is dropped (no PostgREST overload). The app passes `HIDDEN_MODULE_JOBS_ENABLED` (false) through `lib/gps/ingest.ts` and falls back to the 2-arg call while 00112 is not applied. GPS points and last positions are stored as before. `tests/db/gps-ingest-00112.test.mjs` (12 checks) and `tests/unit/hidden-module-jobs.test.ts`.
+
+### Tests changed because the rule changed
+- `tests/unit/module-guard-layouts.test.ts`: mocks the hide config off to keep testing the module guards behind it; /employees now reaches no-access/404 without the hide package (its page was always 404).
+- `tests/unit/finance-nav-guard.test.ts`: /pay-rates and /payroll are hidden for every role; the attendance report kind is gone; managers get `hidePayroll` true.
+- `tests/unit/notification-process-resend.test.ts`, `tests/unit/compliance-cron-auth.test.ts`: the supabase mock chain gained `.or()` (the processor's new hidden-type filter). Assertions unchanged.
+
 ## Open questions
 
 1. **00111 instead of editing 00097.** Live 00105 sorts after demo 00097, so the void skip moved to a new migration 00111 that runs after 00105 in both the fresh and the live order (step 4).
@@ -185,14 +208,17 @@ The file is not wired into an npm script; run it with `psql -v ON_ERROR_STOP=1 -
 9. **Skipped fill-ups and an existing period invoice.** A fill-up skipped by a period invoice stays on the checklist. Once it is priced, it is not added to that invoice; it bills on a later invoice only if one covers its date (for example after a void and regenerate).
 10. **Weekly fuel invoice is now service_role only and unchanged otherwise** (10.9.2). Its existing-invoice check still matches a driver weekly invoice for the same company and week (SQL comment added; not fixed by instruction).
 11. **No API route for invoice generation.** Generation is a client RPC. The period warning is in the existing form; there is no 409 route because nothing refuses any more (10.9.1).
-12. **STOP, employees SELECT (GO.md 10.4): not done, waiting for Product.** Staff-transport does use `trip_passengers`, but every passenger list embeds `employees` through `employee_id` (`services/trip-passengers.service.ts`, PASSENGER_SELECT: full_name, phone, home address, site). Readers of that embed:
-    - the manager/dispatcher trip passengers dialog (`features/trips/components/trip-passengers-dialog.tsx`);
-    - the dispatch board (`features/dispatch/components/dispatch-board-page.tsx`);
-    - the driver trips page (`features/trips/components/driver-trips-page.tsx`);
-    - the employee self pages (`listMyTripPassengers`, `services/profile.service.ts`, which read the employee's own row);
-    - the dashboard employee count (`services/dashboard.service.ts`).
+12. **Employees SELECT (GO.md 10.4 vs 7.3), Product to decide.** Addendum 10.4 asks for organisation_admin and owner only. Staff-transport uses `trip_passengers`, but every passenger list embeds `employees` (`services/trip-passengers.service.ts` PASSENGER_SELECT: name, phone, home address, site), read by the manager/dispatcher passengers dialog, the dispatch board, the driver trips page, the employee self pages and the dashboard employee count. Admin-and-owner-only would blank passenger names on the manager Staff-transport screens, so after the STOP and the go-ahead, 00109 implements the GO.md 7.3 rule (managers, dispatchers, supervisors kept; drivers limited to their passengers). Narrowing to admin/owner is a one-line change in 00109 once Product accepts the manager screens losing names.
+13. **00110 roles.** GO.md 7.3 said "do not touch attendance_events"; the later addendum 10.5 asks for drivers' own rows, so 00110 follows the addendum. It names drivers only, so dispatcher, supervisor, company manager and employee access is unchanged. "Own rows" for a driver = rows they recorded (`recorded_by`), not every boarding on their trips.
+14. **/driver/scan is not hidden.** It is the attendance boarding scanner, but a kept page (driver trips) links to it and GO.md 7.1 does not list it.
+15. **Company manager and employee hubs land on /app/no-access** because their portals are hidden. No other landing page exists for those roles.
+16. **00112 is a new migration** (not in GO.md's list): the geofence events are created inside the ingest RPC, so the app cannot skip them without a DB switch. The default `true` keeps any other 2-arg caller on the old behaviour.
+17. **Payroll admin tier.** /pay-rates and /payroll are hidden for organisation_admin too (GO.md 7.1 lists them without exception).
+18. **Pending hidden-module notifications** stay in the outbox as pending. Engineering may want to cancel them instead before re-enabling the modules.
 
-    Restricting `employees` SELECT to organisation_admin and owner would blank passenger names and addresses on the manager Staff-transport screens. Per the instruction, 00109 was not written.
+## DB test status (local throwaway Postgres, after step 7)
+
+The same suite as after step 5 plus `test:employees-attendance-rls` and `test:gps-ingest-00112`, on a fresh bootstrap with 00109, 00110 and 00112 applied: 19 green. Same pre-existing failures as at the base commit: `test:migration-00055` (`ensure_trip_assignment_vehicle` granted to authenticated), `test:compliance-phase2` (S2 storage check), `test:rollback-00061-00067` (re-runs 00070 without the 00062 column). `test:compliance-rls` NOT RUN (hard-coded `/workspace` paths).
 
 ## DB test status (local throwaway Postgres, after step 5)
 

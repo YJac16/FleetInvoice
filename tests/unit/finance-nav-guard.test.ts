@@ -3,6 +3,9 @@
  * Supervisor and dispatcher see none of Invoices / Rate cards / Route prices /
  * Pay rates / Payroll. Layouts 404 the same roles first (requirePermissionOrNotFound, main),
  * then run the module entitlement guard (guardModulePage, demo 00076).
+ * GoOps v2 hide package (rule changed deliberately, GO.md 7.1): Pay rates and
+ * Payroll are hidden for everyone: no nav link, layouts send every role
+ * (platform owner included) to /app/no-access before any other check.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,6 +17,8 @@ import { hasPermission } from "@/lib/permissions";
 
 const FINANCE = ["/invoices", "/rate-cards", "/route-prices", "/pay-rates", "/payroll"] as const;
 type FinanceRoute = (typeof FINANCE)[number];
+const KEPT = ["/invoices", "/rate-cards", "/route-prices"] as const;
+const HIDDEN = ["/pay-rates", "/payroll"] as const;
 
 function visibleFinance(role: AppRole): string[] {
   return MAIN_NAV.filter((i) => (FINANCE as readonly string[]).includes(i.href))
@@ -26,22 +31,22 @@ describe("finance nav visibility", () => {
     expect(MAIN_NAV.map((i) => i.href)).toEqual(expect.arrayContaining([...FINANCE]));
   });
 
-  it.each(["organisation_admin", "manager"] as const)("%s sees all five", (role) => {
-    expect(visibleFinance(role).sort()).toEqual([...FINANCE].sort());
+  it.each(["organisation_admin", "manager"] as const)("%s sees the three kept finance links", (role) => {
+    expect(visibleFinance(role).sort()).toEqual([...KEPT].sort());
   });
 
-  it("platform owner sees all five", () => {
+  it("platform owner sees the three kept finance links (pay rates / payroll hidden)", () => {
     const shown = MAIN_NAV.filter((i) => (FINANCE as readonly string[]).includes(i.href)).filter((i) =>
       isNavItemVisible(i, { role: null, isPlatformOwner: true, entitledModules: [] })
     );
-    expect(shown).toHaveLength(5);
+    expect(shown.map((i) => i.href).sort()).toEqual([...KEPT].sort());
   });
 
-  it("supervisor sees none of the five", () => {
+  it("supervisor sees none of the finance links", () => {
     expect(visibleFinance("supervisor")).toEqual([]);
   });
 
-  it("dispatcher sees none of the five", () => {
+  it("dispatcher sees none of the finance links", () => {
     expect(visibleFinance("dispatcher")).toEqual([]);
   });
 
@@ -71,15 +76,19 @@ describe("report kinds by role", () => {
 
   it("supervisor loses the commercial (Invoices & payroll) report", () => {
     expect(kindsFor("supervisor").kinds).not.toContain("commercial");
-    expect(kindsFor("supervisor").kinds).toEqual(["trips", "fuel", "attendance"]);
+    // GoOps v2 hide package: the attendance (boardings) report is hidden.
+    expect(kindsFor("supervisor").kinds).toEqual(["trips", "fuel"]);
   });
 
   it("dispatcher loses the commercial report and payroll", () => {
-    expect(kindsFor("dispatcher")).toEqual({ kinds: ["trips", "fuel", "attendance"], hidePayroll: true });
+    expect(kindsFor("dispatcher")).toEqual({ kinds: ["trips", "fuel"], hidePayroll: true });
   });
 
-  it("manager sees everything including payroll", () => {
-    expect(kindsFor("manager")).toEqual({ kinds: [...REPORT_TYPES], hidePayroll: false });
+  it("manager sees every kept kind; payroll runs hidden while /payroll is hidden", () => {
+    expect(kindsFor("manager")).toEqual({
+      kinds: REPORT_TYPES.filter((k) => k !== "attendance"),
+      hidePayroll: true,
+    });
   });
 
   it("an explicit hidePayroll prop is kept (company portal)", () => {
@@ -129,24 +138,31 @@ beforeEach(() => {
 });
 
 describe("finance layout guards (permission first, then entitlement)", () => {
-  it.each(FINANCE)("supervisor gets 404 on %s", async (route) => {
+  it.each(KEPT)("supervisor gets 404 on %s", async (route) => {
     signIn("supervisor");
     await expect(render(route)).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
-  it.each(FINANCE)("dispatcher gets 404 on %s", async (route) => {
+  it.each(KEPT)("dispatcher gets 404 on %s", async (route) => {
     signIn("dispatcher");
     await expect(render(route)).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
-  it.each(FINANCE)("manager renders %s", async (route) => {
+  it.each(KEPT)("manager renders %s", async (route) => {
     signIn("manager");
     await expect(render(route)).resolves.toBeTruthy();
   });
 
-  it.each(FINANCE)("platform owner renders %s", async (route) => {
+  it.each(KEPT)("platform owner renders %s", async (route) => {
     signIn(null, true);
     await expect(render(route)).resolves.toBeTruthy();
+  });
+
+  it.each(HIDDEN)("%s is hidden: every role, platform owner included, goes to /app/no-access", async (route) => {
+    for (const [role, owner] of [["manager", false], ["organisation_admin", false], ["dispatcher", false], ["supervisor", false], [null, true]] as const) {
+      signIn(role, owner);
+      await expect(render(route)).rejects.toThrow("NEXT_REDIRECT:/app/no-access");
+    }
   });
 
   it("signed-out visitor is redirected to /login", async () => {

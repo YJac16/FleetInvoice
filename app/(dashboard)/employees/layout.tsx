@@ -1,10 +1,17 @@
 import { notFound } from "next/navigation";
 
+import { guardHiddenRoute } from "@/lib/auth/hidden-route-guard";
+
+export const dynamic = "force-dynamic";
+
 /**
- * Demo focus pass: the admin Employees UI is hidden, so /employees 404s.
+ * GoOps v2 hide package: /employees is hidden -> /app/no-access
+ * (lib/hidden-routes.ts). With the hide config rolled back it 404s, as before
+ * this release (demo focus pass: the admin Employees UI is hidden).
  * features/employees/** and services/employees.service.ts stay in the repo
  * (attendance dialogs use the service). The /employee/* portal is separate.
  */
-export default function EmployeesLayout() {
+export default async function EmployeesLayout(_props: { children: React.ReactNode }) {
+  await guardHiddenRoute("/employees");
   notFound();
 }

@@ -27,6 +27,7 @@ export const AUTHENTICATED_CLIENT_RPCS = [
   "current_driver_id",
   "current_employee_id",
   "declare_driver_no_trip_day",
+  "driver_can_see_employee",
   "driver_serves_company",
   "end_staff_trip",
   "enqueue_notification",

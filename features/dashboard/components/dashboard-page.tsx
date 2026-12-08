@@ -29,6 +29,7 @@ import {
   NAV_GROUPS,
   type NavGroupId,
 } from "@/lib/navigation";
+import { isHiddenRoute } from "@/lib/hidden-routes";
 import {
   getDashboardCounts,
   getDashboardOpsSummary,
@@ -153,7 +154,10 @@ export function DashboardPage() {
     {
       href: rangeHref("/dispatch"),
       label: "Dispatch",
-      show: can("dispatch:view") && canModule("gps"),
+      show:
+        can("dispatch:view") &&
+        canModule("gps") &&
+        !isHiddenRoute("/dispatch", { isPlatformOwner }),
     },
   ].filter((link) => link.show);
 
@@ -166,6 +170,7 @@ export function DashboardPage() {
         (item) =>
           item.group === group.id &&
           item.href !== "/dashboard" &&
+          !isHiddenRoute(item.href, { isPlatformOwner }) &&
           can(item.permission) &&
           canModule(item.module)
       ),
@@ -287,7 +292,7 @@ export function DashboardPage() {
               description="Need a driver"
               icon={Radar}
               href={
-                can("dispatch:view")
+                can("dispatch:view") && !isHiddenRoute("/dispatch", { isPlatformOwner })
                   ? rangeHref("/dispatch")
                   : can("trips:view")
                     ? rangeHref("/trips")
