@@ -163,6 +163,15 @@ Owner stamp, auth, search_path and the `issued` status are untouched.
   - `migration-00103-00105-price-blockers` (allowed demo numbers 00088/00097/00099/00101);
   - `finance-select-00081`: it replays and rolls back the live chain 00081–00105, so it now bootstraps without 00107/00108, which `fuel-option-b` covers. Its "manager can update invoices" check is now "manager updates 0 invoices directly", because demo 00099 (shipping) removed direct invoice UPDATE.
 
+## Step 6: 00101 owner stamp
+
+`00101_period_invoice_owner_stamp.sql` is unchanged. `tests/rls/period_invoice_owner_stamp_checks.sql` was run against a fresh full bootstrap (00101 then 00108 on top) and all 12 checks pass:
+- shared owner stamped, mixed owners null, a null owner among drivers gives null, no trips gives null;
+- `driver_id` stays null;
+- a re-run returns the same id and tag.
+
+The file is not wired into an npm script; run it with `psql -v ON_ERROR_STOP=1 -d workops_audit -f tests/rls/period_invoice_owner_stamp_checks.sql`.
+
 ## Open questions
 
 1. **00111 instead of editing 00097.** Live 00105 sorts after demo 00097, so the void skip moved to a new migration 00111 that runs after 00105 in both the fresh and the live order (step 4).
