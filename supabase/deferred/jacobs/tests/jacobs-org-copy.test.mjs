@@ -33,7 +33,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const PG = {
   database: process.env.WORKOPS_AUDIT_PG_DATABASE ?? "workops_audit",
   auditUser: process.env.WORKOPS_AUDIT_PG_USER ?? "audit_rls",
@@ -540,7 +540,7 @@ for (const [who, u] of [["dispatcher", U.dispatcher], ["supervisor", U.superviso
 // Gate H — rollback, re-copy, archive round trip
 // ---------------------------------------------------------------------------
 {
-  const rb = applyFile("supabase/rollback-jacobs-org-copy.sql");
+  const rb = applyFile("supabase/deferred/jacobs/rollback-jacobs-org-copy.sql");
   check("H: rollback-jacobs-org-copy.sql runs", rb.ok, rb.text);
   check("H: Jacobs Org gone", admin(`select count(*) from public.organisations where slug = 'jacobs-org'`) === "0");
   check("H: batch removed from org_copy_map", admin(`select count(*) from public.org_copy_map where batch_id = '${BATCH}'`) === "0");
@@ -575,7 +575,7 @@ for (const [who, u] of [["dispatcher", U.dispatcher], ["supervisor", U.superviso
     admin(`select count(*) from public.organisation_members where organisation_id in ('${ORG_Y}', '${ORG_F}') and (status <> 'suspended' or deleted_at is null)`) === "0"
   );
   check("H: Jacobs memberships still active", admin(`select count(*) from public.organisation_members m join public.organisations o on o.id = m.organisation_id where o.slug = 'jacobs-org' and m.status = 'active' and m.deleted_at is null`) === "5");
-  const blocked = applyFile("supabase/rollback-jacobs-org-copy.sql");
+  const blocked = applyFile("supabase/deferred/jacobs/rollback-jacobs-org-copy.sql");
   check("H: rollback-jacobs-org-copy refuses while sources archived", !blocked.ok && /archived/.test(blocked.text), blocked.text);
   const unarch = applyFile("supabase/rollback-archive-source-orgs.sql");
   check("H: rollback-archive-source-orgs.sql runs", unarch.ok, unarch.text);
@@ -591,7 +591,7 @@ for (const [who, u] of [["dispatcher", U.dispatcher], ["supervisor", U.superviso
   }
 
   // Rollback scripts 00088..00091, then re-apply the migrations.
-  for (const f of ["supabase/rollback-jacobs-org-copy.sql", "supabase/rollback-00090.sql", "supabase/rollback-00091.sql", "supabase/rollback-00089.sql", "supabase/rollback-00088.sql"]) {
+  for (const f of ["supabase/deferred/jacobs/rollback-jacobs-org-copy.sql", "supabase/deferred/jacobs/rollback-00090.sql", "supabase/deferred/jacobs/rollback-00091.sql", "supabase/rollback-00089.sql", "supabase/rollback-00088.sql"]) {
     const r = applyFile(f);
     check(`H: ${f} runs`, r.ok, r.text);
   }

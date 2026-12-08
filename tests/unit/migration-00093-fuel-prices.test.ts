@@ -31,7 +31,8 @@ describe("migration numbering", () => {
     for (const n of ["00093", "00094", "00095"]) {
       expect(files.filter((f) => f.startsWith(`${n}_`))).toHaveLength(1);
     }
-    expect(files.some((f) => f.startsWith("00092_"))).toBe(true);
+    // 00092 moved to supabase/deferred/jacobs (GoOps v2 tree surgery).
+    expect(readdirSync(path.join(root, "supabase/deferred/jacobs")).some((f) => f.startsWith("00092_"))).toBe(true);
     // 00096 is reserved (PR #100); 00097 is void-then-regenerate; 00098 is
     // maintenance intervals; 00099 is the security port (PR #49); 00100 is the
     // trip price guard; 00101 is the period invoice owner stamp (PR #100).

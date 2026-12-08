@@ -3,11 +3,11 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const root = path.resolve(__dirname, "../..");
+const root = path.resolve(__dirname, "../../../..");
 const read = (p: string) => readFileSync(path.join(root, p), "utf8");
-const sql = read("supabase/migrations/00083_workshop_bill_final_lock.sql");
+const sql = read("supabase/deferred/maintenance/00083_workshop_bill_final_lock.sql");
 const code = sql.replace(/--[^\n]*/g, "");
-const rollback = read("supabase/rollback-00083.sql");
+const rollback = read("supabase/deferred/maintenance/rollback-00083.sql");
 
 describe("migration 00083 workshop bill final lock", () => {
   it("adds before update-or-delete row triggers on bills and lines", () => {

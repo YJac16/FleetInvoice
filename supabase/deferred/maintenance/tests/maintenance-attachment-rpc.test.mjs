@@ -17,9 +17,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const MIG_74 = join(root, "supabase/migrations/00074_maintenance_rpcs.sql");
-const MIGRATION = join(root, "supabase/migrations/00075_maintenance_storage.sql");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const MIG_74 = join(root, "supabase/deferred/maintenance/00074_maintenance_rpcs.sql");
+const MIGRATION = join(root, "supabase/deferred/maintenance/00075_maintenance_storage.sql");
 const sql = readFileSync(MIGRATION, "utf8");
 const SIG = "uuid, uuid, uuid, text, text, integer";
 

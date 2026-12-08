@@ -3,11 +3,11 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const root = path.resolve(__dirname, "../..");
+const root = path.resolve(__dirname, "../../../..");
 const read = (p: string) => readFileSync(path.join(root, p), "utf8");
-const sql = read("supabase/migrations/00082_delete_workshop_bill_supplier_audit.sql");
-const rollback = read("supabase/rollback-00082.sql");
-const m00078 = read("supabase/migrations/00078_delete_workshop_bill.sql");
+const sql = read("supabase/deferred/maintenance/00082_delete_workshop_bill_supplier_audit.sql");
+const rollback = read("supabase/deferred/maintenance/rollback-00082.sql");
+const m00078 = read("supabase/deferred/maintenance/00078_delete_workshop_bill.sql");
 
 const code = (t: string) => t.replace(/--[^\n]*/g, "");
 const squash = (t: string) => code(t).replace(/\s+/g, " ").trim();

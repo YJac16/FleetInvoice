@@ -61,3 +61,12 @@ Also: 00089 + `rollback-00089.sql` deleted (replaced by 00106). Demo's settings 
 ## Step 1.4: #111 and #109
 
 `git merge origin/fix/demo-busy-97` and `git merge origin/feat/demo-nav-visuals` merged without conflicts on this branch (the `dashboard-page.tsx` overlap resolved automatically: #111's `AdminQueryGate` busy/loading states and #109's CompactSelect "Jump to" + collapsible rail are both present). Neither adds anything under `supabase/`. #111's removal of its own GO.md did not touch this release's GO.md. PRs #111 and #109 are left open for Engineering.
+
+## Step 2: tree surgery
+
+- `git mv` to `supabase/deferred/maintenance/`: 00073, 00074, 00075, 00078, 00082, 00083, 00098 + rollbacks; tests `maintenance-rpc`, `maintenance-final-lock`, `maintenance-attachment-rpc` (db), `maintenance-isolation` + runner (rls), `migration-00082…`, `migration-00083…` (unit). npm scripts `test:maintenance-rls`, `test:maintenance-rpc`, `test:maintenance-final-lock`, `test:maintenance-attachment-rpc` removed (they need the deferred migrations; see `supabase/deferred/README.md`).
+- `git mv` to `supabase/deferred/jacobs/`: 00090, 00091, 00092, rollback-00090/00091, `archive-source-orgs-jacobs.sql` + `rollback-archive-source-orgs.sql`, `rollback-jacobs-org-copy.sql`, `jacobs-org-copy.test.mjs`. npm script `test:jacobs-org-copy` removed.
+- Deleted: 00100 + `rollback-00100.sql` + `migration-00100-trip-price-guard.test.ts` (superseded by live 00104/00105, same trigger body). 00089 was deleted in step 1.3.
+- `tsconfig.json` and `eslint.config.mjs` exclude `supabase/deferred/`.
+- `tests/unit/migration-00080-mask-trip-prices-rpc.test.ts`: file regex `^\d{5}_` -> `^\d{5}[a-z]?_` (accepts 00076a). Other runners use `^\d+.*\.sql` or `ls | sort`, which already accept it and sort 00076a between 00076 and 00077.
+- Maintenance reads outside `/maintenance`: only `services/dashboard.service.ts` (`workshop_bills` monthly costs). Platform owners bypass entitlements on the client, so on live this would hit a missing table: a missing relation (42P01 / PGRST205) now returns no chart instead of breaking the dashboard (unit-tested). Odometer capture unchanged.

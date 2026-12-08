@@ -129,6 +129,11 @@ export type DashboardSummaryAccess = {
  * Morning summary. Only runs the queries the viewer is allowed to see; every
  * query is scoped to the organisation. Never reads invoices without `access.invoices`.
  */
+/** Postgres 42P01 (undefined_table) or PostgREST "relation not in schema cache". */
+export function isMissingRelationError(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "42P01" || error?.code === "PGRST205";
+}
+
 export async function getDashboardSummary(
   organisationId: string,
   access: DashboardSummaryAccess,
@@ -171,7 +176,14 @@ export async function getDashboardSummary(
           .eq("status", "approved")
           .is("deleted_at", null)
           .gte("bill_date", since.toISOString().slice(0, 10));
-        if (error) throw error;
+        // Maintenance tables are deferred (supabase/deferred/maintenance) and
+        // do not exist on live. Platform owners bypass entitlements on the
+        // client, so a missing table must mean "no chart", never a broken
+        // dashboard.
+        if (error) {
+          if (isMissingRelationError(error)) return null;
+          throw error;
+        }
         return sumBillsByMonth(data ?? [], now);
       })()
     : Promise.resolve(null);
