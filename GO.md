@@ -123,3 +123,14 @@ All of steps 1–8 committed and pushed; gates green (or NOT RUN with reason); r
 - Fuel rates screen; "Price unpriced fill-ups" button; blocked-week message UI listing unpriced fill-ups with a link to set that date's rate; setting a missing fuel type on a fill-up.
 - In-page removals: route-generated trips view inside /trips, the old "generate driver weekly invoice" button.
 - Then: Playwright at 390 and 1440, demo gate (replay 4–8 recent weeks with fake data, totals to the cent, bank details on PDFs, re-run makes no duplicates, reverse rollback rehearsal on demo), Claude Code review, delete GO.md, mark ready.
+
+## 10. Scope addendum from Product (8 Dec 2026, received during implementation)
+
+These override the matching lines above where they conflict.
+
+1. **Separable from demo-only work.** Later, the live route will be a separate branch from `main` carrying only live-safe changes. Keep new work in commits that do not mix with demo-only commits (role switcher, demo bar, Jacobs seeds), so they can be cherry-picked onto a `main`-based branch.
+2. **Fuel price argument (refines 5.1).** A non-finance caller passing a price gets an error. A finance caller's price is ignored (the rate table decides) and the ignored value is logged in the fuel audit trail (`fuel_fillup_price_events`, event `price_arg_ignored`).
+3. **Period invoice (refines 5.4).** Refuses the same way as the weekly one while any fill-up is unpriced OR unreviewed, with the same message listing the fill-ups (date, vehicle, litres) and a link to set the rate.
+4. **employees SELECT (replaces 7.3 employees rule).** Limited to organisation_admin and owner only (not managers, dispatchers, supervisors or drivers). Check that Staff-transport uses `trip_passengers`; if a manager screen breaks, STOP and tell Product.
+5. **attendance_events (replaces the 7.3 "do not touch").** Drivers see only their own rows; admins and managers see all.
+6. **Fuel slips (no AI, no paid services).** Each driver fill-up REQUIRES a slip photo stored in a private Supabase storage bucket readable only by admins and the uploading driver (drivers never see prices). Columns: `slip_photo_path`, nullable `slip_litres`, `slip_price_per_litre`, `slip_total`, `slip_read_source` ('manual' | 'ai'), `slip_read_at`, `reviewed_at`, `reviewed_by`. Admin review RPC to confirm or correct litres, fuel type and slip date, with an optional actual slip price override logged in the audit trail; otherwise the price comes from the rate table. Unreviewed fill-ups go on the admin checklist. Schema, RPCs, storage policies and tests now; UI stays on hold.
