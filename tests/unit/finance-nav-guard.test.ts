@@ -1,7 +1,8 @@
 /**
  * Demo QA6 — finance nav and page guards by role.
  * Supervisor and dispatcher see none of Invoices / Rate cards / Route prices /
- * Pay rates / Payroll. Layouts 404 the same roles even when the org is entitled (lib/auth/module-guard.ts guardModulePage).
+ * Pay rates / Payroll. Layouts 404 the same roles first (requirePermissionOrNotFound, main),
+ * then run the module entitlement guard (guardModulePage, demo 00076).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -127,7 +128,7 @@ beforeEach(() => {
   currentSession = null;
 });
 
-describe("finance layout guards (org entitled)", () => {
+describe("finance layout guards (permission first, then entitlement)", () => {
   it.each(FINANCE)("supervisor gets 404 on %s", async (route) => {
     signIn("supervisor");
     await expect(render(route)).rejects.toThrow("NEXT_NOT_FOUND");
@@ -148,13 +149,28 @@ describe("finance layout guards (org entitled)", () => {
     await expect(render(route)).resolves.toBeTruthy();
   });
 
-  it("module check still runs first (not entitled -> /app/no-access, even for supervisor)", async () => {
+  it("signed-out visitor is redirected to /login", async () => {
+    currentSession = null;
+    await expect(render("/invoices")).rejects.toThrow("NEXT_REDIRECT:/login");
+  });
+
+  it("permission is checked before the module: supervisor gets 404 even when not entitled", async () => {
     assertAnyModuleAccess.mockResolvedValueOnce({
       ok: false,
       status: 403,
       error: "module_not_entitled",
     } as never);
     signIn("supervisor");
+    await expect(render("/invoices")).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("manager in a non-entitled org is sent to /app/no-access", async () => {
+    assertAnyModuleAccess.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      error: "module_not_entitled",
+    } as never);
+    signIn("manager");
     await expect(render("/invoices")).rejects.toThrow("NEXT_REDIRECT:/app/no-access");
   });
 });

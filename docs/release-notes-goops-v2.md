@@ -1,0 +1,40 @@
+# GoOps v2 release (demo): release notes, non-UI phase
+
+Branch `release/goops-v2` (from `demo` @ 490b8da). PR target `demo`. Nothing in this branch has been applied to any remote database.
+
+## Merge-conflict log (step 1.2, `git merge origin/main`)
+
+Rule: main is the live truth for everything #87 touched; demo additions re-applied only where in scope.
+
+| File | Resolution | Why |
+|---|---|---|
+| `GO.md` | kept-branch | GO.md for this release replaces #87's stray file. |
+| `app/(dashboard)/invoices/layout.tsx` | hand-merged | `guardModulePage("billing", undefined, "invoices:view")`; `guardModulePage` now checks the permission FIRST (404, main semantics) and then the 00076 entitlement. |
+| `app/(dashboard)/pay-rates/layout.tsx` | hand-merged | as above, `payroll` + `payroll:view`. |
+| `app/(dashboard)/payroll/layout.tsx` | hand-merged | as above, `payroll` + `payroll:view`. |
+| `app/(dashboard)/rate-cards/layout.tsx` | hand-merged | as above, `billing` + `rate_cards:view`. |
+| `app/(dashboard)/route-prices/layout.tsx` | hand-merged | as above, `billing` + `rate_cards:view`. |
+| `lib/auth/module-guard.ts` (no conflict, changed) | hand-merged | permission check moved before the org/module checks so dispatcher/supervisor get 404 regardless of plan (no finance check weakened). |
+| `features/fuel/components/driver-fuel-page.tsx` | kept-demo | fuel type field (#98); no price field (option B). |
+| `features/fuel/components/fuel-fillups-page.tsx` | kept-demo | no unit price for anyone (rate table prices, option B); "Needs price" badge instead of R0; fuel type column. Stricter than main (main let finance type a price). |
+| `features/reports/components/reports-page.tsx` | kept-demo | owner split + fuel type + needs-price count; amounts still behind `canViewFuelCost`. |
+| `features/reports/lib/report-kinds.ts` | kept-main | comment only. |
+| `lib/permissions/index.ts` | kept-demo | maintenance permissions stay (routes stay dark behind entitlement); finance sets are identical on both sides. |
+| `lib/trip-columns.ts` | kept-demo | adds `updated_by` (00088 grants it with its own column GRANT); no price column. |
+| `package.json` | kept-demo | demo test scripts (00084/00085 aliases, 00093). |
+| `scripts/db/00060-client-rpc-allowlist.mjs` | kept-demo | adds `list_fuel_prices` (00093). |
+| `services/fuel-fillups.service.ts` | hand-merged | demo safe columns (+fuel_type, region) and price-status fields; main's `loadFuelFillupAmounts` RPC-missing fallback kept (fallback fills price-status with null). |
+| `services/reports.service.ts` | kept-demo | owner filter/split; fuel total counts only priced fills (no R0). |
+| `supabase/migrations/00079_hide_trip_prices_from_drivers.sql` | kept-main | must be byte-identical to main. |
+| `supabase/rollback-00079.sql` | kept-main | as above. |
+| `tests/db/finance-select-00081.test.mjs` | kept-main | live truth; demo's 00082 workshop part goes with maintenance (deferred); fuel 00094 checks moved to `tests/db/fuel-option-b.test.mjs`. |
+| `tests/unit/finance-nav-guard.test.ts` | hand-merged | both: permission-first 404s, signed-out -> /login, and manager in non-entitled org -> /app/no-access. |
+| `tests/unit/fuel-report-cost-guard.test.tsx` | kept-demo | needs-price badge / no R0 tests. |
+| `tests/unit/migration-00079-hide-trip-prices.test.ts` | hand-merged | main's transaction/anon tests + demo's "later column grants" (00088 updated_by). |
+| `tests/unit/migration-00084-finance-rate-cards-payrates.test.ts` | kept-main | 00082 leaves the migrations folder (deferred). |
+| `tests/unit/migration-00086-fuel-cost.test.ts` | hand-merged | main's 00103 assertions + demo's 00094 tightening + insights-queries allowance. |
+
+Tests changed because a rule was deliberately changed here:
+- `tests/unit/driver-no-prices-ui.test.tsx`: the admin fuel page no longer collects a unit price (option B); the driver page text changed.
+- `tests/unit/migration-00103-00105-price-blockers.test.ts`: "no demo numbers 00088-00102" became "only the release-approved demo numbers".
+- `tests/unit/migration-00093-fuel-prices.test.ts`: numbering test allows 00103+.

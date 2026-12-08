@@ -41,6 +41,25 @@ function tripsColumnsFromMigrations(): string[] {
 }
 
 describe("migration 00079 hide trip prices", () => {
+  it("is transactional and carries the do-not-rerun-after-00084 guard", () => {
+    const body = sql.replace(/--[^\n]*/g, "");
+    expect(body).toMatch(/^\s*begin;/);
+    expect(body).toMatch(/commit;\s*$/);
+    expect(sql).toMatch(/DO NOT RE-RUN THIS FILE AFTER 00084/);
+    expect(sql).toMatch(/restore dispatcher SELECT on rate cards/);
+    const rb = rollback.replace(/--[^\n]*/g, "");
+    expect(rb).toMatch(/^\s*begin;/);
+    expect(rb).toMatch(/commit;\s*$/);
+  });
+
+  it("revokes table SELECT on trips from anon as well as authenticated", () => {
+    expect(sql).toMatch(/revoke select on table public\.trips from authenticated;/);
+    expect(sql).toMatch(/revoke select on table public\.trips from anon;/);
+    const grant = sql.match(/grant select \([\s\S]*?\) on table public\.trips to ([a-z, ]+);/)![1];
+    expect(grant).toBe("authenticated");
+    expect(rollback).toMatch(/grant select on table public\.trips to anon;/);
+  });
+
   it("suggest_trip_unit_price allows only staff who manage trips", () => {
     expect(sql).toMatch(/create or replace function public\.suggest_trip_unit_price/);
     expect(sql).toMatch(

@@ -219,7 +219,7 @@ export function DriverFuelPage() {
             <TextField
               control={form.control}
               name="station_name"
-              label="Station (optional)"
+              label="Station / receipt (optional)"
             />
             <TextAreaField control={form.control} name="notes" label="Notes" />
             <Button type="submit" className="w-full" disabled={mutation.isPending}>

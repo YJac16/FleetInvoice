@@ -43,7 +43,9 @@ describe("migration numbering", () => {
           !f.startsWith("00098_") &&
           !f.startsWith("00099_") &&
           !f.startsWith("00100_") &&
-          !f.startsWith("00101_")
+          !f.startsWith("00101_") &&
+          // GoOps v2 release: live 00103-00105, #112 00106, release 00107+.
+          !/^001(0[3-9]|[1-9]\d)/.test(f)
       )
     ).toEqual([]);
   });

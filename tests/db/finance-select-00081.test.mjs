@@ -2,8 +2,7 @@
 /**
  * Postgres check for 00081 + 00084 (finance SELECT for admin/manager only),
  * 00085 (finance write policies + finance RPC role checks admin/manager only),
- * 00082 (supplier_name in workshop_bill.deleted audit metadata) and the four
- * rollbacks.
+ * and the three rollbacks.
  *
  *   - invoices / invoice_lines / route_prices (00081) and rate_cards /
  *     pay_rates / payroll_runs / payroll_lines (00084): manager sees rows;
@@ -17,7 +16,6 @@
  *     and their helpers are SECURITY DEFINER). Approval is admin/manager
  *     (staff_can_manage_trips, 00064); dispatcher is refused by the RPC, as
  *     before 00081.
- *   - delete_workshop_bill writes supplier_name.
  *
  *   - 00085: dispatcher/supervisor can't insert/update rate cards, pay rates,
  *     route prices or invoices, and every finance RPC refuses them (or returns
@@ -27,19 +25,25 @@
  *   - Rollbacks: rollback-00085 restores dispatcher writes / RPC access;
  *     rollback-00084 brings dispatcher back on rate cards / pay
  *     tables (supervisor stays off rate cards), rollback-00081 brings
- *     dispatcher + supervisor back on invoices / route prices, rollback-00082
- *     drops supplier_name. Re-applying 00081/00082/00084 restores the lock-down.
+ *     dispatcher + supervisor back on invoices / route prices. Re-applying
+ *     00081/00084/00085 restores the lock-down.
  *
  *   - 00086: fuel_fillups unit_price / total_amount / currency are column-revoked
  *     (42501 on direct SELECT, any caller); list_fuel_fillup_amounts returns
  *     org rows to admin/manager, own rows to the driver, 0 rows to dispatcher
  *     and supervisor; log_fuel_fillup masks money for dispatcher/supervisor but
  *     not for manager or the self driver; rollback-00086 restores it all.
- *     Since 00094 (fuel price table) drivers get NO amounts either: 0 rows
- *     from list_fuel_fillup_amounts and a masked log_fuel_fillup return; the
- *     price comes from a confirmed (fake, DEMO) org rate, p_unit_price is
- *     ignored. The 00093-00095 rollbacks run before the 00086 rollback below
- *     and the three are re-applied at the end.
+ *
+ *   - 00103: list_fuel_fillup_amounts returns 0 rows to drivers (00086 driver
+ *     branch removed); log_fuel_fillup refuses a price from anyone but
+ *     owner/admin/manager and returns money nulled for them (self driver
+ *     included). rollback-00103 restores the 00086 bodies.
+ *   - 00104: direct client writes of trips manual_unit_price /
+ *     manual_price_area_key / reprice_on_next_sync are refused (manager too);
+ *     direct fuel_fillups unit_price / total_amount writes are refused for
+ *     non-admin/manager. rollback-00104 drops both triggers.
+ *   - 00105: sync_staff_trip_invoice_line is not executable by authenticated.
+ *     rollback-00105 restores the 00070 grant.
  *
  *   - 00087: generate_weekly_fuel_invoice is CALLED as admin and manager with
  *     seeded fuel fills and succeeds (it raised 42702 period_end ambiguous);
@@ -73,10 +77,6 @@ const COMPANY = "f8100000-0000-4000-8000-000000000301";
 const BILL_TO = "f8100000-0000-4000-8000-000000000302";
 const VEHICLE = "f8100000-0000-4000-8000-000000000401";
 const VEHICLE2 = "f8100000-0000-4000-8000-000000000402";
-const PLAN = "f8100000-0000-4000-8000-000000000501";
-const SUPPLIER = "f8100000-0000-4000-8000-000000000601";
-const BILL = "f8100000-0000-4000-8000-000000000701";
-const BILL2 = "f8100000-0000-4000-8000-000000000702";
 const COMPANY_RC = "f8100000-0000-4000-8000-000000000303"; // rate card, no route price
 const RUN = "f8100000-0000-4000-8000-000000000801";
 
@@ -123,14 +123,13 @@ if (!process.env.SKIP_BOOTSTRAP) {
 
 // Local harness only: bootstrap-native.sh runs `GRANT SELECT ... ON ALL TABLES`
 // after the migrations, which re-opens the table-level SELECT that 00086's
-// column grants replace (and the fuel_prices / fuel_fillups write grants of
-// 00093/00094). Hosted Supabase applies migrations after its default grants,
-// so re-apply them here to get the hosted end state (idempotent). 00086 itself
-// cannot be re-applied on top of 00094 (list_fuel_fillup_amounts return type);
-// 00094 re-asserts its column grants.
-applyFile("supabase/migrations/00093_fuel_prices.sql");
-applyFile("supabase/migrations/00094_fuel_fillup_price_lock.sql");
-applyFile("supabase/migrations/00095_fuel_price_backfill.sql");
+// column grants replace. Hosted Supabase applies migrations after its default
+// grants, so re-apply 00086 here to get the hosted end state (idempotent).
+applyFile("supabase/migrations/00086_fuel_cost_finance_only.sql");
+// 00103 supersedes the 00086 RPC bodies; 00105 re-revokes the grant that the
+// bootstrap's broad GRANT EXECUTE re-opened. 00104 triggers are not grants.
+applyFile("supabase/migrations/00103_fuel_amounts_finance_only.sql");
+applyFile("supabase/migrations/00105_invoice_sync_service_role_only.sql");
 
 // Local harness only (same as tests/db/run-pr-a-waybill-rate.sh): invoker RPCs
 // such as upsert_company_with_trip_rate call auth.uid(); hosted Supabase
@@ -302,29 +301,6 @@ check("approve_driver_trip: manager approves with the pre-filled price", approve
 const linePrice = psqlAdmin(`select coalesce(max(unit_price)::text, 'none') from public.invoice_lines where trip_id = '${submitted}'`);
 check("approve_driver_trip: invoice line carries the price", Number(linePrice) === 555, linePrice);
 
-// 00082: supplier_name in workshop_bill.deleted
-psqlAdmin(`
-insert into public.plans (id, code, name) values ('${PLAN}', 'f81-maint', 'Finance maint plan') on conflict (id) do nothing;
-insert into public.module_entitlements (plan_id, module_key) values ('${PLAN}', 'maintenance'), ('${PLAN}', 'core') on conflict do nothing;
-insert into public.subscriptions (organisation_id, plan_id, status) values ('${ORG}', '${PLAN}', 'active')
-on conflict (organisation_id) do update set plan_id = excluded.plan_id, status = excluded.status;
-insert into public.suppliers (id, organisation_id, name) values ('${SUPPLIER}', '${ORG}', 'Acme Tyres') on conflict (id) do nothing;
-insert into public.workshop_bills (id, organisation_id, supplier_id, bill_date, invoice_ref, subtotal_excl, vat_amount, total_incl)
-values ('${BILL}', '${ORG}', '${SUPPLIER}', date '2026-10-01', 'INV-81', 100, 15, 115) on conflict (id) do nothing;
-`);
-psqlAdmin(`select public.delete_workshop_bill('${U.admin}'::uuid, '${ORG}'::uuid, '${BILL}'::uuid);`);
-const meta = psqlAdmin(
-  `select metadata::text from public.audit_logs where action = 'workshop_bill.deleted' and entity_id = '${BILL}' order by created_at desc limit 1;`
-);
-let parsed = {};
-try {
-  parsed = JSON.parse(meta);
-} catch {
-  /* reported below */
-}
-check("00082: audit metadata has supplier_name", parsed.supplier_name === "Acme Tyres", meta);
-check("00082: audit metadata keeps invoice_ref and total_incl", parsed.invoice_ref === "INV-81" && Number(parsed.total_incl) === 115, meta);
-check("00082: bill soft-deleted", psqlAdmin(`select (deleted_at is not null)::text from public.workshop_bills where id = '${BILL}'`) === "true");
 
 
 // ---------------------------------------------------------------------------
@@ -444,17 +420,11 @@ const OTHER_DRIVER = "f8100000-0000-4000-8000-000000000202";
 psqlAdmin(`
 insert into public.drivers (id, organisation_id, full_name, status)
 values ('${OTHER_DRIVER}', '${ORG}', 'Other Fuel Driver', 'active') on conflict (id) do nothing;
-insert into public.fuel_fillups (organisation_id, vehicle_id, driver_id, company_id, odometer_km, litres, unit_price, total_amount, currency, price_status)
+insert into public.fuel_fillups (organisation_id, vehicle_id, driver_id, company_id, odometer_km, litres, unit_price, total_amount, currency)
 values
-  ('${ORG}', '${VEHICLE}', '${DRIVER_ROW}', '${COMPANY}', 1000, 40, 25, 1000, 'ZAR', 'priced'),
-  ('${ORG}', '${VEHICLE2}', '${OTHER_DRIVER}', '${COMPANY}', 2000, 20, 25, 500, 'ZAR', 'priced');
--- Fake DEMO rate (not a real price) so log_fuel_fillup prices from the table (00094).
-insert into public.fuel_prices (organisation_id, fuel_type, region, effective_from, price_per_litre, source, status, confirmed_at)
-values ('${ORG}', 'diesel_50ppm', 'coastal', date '2020-01-01', 30, 'DEMO', 'confirmed', now())
-on conflict do nothing;
+  ('${ORG}', '${VEHICLE}', '${DRIVER_ROW}', '${COMPANY}', 1000, 40, 25, 1000, 'ZAR'),
+  ('${ORG}', '${VEHICLE2}', '${OTHER_DRIVER}', '${COMPANY}', 2000, 20, 25, 500, 'ZAR');
 `);
-const hasPriceLock = () =>
-  psqlAdmin(`select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'fuel_fillups' and column_name = 'price_status'`) === "1";
 const fuelDirect = (user, cols) =>
   psqlAs(user, `select ${cols} from public.fuel_fillups where organisation_id = '${ORG}';`, { allowError: true });
 const permDenied = (r) => !r.ok && /permission denied/i.test(r.text);
@@ -477,7 +447,7 @@ check("00086: dispatcher list_fuel_fillup_amounts returns 0 rows", fuelAmounts(U
 check("00086: supervisor list_fuel_fillup_amounts returns 0 rows", fuelAmounts(U.supervisor) === "0|0", fuelAmounts(U.supervisor));
 check("00086: manager list_fuel_fillup_amounts returns org rows", fuelAmounts(U.manager) === "2|1500.00", fuelAmounts(U.manager));
 check("00086: admin list_fuel_fillup_amounts returns org rows", fuelAmounts(U.admin) === "2|1500.00", fuelAmounts(U.admin));
-check("00094: driver list_fuel_fillup_amounts returns 0 rows (tightened from 00086 own rows)", fuelAmounts(U.driver) === "0|0", fuelAmounts(U.driver));
+check("00103: driver list_fuel_fillup_amounts returns 0 rows (own rows too)", fuelAmounts(U.driver) === "0|0", fuelAmounts(U.driver));
 check("00086: company_manager list_fuel_fillup_amounts returns 0 rows", fuelAmounts(U.cm) === "0|0", fuelAmounts(U.cm));
 const anonAmounts = spawnSync(
   "psql",
@@ -490,22 +460,100 @@ check("00086: anon cannot execute list_fuel_fillup_amounts", anonAmounts.status 
 const logFuel = (user, odo) =>
   psqlAs(
     user,
-    `select (to_jsonb(public.log_fuel_fillup('${ORG}'::uuid, '${VEHICLE}'::uuid, ${odo}, 10, null, null, null, 30, null, null${hasPriceLock() ? ", 'diesel_50ppm'" : ""})))::text;`,
+    `select (to_jsonb(public.log_fuel_fillup('${ORG}'::uuid, '${VEHICLE}'::uuid, ${odo}, 10, null, null, null, 30, null, null)))::text;`,
     { allowError: true }
   );
-for (const [who, user, odo] of [["dispatcher", U.dispatcher, 1100], ["supervisor", U.supervisor, 1200]]) {
-  const r = logFuel(user, odo);
+const logFuelNoPrice = (user, odo) =>
+  psqlAs(
+    user,
+    `select (to_jsonb(public.log_fuel_fillup('${ORG}'::uuid, '${VEHICLE}'::uuid, ${odo}, 10)))::text;`,
+    { allowError: true }
+  );
+const priceRefused = (r) => !r.ok && /only an admin or manager can record a fuel price/i.test(r.text);
+for (const [who, user, odo] of [["dispatcher", U.dispatcher, 1100], ["supervisor", U.supervisor, 1200], ["driver", U.driver, 1250]]) {
+  const withPrice = logFuel(user, odo);
+  check(`00103: ${who} log_fuel_fillup with a price is refused`, priceRefused(withPrice), withPrice.text.slice(0, 160));
+  const r = logFuelNoPrice(user, odo);
   const j = r.ok ? JSON.parse(r.out) : {};
-  check(`00086: ${who} log_fuel_fillup works, money masked`, r.ok && j.unit_price === null && j.total_amount === null && j.currency === null && Number(j.litres) === 10, r.text.slice(0, 160));
+  check(`00103: ${who} log_fuel_fillup without a price works, money null`, r.ok && j.unit_price === null && j.total_amount === null && j.currency === null && Number(j.litres) === 10, r.text.slice(0, 160));
+  check(`00103: ${who}-logged row stored without money`, psqlAdmin(`select coalesce(unit_price::text, 'null') || '|' || coalesce(total_amount::text, 'null') from public.fuel_fillups where odometer_km = ${odo} and organisation_id = '${ORG}'`) === "null|null");
 }
 const mgrLog = logFuel(U.manager, 1300);
 const mj = mgrLog.ok ? JSON.parse(mgrLog.out) : {};
 check("00086: manager log_fuel_fillup keeps money", mgrLog.ok && Number(mj.unit_price) === 30 && Number(mj.total_amount) === 300 && mj.currency === "ZAR", mgrLog.text.slice(0, 160));
-const drvLog = logFuel(U.driver, 1400);
-const dj = drvLog.ok ? JSON.parse(drvLog.out) : {};
-check("00094: self driver log_fuel_fillup works, money and price status masked (tightened)", drvLog.ok && dj.total_amount === null && dj.unit_price === null && dj.price_status === null && Number(dj.litres) === 10, drvLog.text.slice(0, 160));
-check("00094: driver-logged row is stored priced from the table", psqlAdmin(`select total_amount::text || '|' || price_status from public.fuel_fillups where odometer_km = 1400 and organisation_id = '${ORG}'`) === "300.00|priced");
-check("00086: dispatcher-logged row still stored with its money", psqlAdmin(`select total_amount::text from public.fuel_fillups where odometer_km = 1100 and organisation_id = '${ORG}'`) === "300.00");
+check("00103: manager-logged row stored with its money", psqlAdmin(`select total_amount::text from public.fuel_fillups where odometer_km = 1300 and organisation_id = '${ORG}'`) === "300.00");
+check("00103: driver list_fuel_fillup_amounts still 0 rows after logging", fuelAmounts(U.driver) === "0|0", fuelAmounts(U.driver));
+
+// ---------------------------------------------------------------------------
+// 00104: price / amount columns are not client-writable
+// ---------------------------------------------------------------------------
+const TRIP_104 = "f8100000-0000-4000-8000-000000000a01";
+psqlAdmin(`insert into public.trips (id, organisation_id, planned_start, planned_end, status, is_staff_transport, company_id, area_text)
+values ('${TRIP_104}', '${ORG}', timestamptz '2027-04-01 06:00:00+00', timestamptz '2027-04-01 07:00:00+00', 'planned', true, '${COMPANY}', 'Trigger test')
+on conflict (id) do nothing;`);
+const tripPriceRefused = (r) => !r.ok && /trip price columns can only be changed by staff billing actions/i.test(r.text);
+const TRIP_WRITES = {
+  "update manual_unit_price": `update public.trips set manual_unit_price = 1 where id = '${TRIP_104}';`,
+  "update manual_price_area_key": `update public.trips set manual_price_area_key = 'x' where id = '${TRIP_104}';`,
+  "update reprice_on_next_sync": `update public.trips set reprice_on_next_sync = true where id = '${TRIP_104}';`,
+  "insert with manual_unit_price": `insert into public.trips (organisation_id, planned_start, planned_end, status, is_staff_transport, company_id, area_text, manual_unit_price)
+    values ('${ORG}', timestamptz '2027-04-02 06:00:00+00', timestamptz '2027-04-02 07:00:00+00', 'planned', true, '${COMPANY}', 'Trigger test', 9);`,
+};
+for (const [who, id] of [["admin", U.admin], ["manager", U.manager], ["dispatcher", U.dispatcher], ["supervisor", U.supervisor]]) {
+  for (const [name, q] of Object.entries(TRIP_WRITES)) {
+    const r = psqlAs(id, q, { allowError: true });
+    check(`00104: ${who} direct trips ${name} is refused`, tripPriceRefused(r), r.text.slice(0, 160));
+  }
+}
+check("00104: supervisor can still update other trips columns", psqlAs(U.supervisor, `update public.trips set notes = 'ok' where id = '${TRIP_104}';`, { allowError: true }).ok);
+check(
+  "00104: owner-role (security definer path) can still set the trip price",
+  (() => { psqlAdmin(`update public.trips set manual_unit_price = 5 where id = '${TRIP_104}';`); return psqlAdmin(`select manual_unit_price::text from public.trips where id = '${TRIP_104}'`) === "5.00" || psqlAdmin(`select manual_unit_price::text from public.trips where id = '${TRIP_104}'`) === "5"; })()
+);
+psqlAdmin(`update public.trips set manual_unit_price = null where id = '${TRIP_104}';`);
+
+const fuelAmountRefused = (r) => !r.ok && /only an admin or manager can record a fuel price/i.test(r.text);
+const FUEL_ROW = psqlAdmin(`select id from public.fuel_fillups where organisation_id = '${ORG}' and odometer_km = 1000`);
+for (const [who, id] of [["dispatcher", U.dispatcher], ["supervisor", U.supervisor]]) {
+  const ins = psqlAs(id, `insert into public.fuel_fillups (organisation_id, vehicle_id, odometer_km, litres, unit_price) values ('${ORG}', '${VEHICLE2}', 5000, 10, 20);`, { allowError: true });
+  check(`00104: ${who} direct fuel insert with unit_price is refused`, fuelAmountRefused(ins), ins.text.slice(0, 160));
+  const upd = psqlAs(id, `update public.fuel_fillups set total_amount = 1 where id = '${FUEL_ROW}';`, { allowError: true });
+  check(`00104: ${who} direct fuel update of total_amount is refused`, fuelAmountRefused(upd), upd.text.slice(0, 160));
+}
+{
+  const drvPriced = psqlAs(U.driver, `insert into public.fuel_fillups (organisation_id, vehicle_id, driver_id, odometer_km, litres, total_amount) values ('${ORG}', '${VEHICLE}', '${DRIVER_ROW}', 5100, 10, 50);`, { allowError: true });
+  check("00104: driver direct fuel insert with total_amount is refused", fuelAmountRefused(drvPriced), drvPriced.text.slice(0, 160));
+  const drvPlain = psqlAs(U.driver, `insert into public.fuel_fillups (organisation_id, vehicle_id, driver_id, odometer_km, litres) values ('${ORG}', '${VEHICLE}', '${DRIVER_ROW}', 5100, 10);`, { allowError: true });
+  check("00104: driver direct fuel insert without money still works", drvPlain.ok, drvPlain.text.slice(0, 160));
+  const mgrUpd = psqlAs(U.manager, `update public.fuel_fillups set unit_price = 26 where id = '${FUEL_ROW}';`, { allowError: true });
+  check("00104: manager may still set unit_price directly", mgrUpd.ok, mgrUpd.text.slice(0, 160));
+  psqlAdmin(`update public.fuel_fillups set unit_price = 25 where id = '${FUEL_ROW}';
+    delete from public.fuel_fillups where organisation_id = '${ORG}' and odometer_km = 5100;`);
+}
+
+// ---------------------------------------------------------------------------
+// 00105: sync_staff_trip_invoice_line is service_role only
+// ---------------------------------------------------------------------------
+const syncDirect = (user) => psqlAs(user, `select public.sync_staff_trip_invoice_line('${TRIP_104}'::uuid);`, { allowError: true });
+for (const [who, id] of [["admin", U.admin], ["manager", U.manager], ["dispatcher", U.dispatcher], ["driver", U.driver]]) {
+  const r = syncDirect(id);
+  check(`00105: ${who} cannot execute sync_staff_trip_invoice_line`, !r.ok && /permission denied for function/i.test(r.text), r.text.slice(0, 160));
+}
+check(
+  "00105: service_role keeps EXECUTE",
+  psqlAdmin(`select has_function_privilege('service_role', 'public.sync_staff_trip_invoice_line(uuid,boolean)', 'execute')::text`) === "true"
+);
+check(
+  "00105: every security-definer caller's owner can still execute it",
+  psqlAdmin(`select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef and p.prosrc like '%sync_staff_trip_invoice_line(%' and p.proname <> 'sync_staff_trip_invoice_line' and not has_function_privilege(pg_get_userbyid(p.proowner), 'public.sync_staff_trip_invoice_line(uuid,boolean)', 'execute')`) === "0"
+);
+check(
+  "00105: the listed definer callers still reference it",
+  psqlAdmin(`select string_agg(proname, ',' order by proname) from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%sync_staff_trip_invoice_line(%' and proname <> 'sync_staff_trip_invoice_line'`) ===
+    "admin_create_staff_trip,approve_driver_trip,backfill_staff_waybill,clear_trip_billing_override,reject_driver_trip,set_staff_trip_status,set_trip_billing_override,update_staff_trip"
+);
+psqlAdmin(`delete from public.trips where id = '${TRIP_104}';`);
+
 const weekly = psqlAs(U.manager, `select count(*)::text from (select 1 from public.invoices where organisation_id = '${ORG}') t;`, { allowError: true });
 check("00086: invoices still readable by manager", weekly.ok);
 
@@ -515,17 +563,13 @@ check("00086: invoices still readable by manager", weekly.ok);
 // ---------------------------------------------------------------------------
 const weeklyFuel = (week) =>
   `select (to_jsonb(public.generate_weekly_fuel_invoice('${ORG}'::uuid, '${COMPANY}'::uuid, date '${week}')))::text;`;
-const fuelSeed = () => {
-  const lock = hasPriceLock();
-  const st = lock ? ", 'priced'" : "";
-  return `insert into public.fuel_fillups (organisation_id, vehicle_id, driver_id, company_id, odometer_km, litres, unit_price, total_amount, currency, filled_at${lock ? ", price_status" : ""})
+const FUEL_SEED = `insert into public.fuel_fillups (organisation_id, vehicle_id, driver_id, company_id, odometer_km, litres, unit_price, total_amount, currency, filled_at)
 values
-  ('${ORG}', '${VEHICLE}', '${DRIVER_ROW}', '${COMPANY}', 3000, 10, 20, 200, 'ZAR', timestamptz '2027-03-09 08:00:00+00'${st}),
-  ('${ORG}', '${VEHICLE}', '${DRIVER_ROW}', '${COMPANY}', 3100, 5, 20, 100, 'ZAR', timestamptz '2027-03-10 08:00:00+00'${st}),
-  ('${ORG}', '${VEHICLE2}', '${OTHER_DRIVER}', '${COMPANY}', 4000, 10, 30, 300, 'ZAR', timestamptz '2027-03-16 08:00:00+00'${st});`;
-};
+  ('${ORG}', '${VEHICLE}', '${DRIVER_ROW}', '${COMPANY}', 3000, 10, 20, 200, 'ZAR', timestamptz '2027-03-09 08:00:00+00'),
+  ('${ORG}', '${VEHICLE}', '${DRIVER_ROW}', '${COMPANY}', 3100, 5, 20, 100, 'ZAR', timestamptz '2027-03-10 08:00:00+00'),
+  ('${ORG}', '${VEHICLE2}', '${OTHER_DRIVER}', '${COMPANY}', 4000, 10, 30, 300, 'ZAR', timestamptz '2027-03-16 08:00:00+00');`;
 function checkWeeklyFuel(label) {
-  psqlAdmin(fuelSeed()); // temporary fills, removed below so 00086 counts are unaffected
+  psqlAdmin(FUEL_SEED); // temporary fills, removed below so 00086 counts are unaffected
   const a = psqlAs(U.admin, weeklyFuel("2027-03-08"), { allowError: true });
   const aj = a.ok ? JSON.parse(a.out) : {};
   check(`${label}: admin generate_weekly_fuel_invoice succeeds (no 42702)`, a.ok && !/ambiguous/i.test(a.text), a.text.slice(0, 200));
@@ -566,12 +610,17 @@ function applyFile(rel) {
   check(`apply ${rel}`, res.status === 0, (res.stderr || res.stdout || "").slice(0, 200));
 }
 
-// 00093-00095 sit on top of 00086/00087: roll them back first.
-applyFile("supabase/rollback-00095.sql");
-applyFile("supabase/rollback-00094.sql");
-applyFile("supabase/rollback-00093.sql");
-check("rollback-00094: driver list_fuel_fillup_amounts returns own rows again (00086)", fuelAmounts(U.driver).startsWith("1|") || Number(fuelAmounts(U.driver).split("|")[0]) >= 1, fuelAmounts(U.driver));
-check("rollback-00093: fuel_prices is gone", psqlAdmin(`select (to_regclass('public.fuel_prices') is null)::text`) === "true");
+applyFile("supabase/rollback-00105.sql");
+check("rollback-00105: authenticated can execute sync_staff_trip_invoice_line again (00070)", psqlAdmin(`select has_function_privilege('authenticated', 'public.sync_staff_trip_invoice_line(uuid,boolean)', 'execute')::text`) === "true");
+applyFile("supabase/rollback-00104.sql");
+check("rollback-00104: both triggers are gone", psqlAdmin(`select count(*) from pg_trigger where tgname in ('trips_reject_direct_billing_price', 'fuel_fillups_reject_direct_amount')`) === "0");
+applyFile("supabase/rollback-00103.sql");
+check("rollback-00103: driver list_fuel_fillup_amounts returns own rows again (00086; seeded row + 1250 fill)", fuelAmounts(U.driver) === "2|1000.00", fuelAmounts(U.driver));
+{
+  const r = logFuel(U.dispatcher, 1350);
+  const j = r.ok ? JSON.parse(r.out) : {};
+  check("rollback-00103: dispatcher log_fuel_fillup with a price works again, masked (00086)", r.ok && j.total_amount === null, r.text.slice(0, 160));
+}
 
 applyFile("supabase/rollback-00086.sql");
 check("rollback-00086: dispatcher can SELECT total_amount again", fuelDirect(U.dispatcher, "total_amount").ok);
@@ -618,17 +667,8 @@ for (const t of FINANCE_00081) {
   check("rollback-00081: company_manager branch still scoped (own company, non-driver invoices only)", count(U.cm, "invoices") === own, `${count(U.cm, "invoices")} vs ${own}`);
 }
 
-applyFile("supabase/rollback-00082.sql");
-psqlAdmin(`insert into public.workshop_bills (id, organisation_id, supplier_id, bill_date, invoice_ref, subtotal_excl, vat_amount, total_incl)
-  values ('${BILL2}', '${ORG}', '${SUPPLIER}', date '2026-10-02', 'INV-82', 10, 1.5, 11.5) on conflict (id) do nothing;`);
-psqlAdmin(`select public.delete_workshop_bill('${U.admin}'::uuid, '${ORG}'::uuid, '${BILL2}'::uuid);`);
-const meta2 = JSON.parse(
-  psqlAdmin(`select metadata::text from public.audit_logs where action = 'workshop_bill.deleted' and entity_id = '${BILL2}' limit 1;`) || "{}"
-);
-check("rollback-00082: audit metadata back to invoice_ref + total_incl only", !("supplier_name" in meta2) && meta2.invoice_ref === "INV-82", JSON.stringify(meta2));
 
 applyFile("supabase/migrations/00081_finance_select_exclude_supervisor.sql");
-applyFile("supabase/migrations/00082_delete_workshop_bill_supplier_audit.sql");
 applyFile("supabase/migrations/00084_finance_rate_cards_payrates_admin_only.sql");
 applyFile("supabase/migrations/00085_finance_writes_admin_only.sql");
 applyFile("supabase/migrations/00087_fix_weekly_fuel_invoice_ambiguity.sql");
@@ -645,14 +685,20 @@ applyFile("supabase/migrations/00086_fuel_cost_finance_only.sql");
 check("re-applied 00086: dispatcher cannot SELECT total_amount", permDenied(fuelDirect(U.dispatcher, "total_amount")));
 check("re-applied 00086: supervisor list_fuel_fillup_amounts empty", fuelAmounts(U.supervisor).startsWith("0|"));
 check("re-applied 00086: manager list_fuel_fillup_amounts returns rows", Number(fuelAmounts(U.manager).split("|")[0]) >= 2);
+applyFile("supabase/migrations/00103_fuel_amounts_finance_only.sql");
+applyFile("supabase/migrations/00104_price_columns_not_client_writable.sql");
+applyFile("supabase/migrations/00105_invoice_sync_service_role_only.sql");
+check("re-applied 00103: driver list_fuel_fillup_amounts empty", fuelAmounts(U.driver) === "0|0", fuelAmounts(U.driver));
+check("re-applied 00103: driver log_fuel_fillup with a price refused", priceRefused(logFuel(U.driver, 9000)));
+check("re-applied 00104: manager direct trips price write refused", (() => {
+  psqlAdmin(`insert into public.trips (id, organisation_id, planned_start, planned_end, status, is_staff_transport, company_id, area_text)
+    values ('${TRIP_104}', '${ORG}', timestamptz '2027-04-01 06:00:00+00', timestamptz '2027-04-01 07:00:00+00', 'planned', true, '${COMPANY}', 'Trigger test') on conflict (id) do nothing;`);
+  const r = psqlAs(U.manager, TRIP_WRITES["update manual_unit_price"], { allowError: true });
+  psqlAdmin(`delete from public.trips where id = '${TRIP_104}';`);
+  return tripPriceRefused(r);
+})());
+check("re-applied 00105: authenticated cannot execute sync_staff_trip_invoice_line", psqlAdmin(`select has_function_privilege('authenticated', 'public.sync_staff_trip_invoice_line(uuid,boolean)', 'execute')::text`) === "false");
 
 checkWeeklyFuel("re-applied 00087");
-
-applyFile("supabase/migrations/00093_fuel_prices.sql");
-applyFile("supabase/migrations/00094_fuel_fillup_price_lock.sql");
-applyFile("supabase/migrations/00095_fuel_price_backfill.sql");
-check("re-applied 00094: driver list_fuel_fillup_amounts returns 0 rows", fuelAmounts(U.driver) === "0|0", fuelAmounts(U.driver));
-check("re-applied 00094: dispatcher cannot SELECT total_amount", permDenied(fuelDirect(U.dispatcher, "total_amount")));
-checkWeeklyFuel("re-applied 00094");
 
 process.exit(failed);
