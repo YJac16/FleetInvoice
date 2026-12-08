@@ -7,6 +7,7 @@ import {
   listTenantRows,
   type ListTenantOptions,
 } from "@/services/tenant-entity.service";
+import { isMissingRpcError } from "@/features/trips/lib/waybill-billing-readiness";
 import type { Invoice, InvoiceLine } from "@/types";
 
 export { mondayOfWeek, weekPeriodEnd, isFilledAtInWeek } from "@/features/invoices/lib/week";
@@ -127,19 +128,32 @@ export async function listInvoiceLinesWithTrips(
   );
 }
 
-export async function generateWeeklyFuelInvoice(
+// generate_weekly_fuel_invoice is service_role only from 00107 (GO.md
+// 10.9.2): no client wrapper.
+
+/**
+ * Fill-ups of the company in the period with no slip amount: the period
+ * invoice skips them (00108). Count only, no money. Returns 0 when the RPC is
+ * not deployed yet (pre-00107 DB), so generation is never blocked by it.
+ */
+export async function countUnpricedFuelFillups(
   organisationId: string,
   companyId: string,
-  weekStart: string
-): Promise<Invoice> {
+  periodStart: string,
+  periodEnd: string
+): Promise<number> {
   const supabase = createClient();
-  const { data, error } = await supabase.rpc("generate_weekly_fuel_invoice", {
+  const { data, error } = await supabase.rpc("count_unpriced_fuel_fillups", {
     p_organisation_id: organisationId,
     p_company_id: companyId,
-    p_week_start: weekStart,
+    p_period_start: periodStart,
+    p_period_end: periodEnd,
   });
-  if (error) throw error;
-  return data as Invoice;
+  if (error) {
+    if (isMissingRpcError(error)) return 0;
+    throw error;
+  }
+  return Number(data ?? 0);
 }
 
 export async function generatePeriodInvoice(

@@ -28,8 +28,6 @@ import {
   parsePositiveNumber,
   type FuelFillupValues,
 } from "@/features/fuel/schemas/fuel-fillup";
-import { FuelPricesPanel } from "@/features/fuel/components/fuel-prices-panel";
-import { VehicleFuelHistoryPanel } from "@/features/fuel/components/vehicle-fuel-history";
 import { isPricedFill, needsPrice } from "@/features/fuel/lib/fuel-pricing";
 import { FUEL_TYPES, fuelTypeLabel } from "@/lib/fuel/fuel-types";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
@@ -39,7 +37,6 @@ import {
   listFuelFillups,
   logFuelFillup,
 } from "@/services/fuel-fillups.service";
-import { listFuelPrices } from "@/services/fuel-prices.service";
 import { listVehicles } from "@/services/vehicles.service";
 import type { FuelFillup } from "@/types";
 import { getErrorMessage } from "@/utils/errors";
@@ -61,14 +58,14 @@ export function fuelSavedMessage(row: FuelFillup, showPrice: boolean): string {
     return `Fuel fill-up logged · locked at ${row.currency ?? "ZAR"} ${Number(row.total_amount).toFixed(2)}`;
   }
   if (row.price_status === "needs_price") {
-    return "Fuel fill-up logged · Needs price (no confirmed rate on the slip date)";
+    return "Fuel fill-up logged · Needs price (enter the slip amount at review)";
   }
   return "Fuel fill-up logged";
 }
 
 /**
- * No unit price field for anyone: the price comes from the confirmed fuel
- * price table on the slip date (00094).
+ * No unit price field for anyone: the amount is entered from the slip photo
+ * at admin review (00107 admin_review_fuel_fillup).
  */
 export function LogFuelForm({
   organisationId,
@@ -112,6 +109,8 @@ export function LogFuelForm({
         litres: parsePositiveNumber(values.litres, "Litres"),
         companyId: emptyToNull(values.company_id) ?? vehicle?.company_id ?? null,
         fuelType: values.fuel_type,
+        // Slip upload UI is phase B (on hold); the DB requires a slip (00107).
+        slipPhotoPath: null,
         stationName: emptyToNull(values.station_name),
         notes: emptyToNull(values.notes),
         filledAt: emptyToNull(values.filled_at),
@@ -203,7 +202,6 @@ export function FuelFillupsPage({
   const canView = can("fuel:view") || can("fuel:manage") || can("fuel:self");
   const canManage = can("fuel:manage");
   const canViewFuelCost = can("invoices:view") && can("rate_cards:view");
-  const canManageFuelPrices = canViewFuelCost && can("rate_cards:manage");
   const [open, setOpen] = useState(false);
 
   const fillupsQuery = useQuery({
@@ -215,11 +213,6 @@ export function FuelFillupsPage({
     enabled: Boolean(organisationId) && canView,
   });
 
-  const pricesQuery = useQuery({
-    queryKey: organisationId ? queryKeys.fuelPrices(organisationId) : ["fuel-prices", "none"],
-    queryFn: () => listFuelPrices(organisationId!),
-    enabled: Boolean(organisationId) && canViewFuelCost,
-  });
 
   const fills = useMemo(() => fillupsQuery.data ?? [], [fillupsQuery.data]);
   const needsPriceCount = canViewFuelCost ? fills.filter(needsPrice).length : 0;
@@ -333,21 +326,6 @@ export function FuelFillupsPage({
               data={fills}
               emptyMessage="No fill-ups yet. Log the first fuel fill-up for a vehicle."
             />
-            {canViewFuelCost ? (
-              <>
-                <FuelPricesPanel
-                  organisationId={organisationId}
-                  prices={pricesQuery.data ?? []}
-                  fills={fills}
-                  canManage={canManageFuelPrices}
-                />
-                <VehicleFuelHistoryPanel
-                  organisationId={organisationId}
-                  fills={fills}
-                  prices={pricesQuery.data ?? []}
-                />
-              </>
-            ) : null}
           </div>
         </AdminQueryGate>
       )}

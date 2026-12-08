@@ -108,11 +108,20 @@ function psqlAs(userId, body, { allowError = false } = {}) {
   return { ok: res.status === 0, out: (res.stdout ?? "").trim().split("\n").filter(Boolean).at(-1) ?? "", text };
 }
 
+// GoOps v2: this test replays and rolls back the LIVE chain 00081-00105, so it
+// bootstraps without the release fuel migrations (00107 slip-required
+// log_fuel_fillup and money guard, weekly invoice service_role only; 00108
+// period skip). Those are covered by tests/db/fuel-option-b.test.mjs.
+const RELEASE_FUEL_MIGRATIONS = "00107_fuel_slips.sql 00108_period_invoice_fuel_skip_unpriced.sql";
 if (!process.env.SKIP_BOOTSTRAP) {
   const boot = spawnSync("bash", [join(root, "scripts/local-db/bootstrap-native.sh")], {
     encoding: "utf8",
     stdio: "pipe",
-    env: { ...process.env, WORKOPS_AUDIT_PG_PORT: "5432" },
+    env: {
+      ...process.env,
+      WORKOPS_AUDIT_PG_PORT: "5432",
+      WORKOPS_EXTRA_SKIP_MIGRATIONS: `${process.env.WORKOPS_EXTRA_SKIP_MIGRATIONS ?? ""} ${RELEASE_FUEL_MIGRATIONS}`.trim(),
+    },
   });
   if (boot.status !== 0) {
     console.error("FAIL bootstrap-native.sh");
@@ -370,7 +379,9 @@ for (const name of Object.keys(WRITES)) {
   const r = psqlAs(U.manager, WRITES[name], { allowError: true });
   check(`00085: manager can ${name}`, r.ok, r.text.slice(0, 160));
 }
-check("00085: manager can update invoices", Number(updatedInvoices(U.manager)) > 0);
+// Rule changed by 00099 (ships in GoOps v2): direct invoices UPDATE is removed
+// for every client role; status and totals go through definer RPCs.
+check("00099: manager updates 0 invoices directly", updatedInvoices(U.manager) === "0", updatedInvoices(U.manager));
 for (const name of ["apply_company_trip_rate", "generate_payroll_run", "set_invoice_status", "void_payroll_run"]) {
   const r = psqlAs(U.manager, RPCS[name], { allowError: true });
   check(`00085: manager can ${name}`, r.ok, r.text.slice(0, 160));

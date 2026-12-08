@@ -18,7 +18,6 @@ vi.mock("@/hooks/use-entity-options", () => ({ useEntityOptions: () => ({ compan
 vi.mock("@/services/vehicles.service", () => ({ listVehicles: vi.fn(async () => []) }));
 vi.mock("@/services/trip-assignments.service", () => ({ listMyDriverTrips: vi.fn(async () => []) }));
 vi.mock("@/services/fuel-fillups.service", () => ({ listFuelFillups: vi.fn(async () => []), logFuelFillup: vi.fn() }));
-vi.mock("@/services/fuel-prices.service", () => ({ listFuelPrices: vi.fn(async () => []) }));
 
 import { DriverFuelPage } from "@/features/fuel/components/driver-fuel-page";
 import { LogFuelForm, fuelSavedMessage } from "@/features/fuel/components/fuel-fillups-page";

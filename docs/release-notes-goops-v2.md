@@ -86,3 +86,114 @@ Also: 00089 + `rollback-00089.sql` deleted (replaced by 00106). Demo's settings 
 - Tests: `tests/db/void-regenerate-00097.test.mjs` (void releases trips; regenerate bills the same trips to the cent; a void invoice's week is skipped by sync; `has_function_privilege` false for authenticated/anon, true for service_role; signed-in admin gets "permission denied"; a caller with no role is rejected by the auth check). `tests/unit/void-regenerate-00097.test.ts` (00111 = 00105 + one line; rollback = 00105).
 - Local harness: `scripts/local-db/bootstrap-native.sh` re-revokes `sync_staff_trip_invoice_line` after its 00052 re-apply (that re-apply grants every SECURITY DEFINER function to authenticated; hosted Supabase does not do this).
 - Client check: no direct `invoices` / `invoice_lines` UPDATE/INSERT/DELETE by a signed-in user anywhere in `services/`, `features/`, `app/api/`, `lib/`; invoice mutations go through `set_invoice_status`, `update_draft_invoice_line`, `update_invoice_line_area` and the generator RPCs. Nothing to reroute for 00099.
+
+## Step 5: fuel (slip amounts, GO.md section 10 items 6, 8 and 9)
+
+The fuel model follows Product's last word (10.8 and 10.9), which overrides GO.md 5.1–5.6 and items 2, 3, 6 and 7 where they differ.
+
+**Deferred (not in this release).** Demo 00093 (fuel rate table), 00094 (price lock from the rate table) and 00095 (backfill / "Price unpriced fill-ups") were moved with their rollbacks to `supabase/deferred/fuel-rates/`. The DMRE cron also moved there: the route, `lib/fuel/dmpr.ts`, the cron entry in `vercel.json` and the bearer path in `lib/auth/cron-public-paths.ts`. So did the fuel-prices service, the prices panel, the vehicle fuel history panel and their tests. `region` was removed from the fill-up columns and from `lib/fuel/fuel-types.ts`.
+
+**`00107_fuel_slips.sql`** (new; `rollback-00107.sql` restores the live 00103 bodies, the 00087 weekly body and the 00007 grant):
+- Columns: `fuel_type`, `price_source` ('slip' | 'legacy'), `priced_at`, `slip_photo_path`, `slip_litres`, `slip_price_per_litre`, `slip_total`, `slip_read_source` ('manual' | 'ai'), `slip_read_at`, `reviewed_at`, `reviewed_by`, and a generated `price_status`. Only `fuel_type` is granted to authenticated. Rows that already carried money are backfilled as `price_source = 'legacy'` and bill unchanged.
+- Private bucket `fuel-slips` (10 MB, images). Path `<org>/<uploader uid>/<file>`. The uploader and admins (platform owner, organisation_admin, manager) can read. Insert is allowed into your own folder only. No update or delete through the API.
+- `log_fuel_fillup` (10 → 12 params, the old signature is dropped, no overload):
+  - a slip photo is required and must already exist in the bucket under the caller's own uid;
+  - a non-finance price gives the error "Only an admin or manager can record a fuel price";
+  - a finance price is ignored and audited as `price_arg_ignored`;
+  - money is masked for non-finance callers.
+- `admin_review_fuel_fillup` (finance only):
+  - confirms or corrects litres, fuel type and slip date; a corrected slip date keeps the SAST time of day;
+  - enters the slip price per litre and/or the slip total. With the total only, price per litre = round(total / litres, 4); with the price only, total = round(litres × price, 2);
+  - correcting litres on a priced row requires the amount again;
+  - refused once the fill-up is on a non-void invoice.
+- Audit trail `fuel_fillup_price_events` is append-only, readable by finance only, and written once per event: `logged`, `price_arg_ignored`, `priced`, `reviewed`, `corrected`.
+- Guard trigger: clients cannot write money, slip or review columns. Invoiced rows are locked for money, litres, date, company and fuel type.
+- Checklist `list_unpriced_fuel_fillups` (finance only, no money). Reasons: `awaiting_slip_amount`, `no_slip_photo`, `awaiting_review`. Invoiced rows are excluded.
+- `count_unpriced_fuel_fillups(org, company, period_start, period_end)` (finance only, count only) feeds the period-invoice warning.
+- `generate_weekly_fuel_invoice`:
+  - skips fill-ups with no amount and creates nothing when no fill-up in the week has one; no R0 lines;
+  - EXECUTE revoked from authenticated (service_role only, GO.md 10.9.2). Not otherwise fixed;
+  - a SQL comment records that its existing-invoice check does not exclude driver invoices;
+  - who and what it bills is unchanged.
+- `list_fuel_fillup_amounts`: same 00103 rules, plus the slip and review fields.
+
+**`00108_period_invoice_fuel_skip_unpriced.sql`** (new; `rollback-00108.sql` restores the exact 00101 body). The diff against 00101 has three changes and nothing else:
+1. Fill-ups with no amount are skipped. The invoice is still created.
+2. Line amount = `coalesce(total_amount, round(litres × unit_price, 2))`, with no `else 0`.
+3. Unit price = `coalesce(unit_price, round(total / litres, 4))`, with no `coalesce(…, 0)`.
+
+Owner stamp, auth, search_path and the `issued` status are untouched.
+
+**App (no new screens):**
+- `services/fuel-fillups.service.ts`:
+  - safe column list without `region` or money;
+  - `logFuelFillup` sends `p_fuel_type` and `p_slip_photo_path`;
+  - new `uploadFuelSlip`, `fuelSlipPath`, `reviewFuelFillup` and `listUnpricedFuelFillups`.
+- `services/invoices.service.ts`:
+  - new `countUnpricedFuelFillups` (returns 0 if the RPC is missing, so generation is never blocked by it);
+  - `generateWeeklyFuelInvoice` removed (service_role only; it had no callers).
+- The existing period-invoice form shows the Product warning before generating: "N fill-ups this period have no slip amount and won't be on this invoice", with a link to `/fuel`, plus **Generate anyway** and **Cancel** buttons. This is the one UI change in this step; Product asked for it explicitly (10.9.1).
+- The fuel page loses the rate panels and keeps the Needs-price badge and count.
+- New `lib/finance/fuel-vs-income-access.ts`: `FUEL_VS_INCOME_ROLES = ["organisation_admin"]` plus the platform owner (10.9.3). Adding manager is a one-line change. No chart (10.9.5).
+- New `lib/trips/open-assignment.ts`: a trip's driver comes from the open `trip_assignments` row (10.9.4).
+
+**Allowlist and harness:**
+- `scripts/db/00060-client-rpc-allowlist.mjs`:
+  - removed: `list_fuel_prices`, `confirm_fuel_prices`, `upsert_org_fuel_price`, `backfill_unpriced_fuel_fillups`, `generate_weekly_fuel_invoice`;
+  - added: `admin_review_fuel_fillup`, `list_unpriced_fuel_fillups`, `count_unpriced_fuel_fillups`, `fuel_slip_path_allowed`.
+- `bootstrap-native.sh` re-revokes the 00107 internals and the weekly fuel invoice after its 00052 re-apply (local harness only).
+
+**Tests:**
+- `tests/db/fuel-option-b.test.mjs` (`npm run test:fuel-option-b`, 103 checks) covers:
+  - the slip is required, path rules, and own-or-admin read of the private bucket;
+  - non-finance price errors; finance price ignored and audited;
+  - drivers get no money from the RPC return, list RPC, REST columns or the audit table;
+  - checklist reasons and roles;
+  - the weekly invoice: not executable by authenticated, nothing created when no amount, skips unpriced, re-run gives no duplicate;
+  - total-only and price-only math to the cent; slip-date correction; audit once per event, append-only;
+  - invoiced rows locked;
+  - period invoice: warning count and roles, skips unpriced, still created, no R0 line, re-run gives the same invoice;
+  - legacy priced rows bill unchanged;
+  - rollback 00108 → 00107, re-apply, and 00107 applied twice.
+- Unit tests: `period-invoice-fuel-skip-warning.test.tsx`, `count-unpriced-fuel.test.ts`, `fuel-vs-income-access.test.ts`.
+- Tests changed because their rule was deliberately changed:
+  - `migration-00086-fuel-cost` (00107 carries the driver rule; `region` dropped);
+  - `fuel-report-cost-guard` (no rate panels);
+  - `driver-fuel-no-unit-price` and `fuel-pricing` (rate table dropped);
+  - `migration-00103-00105-price-blockers` (allowed demo numbers 00088/00097/00099/00101);
+  - `finance-select-00081`: it replays and rolls back the live chain 00081–00105, so it now bootstraps without 00107/00108, which `fuel-option-b` covers. Its "manager can update invoices" check is now "manager updates 0 invoices directly", because demo 00099 (shipping) removed direct invoice UPDATE.
+
+## Open questions
+
+1. **00111 instead of editing 00097.** Live 00105 sorts after demo 00097, so the void skip moved to a new migration 00111 that runs after 00105 in both the fresh and the live order (step 4).
+2. **00099 and 00106 have no `begin;/commit;`.** They are kept byte-identical to demo/main as GO.md requires; Engineering to decide whether to wrap them.
+3. **Slip photo required for every logger, one deploy window.** 00107 makes `log_fuel_fillup` refuse without an uploaded slip. The slip upload UI is on hold (phase B), so the existing driver and admin fuel forms pass no slip and get "A fuel slip photo is required" once 00107 is applied. 00107 must not reach live before the phase-B upload UI, or Product accepts fuel logging being blocked until then.
+4. **Legacy rows.** Fill-ups that had money before this release are `price_source = 'legacy'` and bill unchanged. Unbilled ones with no `reviewed_at` show on the checklist as `awaiting_review`.
+5. **Both amounts stored, no tolerance check.** When the admin enters both price per litre and slip total, both are stored as typed; the invoice uses the total. There is no check that litres × price ≈ total.
+6. **Unreviewed but priced rows do not hold back invoices.** Only rows with no amount are skipped; `awaiting_review` is checklist-only.
+7. **"Admin" for fuel slips** means platform owner, organisation_admin and manager (bucket read, review, checklist, warning count), matching who can generate invoices. Fuel vs income is stricter (organisation_admin and owner, 10.9.3).
+8. **Admins can no longer type an amount directly.** The 00107 guard is stricter than live 00104: money is set only through `admin_review_fuel_fillup`.
+9. **Skipped fill-ups and an existing period invoice.** A fill-up skipped by a period invoice stays on the checklist. Once it is priced, it is not added to that invoice; it bills on a later invoice only if one covers its date (for example after a void and regenerate).
+10. **Weekly fuel invoice is now service_role only and unchanged otherwise** (10.9.2). Its existing-invoice check still matches a driver weekly invoice for the same company and week (SQL comment added; not fixed by instruction).
+11. **No API route for invoice generation.** Generation is a client RPC. The period warning is in the existing form; there is no 409 route because nothing refuses any more (10.9.1).
+12. **STOP, employees SELECT (GO.md 10.4): not done, waiting for Product.** Staff-transport does use `trip_passengers`, but every passenger list embeds `employees` through `employee_id` (`services/trip-passengers.service.ts`, PASSENGER_SELECT: full_name, phone, home address, site). Readers of that embed:
+    - the manager/dispatcher trip passengers dialog (`features/trips/components/trip-passengers-dialog.tsx`);
+    - the dispatch board (`features/dispatch/components/dispatch-board-page.tsx`);
+    - the driver trips page (`features/trips/components/driver-trips-page.tsx`);
+    - the employee self pages (`listMyTripPassengers`, `services/profile.service.ts`, which read the employee's own row);
+    - the dashboard employee count (`services/dashboard.service.ts`).
+
+    Restricting `employees` SELECT to organisation_admin and owner would blank passenger names and addresses on the manager Staff-transport screens. Per the instruction, 00109 was not written.
+
+## DB test status (local throwaway Postgres, after step 5)
+
+Green (17): `test:migration-00052`, `test:pr-a-waybill`, `test:staff-waybill-billing`, `test:rls`, `test:admin-capture-rls`, `test:compliance-auth-boundary`, `test:company-portal-rls`, `test:driver-trip-privacy-rls`, `test:driver-self-entry`, `test:driver-invoice-override-00106`, `test:driver-trip-audit`, `test:driver-trip-admin-enforcement`, `test:rate-card-00069`, `test:void-regenerate-00097`, `test:migration-00076a`, `test:fuel-option-b`, `test:finance-00081`.
+
+Not green, and NOT caused by this release (each fails identically at the step 4 commit, run in a separate worktree with the old 00093–00095 skip):
+- `test:migration-00055`: 49/50. `ensure_trip_assignment_vehicle` is executable by authenticated in this harness mode (`WORKOPS_SKIP_MIGRATION_PREFIX=00055` skips the 00052 re-apply). The function comes from live migrations only (00059/00060/00064/00080).
+- `test:compliance-phase2`: S2 "Org B admin cannot read Org A object" fails. The local storage stub never enables RLS on `storage.objects` (hosted Supabase does).
+- `test:rollback-00061-00067`: its "main-at-00060" reference build fails at 00070 (`invoice_lines.price_overridden` missing). Harness issue.
+
+NOT RUN:
+- `test:compliance-rls`: `tests/rls/compliance-pr36.test.mjs` hard-codes `/workspace/...` paths, which don't exist in this container.
+- e2e (Playwright): needs a running app with seeded auth; not run.

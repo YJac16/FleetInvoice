@@ -45,6 +45,11 @@ import { useActiveOrgId } from "@/hooks/use-active-org-id";
 import { useEntityOptions } from "@/hooks/use-entity-options";
 import { listDrivers } from "@/services/drivers.service";
 import {
+  FUEL_CHECKLIST_HREF,
+  fuelSkipWarningMessage,
+} from "@/features/invoices/lib/fuel-skip-warning";
+import {
+  countUnpricedFuelFillups,
   generateDriverWeeklyInvoice,
   generatePeriodInvoice,
   listInvoiceLinesWithTrips,
@@ -188,7 +193,7 @@ function GenerateDriverWeeklyInvoiceForm({
   );
 }
 
-function GeneratePeriodInvoiceForm({
+export function GeneratePeriodInvoiceForm({
   organisationId,
   onDone,
 }: {
@@ -221,6 +226,11 @@ function GeneratePeriodInvoiceForm({
     : "—";
 
   const submitLock = useRef(false);
+  // GO.md 10.9.1: warn before generating when fill-ups will be skipped.
+  const [skipWarning, setSkipWarning] = useState<{
+    message: string;
+    values: GeneratePeriodInvoiceValues;
+  } | null>(null);
 
   const mutation = useMutation({
     mutationFn: (values: GeneratePeriodInvoiceValues) =>
@@ -248,6 +258,25 @@ function GeneratePeriodInvoiceForm({
       onSubmit={form.handleSubmit(async (values) => {
         if (submitLock.current || mutation.isPending) return;
         submitLock.current = true;
+        let unpriced: number;
+        try {
+          unpriced = await countUnpricedFuelFillups(
+            organisationId,
+            values.company_id,
+            values.period_start,
+            values.period_end
+          );
+        } catch (error) {
+          toast.error(getErrorMessage(error));
+          submitLock.current = false;
+          return;
+        }
+        const message = fuelSkipWarningMessage(unpriced);
+        if (message) {
+          setSkipWarning({ message, values });
+          submitLock.current = false;
+          return;
+        }
         try {
           await mutation.mutateAsync(values);
         } catch {
@@ -278,14 +307,57 @@ function GeneratePeriodInvoiceForm({
         </p>
       </div>
       <input type="hidden" {...form.register("period_end")} />
-      <BusyButton
-        type="submit"
-        className="w-full"
-        pending={mutation.isPending}
-        pendingLabel="Generating…"
-      >
-        Generate period invoice
-      </BusyButton>
+      {skipWarning ? (
+        <div
+          role="alert"
+          data-testid="fuel-skip-warning"
+          className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          <p>
+            {skipWarning.message}.{" "}
+            <Link href={FUEL_CHECKLIST_HREF} className="font-medium underline">
+              Open the fuel checklist
+            </Link>
+          </p>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={mutation.isPending}
+              onClick={async () => {
+                const values = skipWarning.values;
+                setSkipWarning(null);
+                if (submitLock.current) return;
+                submitLock.current = true;
+                try {
+                  await mutation.mutateAsync(values);
+                } catch {
+                  /* toast handled in onError */
+                }
+              }}
+            >
+              Generate anyway
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setSkipWarning(null)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <BusyButton
+          type="submit"
+          className="w-full"
+          pending={mutation.isPending}
+          pendingLabel="Generating…"
+        >
+          Generate period invoice
+        </BusyButton>
+      )}
     </form>
   );
 }

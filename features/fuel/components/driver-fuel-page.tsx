@@ -98,6 +98,8 @@ export function DriverFuelPage() {
         litres: parsePositiveNumber(values.litres, "Litres"),
         companyId: vehicle?.company_id ?? null,
         fuelType: values.fuel_type,
+        // Slip upload UI is phase B (on hold); the DB requires a slip (00107).
+        slipPhotoPath: null,
         stationName: emptyToNull(values.station_name),
         notes: emptyToNull(values.notes),
       });
