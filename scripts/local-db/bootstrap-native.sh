@@ -228,6 +228,16 @@ if [[ -z "${WORKOPS_SKIP_MIGRATION_PREFIX:-}" && -f "$ROOT/supabase/migrations/0
     -f "$ROOT/supabase/migrations/00052_security_hardening_anon_rpc_quota_rls.sql"
 fi
 
+# 00052's re-apply grants every SECURITY DEFINER function to authenticated
+# unless it is in its own service-only list. Functions that later migrations
+# made service_role only (00105/00111 sync_staff_trip_invoice_line) must be
+# re-revoked here so local tests see the hosted end state. Local harness only.
+echo "Re-asserting service_role-only functions after the 00052 re-apply..."
+sudo -u postgres psql -d workops_audit -v ON_ERROR_STOP=1 <<'SQL'
+REVOKE ALL ON FUNCTION public.sync_staff_trip_invoice_line(uuid, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sync_staff_trip_invoice_line(uuid, boolean) TO service_role;
+SQL
+
 echo "Restoring column-level SELECT ACLs after bootstrap broad grants..."
 sudo -u postgres psql -d workops_audit -v ON_ERROR_STOP=1 \
   -f "$ROOT/scripts/local-db/column-acl-restore.sql"

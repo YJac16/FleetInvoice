@@ -87,16 +87,28 @@ describe("00097 migration / rollback", () => {
     expect(m).toMatch(/voided_trip_id = coalesce\(il\.voided_trip_id, il\.trip_id\),\s+trip_id = null/);
   });
 
-  it("sync week lookup skips void invoices; otherwise matches 00070", () => {
+  // GoOps v2 rebase (GO.md step 4): the sync change lives in 00111, built on
+  // live 00105 (auth check, service_role only), not on 00070.
+  it("00111 sync week lookup skips void invoices; otherwise matches 00105", () => {
     const fn = (s: string) => {
       const a = s.indexOf("create or replace function public.sync_staff_trip_invoice_line(");
       return s.slice(a, s.indexOf("$$;", a) + 3);
     };
-    const f70 = fn(read("supabase/migrations/00070_route_price_templates.sql"));
-    const f97 = fn(read("supabase/migrations/00097_void_release_trip_ids.sql"));
-    expect(f97).toContain("and i.status <> 'void'\n  limit 1;");
-    expect(f97.replace("    and i.status <> 'void'\n", "")).toBe(f70);
-    expect(fn(read("supabase/rollback-00097.sql"))).toBe(f70);
+    const f105 = fn(read("supabase/migrations/00105_invoice_sync_service_role_only.sql"));
+    const f111 = fn(read("supabase/migrations/00111_invoice_sync_skip_void.sql"));
+    expect(f111).toContain("and i.status <> 'void'\n  limit 1;");
+    expect(f111.replace("    and i.status <> 'void'\n", "")).toBe(f105);
+    expect(fn(read("supabase/rollback-00111.sql"))).toBe(f105);
+    expect(m).not.toMatch(/function public\.sync_staff_trip_invoice_line/);
+    expect(rb).not.toMatch(/function public\.sync_staff_trip_invoice_line/);
+  });
+
+  it("00111 is service_role only (never re-grants authenticated)", () => {
+    const m111 = code(read("supabase/migrations/00111_invoice_sync_skip_void.sql"));
+    expect(m111).not.toMatch(/to authenticated/);
+    expect(m111).toMatch(
+      /revoke all on function public\.sync_staff_trip_invoice_line\(uuid, boolean\) from public, anon, authenticated;\s*grant execute on function public\.sync_staff_trip_invoice_line\(uuid, boolean\) to service_role;\s*commit;\s*$/
+    );
   });
 
   it("rollback restores trip_id only without unique conflict and drops the column", () => {
