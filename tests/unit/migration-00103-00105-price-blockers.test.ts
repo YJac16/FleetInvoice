@@ -41,8 +41,10 @@ describe("00103-00105 file hygiene", () => {
 
   it("does not use demo numbers 00088-00102", () => {
     const files = readdirSync(path.join(root, "supabase/migrations"));
+    // 00099 is a deliberate reuse: same SQL as demo's 00099 (live fast lane).
+    const allowed = "00099_security_privilege_and_billing.sql";
     for (const n of Array.from({ length: 15 }, (_, i) => String(88 + i).padStart(5, "0"))) {
-      expect(files.some((f) => f.startsWith(n))).toBe(false);
+      expect(files.some((f) => f.startsWith(n) && f !== allowed)).toBe(false);
     }
   });
 
