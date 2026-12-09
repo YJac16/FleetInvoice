@@ -8,10 +8,14 @@
 -- (supabase/deferred/fuel-rates). No rate table, no backfill, no DMRE cron.
 --
 -- Model
---   * Every new fill-up REQUIRES a slip photo in the private storage bucket
---     'fuel-slips' (path <organisation_id>/<uploader uid>/<file>). Readable by
---     the uploader and by admins (platform owner, organisation_admin,
---     manager) only. Nobody updates or deletes slips through the API.
+--   * A slip photo is OPTIONAL at the database (Product, 9 Dec): a fill-up with
+--     no photo saves, is price_status 'needs_price' and shows on the checklist
+--     with reason 'no_slip_photo'. The photo becomes REQUIRED in the driver
+--     form only, once slip upload ships. When a path IS given it must be an
+--     uploaded object in the private bucket 'fuel-slips' (path
+--     <organisation_id>/<uploader uid>/<file>). Readable by the uploader and
+--     by admins (platform owner, organisation_admin, manager) only. Nobody
+--     updates or deletes slips through the API.
 --   * The admin reads the slip and enters the amount in
 --     admin_review_fuel_fillup: price per litre OR slip total (OR both). With
 --     only the total, price per litre = round(total / litres, 4). That amount
@@ -763,7 +767,7 @@ revoke all on function public.list_fuel_fillup_amounts(uuid) from public, anon;
 grant execute on function public.list_fuel_fillup_amounts(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 9. log_fuel_fillup (00103 body + fuel type + required slip photo)
+-- 9. log_fuel_fillup (00103 body + fuel type + optional slip photo)
 -- ---------------------------------------------------------------------------
 
 drop function if exists public.log_fuel_fillup(
@@ -853,17 +857,17 @@ begin
     raise exception 'Invalid fuel type';
   end if;
 
-  -- Slip photo is required and must already be uploaded by this caller.
+  -- Slip photo is optional (Product, 9 Dec). No photo: the fill-up saves with
+  -- slip_photo_path null (checklist reason no_slip_photo). A path that is
+  -- given must already be uploaded by this caller.
   v_slip := nullif(trim(p_slip_photo_path), '');
-  if v_slip is null then
-    raise exception 'A fuel slip photo is required';
-  end if;
-  if split_part(v_slip, '/', 1) <> p_organisation_id::text
+  if v_slip is not null and (
+     split_part(v_slip, '/', 1) <> p_organisation_id::text
      or split_part(v_slip, '/', 2) <> auth.uid()::text
      or not exists (
        select 1 from storage.objects o
        where o.bucket_id = 'fuel-slips' and o.name = v_slip
-     ) then
+     )) then
     raise exception 'Fuel slip photo not found; upload it first';
   end if;
 

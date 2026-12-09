@@ -9,7 +9,8 @@
 --   * 13 profiles: 1 platform owner, 3 org admins, 1 manager, 5 drivers,
 --     2 employees, 1 company manager
 --   * 1 driver with driver-week invoices (an invoice print override candidate)
---   * 4 legacy priced fuel fill-ups (money present, no fuel_type)
+--   * 4 legacy priced fuel fill-ups (money present, no fuel_type) and 3 unpriced
+--     driver-style fill-ups with no slip (2 on a vehicle with no company)
 --   * a void invoice that still holds its trips (pre-00097 shape)
 --   * a draft and an issued invoice
 --   * 45 completed staff-transport trips (3 weeks x 15)
@@ -29,11 +30,12 @@ from (values
   ('u_emp1', 31), ('u_emp2', 32), ('u_cmgr', 41),
   ('drv1', 121), ('drv2', 122), ('drv3', 123), ('drv4', 124), ('drv5', 125),
   ('co1', 201), ('co2', 202), ('co_s', 203),
-  ('veh1', 301), ('veh2', 302), ('veh_s', 303),
+  ('veh1', 301), ('veh2', 302), ('veh_s', 303), ('veh_nc', 304),
   ('emp1', 401), ('emp2', 402),
   ('rate_trip', 501),
   ('inv_void', 601), ('inv_issued', 602), ('inv_draft', 603), ('inv_drv_week', 604),
-  ('fuel1', 701), ('fuel2', 702), ('fuel3', 703), ('fuel4', 704)
+  ('fuel1', 701), ('fuel2', 702), ('fuel3', 703), ('fuel4', 704),
+  ('fuel_u1', 711), ('fuel_u2', 712), ('fuel_u3', 713)
 ) v(k, n);
 
 -- Users (profiles are created by the 00001 auth.users trigger)
@@ -95,7 +97,8 @@ select (select id from ls_ids where k = v), (select id from ls_ids where k = o),
 from (values
   ('veh1', 'org_g', 'co1', 'Test Bus One', 'FAKE 001 GP'),
   ('veh2', 'org_g', 'co2', 'Test Bus Two', 'FAKE 002 GP'),
-  ('veh_s', 'org_s', 'co_s', 'Test Van S', 'FAKE 003 GP')
+  ('veh_s', 'org_s', 'co_s', 'Test Van S', 'FAKE 003 GP'),
+  ('veh_nc', 'org_g', null, 'Test Van No Company', 'FAKE 004 GP')
 ) x(v, o, c, n, reg);
 
 insert into public.employees (id, organisation_id, company_id, profile_id, full_name, phone, home_address)
@@ -170,5 +173,21 @@ from (values
   ('fuel3', timestamptz '2026-10-22 07:00+02', 121010, 48.25, null, 1131.47),
   ('fuel4', timestamptz '2026-10-24 07:00+02', 121480, 61.10, 23.60, 1441.96)
 ) v(f, at, km, l, up, tot);
+
+-- 3 unpriced, driver-style fill-ups logged before this release: no price, no
+-- slip (the baseline has no photo concept), created by driver 1 through the
+-- driver page (driver_id = current_driver_id, created_by = the driver's login).
+-- Two are on the vehicle with no company (6 of 13 live vehicles have none), so
+-- they save with company null; one is on Client One in a week with no trips,
+-- so the pre-release week-C snapshot is not disturbed.
+insert into public.fuel_fillups (id, organisation_id, vehicle_id, driver_id, company_id, filled_at, odometer_km, litres, unit_price, total_amount, station_name, created_by)
+select (select id from ls_ids where k = f), (select id from ls_ids where k = 'org_g'), (select id from ls_ids where k = v),
+  (select id from ls_ids where k = 'drv1'), (select id from ls_ids where k = c), at, km, l, null, null, 'Example Station',
+  (select id from ls_ids where k = 'u_drv1')
+from (values
+  ('fuel_u1', 'veh_nc', null, timestamptz '2026-10-21 07:30+02', 50200, 42.00),
+  ('fuel_u2', 'veh_nc', null, timestamptz '2026-10-23 07:30+02', 50610, 38.75),
+  ('fuel_u3', 'veh1', 'co1', timestamptz '2026-10-27 07:30+02', 121900, 57.40)
+) v(f, v, c, at, km, l);
 
 commit;

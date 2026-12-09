@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * GoOps v2 fuel (00107 + 00108): the slip amount the admin enters IS the record.
- *  - every fill-up needs a slip photo in the private fuel-slips bucket, under
+ *  - a slip photo is optional at the DB (no photo saves, needs_price, checklist
+ *    reason no_slip_photo); a given path must be in the private fuel-slips bucket, under
  *    <org>/<own uid>/...; drivers read only their own slips, admins read all
  *  - a non-finance caller passing a price gets an error; a finance caller's
  *    price is ignored and written to the audit trail
@@ -142,6 +143,7 @@ const driver2 = id(202);
 const company = id(301);
 const vehicle = id(401);
 const vehicle2 = id(402);
+const vehicle3 = id(403); // no company (6 of 13 live vehicles have none)
 
 const WEEK = "2026-11-02"; // Monday
 const LEGACY_WEEK = "2026-10-26";
@@ -182,7 +184,8 @@ insert into public.companies (id, organisation_id, name, status)
 values ('${company}', '${ORG}', 'Example Fuel Client', 'active') on conflict (id) do nothing;
 insert into public.vehicles (id, organisation_id, company_id, name, registration_number, status, vehicle_type) values
   ('${vehicle}', '${ORG}', '${company}', 'Test Van', 'TEST 107 GP', 'active', 'other'),
-  ('${vehicle2}', '${ORG}', '${company}', 'Test Bus', 'TEST 108 GP', 'active', 'other')
+  ('${vehicle2}', '${ORG}', '${company}', 'Test Bus', 'TEST 108 GP', 'active', 'other'),
+  ('${vehicle3}', '${ORG}', null, 'Test Van No Company', 'TEST 109 GP', 'active', 'other')
 on conflict (id) do nothing;
 `);
 
@@ -207,13 +210,32 @@ const json = (r) => {
 };
 
 // ---------------------------------------------------------------------------
-// Slip photo: required, own path, private bucket
+// Slip photo: optional; when given, own path in the private bucket
 // ---------------------------------------------------------------------------
-const noSlip = logAs(driverLogin, { km: 1000, litres: 40, at: `${WEEK} 08:00:00+02` });
-check("slip required: no path refused", !noSlip.ok && /A fuel slip photo is required/.test(noSlip.text), noSlip.text);
+// Product 9 Dec: the DB accepts a fill-up with no photo (driver and admin);
+// the photo becomes required in the driver form only, once upload ships.
+const noSlip = logAs(driverLogin, { veh: vehicle3, km: 100, litres: 40, at: "2026-09-01 08:00:00+02" });
+const noSlipRow = json(noSlip);
+check("no slip photo: driver log succeeds", noSlip.ok && !!noSlipRow.id, noSlip.text);
+check("no slip photo: company null (vehicle has none), slip path null", noSlipRow.company_id === null && noSlipRow.slip_photo_path === null, noSlip.out);
+check(
+  "no slip photo: needs_price, never an R0 price, not reviewed",
+  psqlAdmin(`select price_status || '/' || coalesce(unit_price::text, 'null') || '/' || coalesce(total_amount::text, 'null') || '/' || coalesce(reviewed_at::text, 'null') from public.fuel_fillups where id = '${noSlipRow.id}';`) === "needs_price/null/null/null"
+);
+const noSlipAdmin = logAs(admin, { veh: vehicle3, km: 140, litres: 30, at: "2026-09-02 08:00:00+02", drv: driver });
+check("no slip photo: admin log succeeds", noSlipAdmin.ok && !!json(noSlipAdmin).id, noSlipAdmin.text);
+check(
+  "no slip photo: both on the checklist with reason no_slip_photo",
+  psqlAs(admin, `select count(*) from public.list_unpriced_fuel_fillups('${ORG}'::uuid, null, null) where fillup_id in ('${noSlipRow.id}', '${json(noSlipAdmin).id}') and reason = 'no_slip_photo';`).out === "2"
+);
+check(
+  "no database constraint or trigger requires the slip photo",
+  !/A fuel slip photo is required/.test(m107) &&
+    psqlAdmin(`select is_nullable from information_schema.columns where table_name = 'fuel_fillups' and column_name = 'slip_photo_path';`) === "YES"
+);
 
 const missing = logAs(driverLogin, { km: 1000, litres: 40, at: `${WEEK} 08:00:00+02`, slipPath: slip(driverLogin, "missing") });
-check("slip required: path not uploaded refused", !missing.ok && /upload it first/.test(missing.text), missing.text);
+check("slip given: path not uploaded refused", !missing.ok && /upload it first/.test(missing.text), missing.text);
 
 const up1 = putSlipAs(driverLogin, slip(driverLogin, 1));
 check("driver uploads to own folder", up1.ok, up1.text);

@@ -13,7 +13,7 @@ Branch `release/goops-v2` (from `demo` @ 490b8da). PR target `demo`. Nothing in 
 | `00099_security_privilege_and_billing` | No self-granted platform owner; platform_owner not assignable; no direct invoice UPDATE; subscriptions SELECT admin/owner only (unchanged from demo) | `rollback-00099.sql` |
 | `00101_period_invoice_owner_stamp` | Period invoice stamps the owner (unchanged) | `rollback-00101.sql` |
 | `00106_driver_invoice_print_override` | Per-driver invoice letterhead/banking override table + RPC (unchanged from main/#112) | `rollback-00106.sql` |
-| `00107_fuel_slips` | Fuel slip photo (private bucket), slip amount is the record, admin review RPC, checklist, price audit; weekly fuel invoice service_role only | `rollback-00107.sql` (00103/00087 bodies) |
+| `00107_fuel_slips` | Fuel slip photo (optional at the DB, private bucket), slip amount is the record, admin review RPC, checklist, price audit; weekly fuel invoice service_role only | `rollback-00107.sql` (00103/00087 bodies) |
 | `00108_period_invoice_fuel_skip_unpriced` | Period invoice skips fill-ups with no amount (no R0 line) | `rollback-00108.sql` (00101 body) |
 | `00109_employees_select_restrict` | employees SELECT: ops roles, self, scoped company manager, drivers only for their passengers | `rollback-00109.sql` (00057 policy) |
 | `00110_attendance_events_restrict` | attendance_events SELECT: drivers see only rows they recorded | `rollback-00110.sql` (00057 policy) |
@@ -28,7 +28,7 @@ Deferred, not in any bootstrap: `supabase/deferred/maintenance/` (00073-00075, 0
 This replaces the order in GO.md section 2 (00093/00094/00095 are deferred; 00110, 00111 and 00112 are new). Both this order (`scripts/local-db/run-release-live-shaped.sh`) and the fresh numeric order (`scripts/local-db/run-release-fresh.sh`) pass locally (step 8).
 
 ### Deploy traps
-1. **00107 and the app are ONE window**, and 00107 needs the phase-B slip upload UI first: without it every fuel log gets "A fuel slip photo is required" (Open question 3). `log_fuel_fillup` has 12 parameters; no overload was added.
+1. **00107 and the app are ONE window.** `log_fuel_fillup` has 12 parameters (no overload), so old app code must not run against 00107 and vice versa. The slip photo is optional at the DB (Product, 9 Dec): the driver and admin forms still send a null path and that saves (Open question 3).
 2. **00112 and the app:** the app falls back to the 2-arg ingest call while 00112 is not applied, so either order works. Geofence events stop only once both are deployed.
 3. **00106 must not be applied on goops-demo** (demo 00089 created the same objects); the demo DB history is reset by Engineering.
 4. 00079 is byte-identical to main; never re-run it after 00084.
@@ -134,7 +134,7 @@ The fuel model follows Product's last word (10.8 and 10.9), which overrides GO.m
 - Columns: `fuel_type`, `price_source` ('slip' | 'legacy'), `priced_at`, `slip_photo_path`, `slip_litres`, `slip_price_per_litre`, `slip_total`, `slip_read_source` ('manual' | 'ai'), `slip_read_at`, `reviewed_at`, `reviewed_by`, and a generated `price_status`. Only `fuel_type` is granted to authenticated. Rows that already carried money are backfilled as `price_source = 'legacy'` and bill unchanged.
 - Private bucket `fuel-slips` (10 MB, images). Path `<org>/<uploader uid>/<file>`. The uploader and admins (platform owner, organisation_admin, manager) can read. Insert is allowed into your own folder only. No update or delete through the API.
 - `log_fuel_fillup` (10 → 12 params, the old signature is dropped, no overload):
-  - a slip photo is required and must already exist in the bucket under the caller's own uid;
+  - the slip photo is OPTIONAL (Product, 9 Dec): no path saves a `needs_price` fill-up that shows on the checklist as `no_slip_photo`; a path that is given must already exist in the bucket under the caller's own uid;
   - a non-finance price gives the error "Only an admin or manager can record a fuel price";
   - a finance price is ignored and audited as `price_arg_ignored`;
   - money is masked for non-finance callers.
@@ -241,22 +241,23 @@ Nothing was applied to goops-demo (afeeqbcwwpquqjeowksa), live or any other remo
 | Test | Result |
 |---|---|
 | fresh bootstrap, 89/89 migrations, all 12 release migrations applied | PASS |
-| test:fuel-option-b (103) · test:void-regenerate-00097 (49) · test:migration-00076a (47) · test:finance-00081 (282) | PASS |
+| test:fuel-option-b (108) · test:void-regenerate-00097 (49) · test:migration-00076a (47) · test:finance-00081 (282) | PASS |
 | test:driver-invoice-override-00106 (43) · test:staff-waybill-billing (12) · test:employees-attendance-rls (79) · test:gps-ingest-00112 (12) | PASS |
 | test:driver-trip-privacy-rls (33) · test:company-portal-rls (110) | PASS |
 
-**`scripts/local-db/run-release-live-shaped.sh`** (`npm run test:release-live-shaped`), 64 checks, all PASS:
-- Baseline = `origin/main` c9d4db2 (no 00106): its 77 migration files taken with `git show`, plus the live index drift script. Default privileges mimic hosted Supabase (new tables and functions granted to anon, authenticated, service_role), so revokes behave as on live.
-- Seed `tests/db/fixtures/live-shaped-seed.sql` (fake data only): 3 orgs (Starter, Growth, no subscription), 13 profiles (owner, 3 admins, manager, 5 drivers, 2 employees, company manager), a driver-week invoice (print override candidate), 4 legacy priced fill-ups, a void invoice still holding its 15 trips, an issued and a draft invoice, 45 completed staff trips.
+**`scripts/local-db/run-release-live-shaped.sh`** (`npm run test:release-live-shaped`), 77 checks, all PASS:
+- Baseline = main c9d4db2, pinned (no 00099, no 00106; see Open question 20): its 77 migration files taken with `git show`, plus the live index drift script. Default privileges mimic hosted Supabase (new tables and functions granted to anon, authenticated, service_role), so revokes behave as on live.
+- Seed `tests/db/fixtures/live-shaped-seed.sql` (fake data only): 3 orgs (Starter, Growth, no subscription), 13 profiles (owner, 3 admins, manager, 5 drivers, 2 employees, company manager), a driver-week invoice (print override candidate), 4 legacy priced fill-ups, 3 unpriced driver-style fill-ups with no slip, a void invoice still holding its 15 trips, an issued and a draft invoice, 45 completed staff trips.
 - Snapshot: money fingerprint (every invoice total, line amount and fuel amount), the week-C period invoice generated in a rolled-back transaction (R12,031.91: 15 trips × R450 + 4 fill-ups), catalog fingerprint (`scripts/local-db/catalog-fingerprint.sql`: function bodies and ACLs, relations, columns and column ACLs, policies, triggers, indexes, constraints, enums, buckets).
 - Live order, singly. After EVERY migration: no money change, and `sync_staff_trip_invoice_line` still service_role only. Plus: 00097 releases the void invoice's 15 trips and week A then regenerates to R6,750.00 (blocked at baseline by the unique trip index); 00107 marks the 4 legacy fill-ups `legacy` with money unchanged; 00108 and the end state regenerate week C to the cent of the pre-release snapshot; 00109 leaves a driver with no assigned passengers seeing 0 employees.
+- Pre-release unpriced driver fill-ups (3: no price, `driver_id`/`created_by` the driver, 2 on a vehicle with no company): after the live order they still exist unchanged, are `needs_price` with `reviewed_at` null and no photo, are on the checklist with reason `no_slip_photo`, no R0 fuel line exists anywhere (the baseline period invoice for their week bills an R0 line; after 00108 it bills none), the 4 legacy priced rows are unchanged, and a NEW `log_fuel_fillup` with no photo succeeds (also at the end state).
 - Reverse chain (12 rollbacks, reverse order): all apply; the catalog fingerprint equals the baseline exactly (0 differences, so no intended-difference list is needed); no money change; week C still matches the snapshot.
 
 ## Open questions
 
 1. **00111 instead of editing 00097.** Live 00105 sorts after demo 00097, so the void skip moved to a new migration 00111 that runs after 00105 in both the fresh and the live order (step 4).
 2. **00099 and 00106 have no `begin;/commit;`.** They are kept byte-identical to demo/main as GO.md requires; Engineering to decide whether to wrap them.
-3. **Slip photo required for every logger, one deploy window.** 00107 makes `log_fuel_fillup` refuse without an uploaded slip. The slip upload UI is on hold (phase B), so the existing driver and admin fuel forms pass no slip and get "A fuel slip photo is required" once 00107 is applied. 00107 must not reach live before the phase-B upload UI, or Product accepts fuel logging being blocked until then.
+3. **Slip photo optional at the DB (Product, 9 Dec; replaces "required").** `log_fuel_fillup` accepts a fill-up with no photo for drivers and admins; no constraint or trigger requires one. It saves with `price_status = needs_price` (unless priced), no R0 price, and appears on `list_unpriced_fuel_fillups` with reason `no_slip_photo`. The driver page still sends `slipPhotoPath: null` and that works. The photo becomes required in the driver FORM only once slip upload ships (phase B). A path that is given is still checked (own folder, uploaded).
 4. **Legacy rows.** Fill-ups that had money before this release are `price_source = 'legacy'` and bill unchanged. Unbilled ones with no `reviewed_at` show on the checklist as `awaiting_review`.
 5. **Both amounts stored, no tolerance check.** When the admin enters both price per litre and slip total, both are stored as typed; the invoice uses the total. There is no check that litres × price ≈ total.
 6. **Unreviewed but priced rows do not hold back invoices.** Only rows with no amount are skipped; `awaiting_review` is checklist-only.
@@ -273,6 +274,8 @@ Nothing was applied to goops-demo (afeeqbcwwpquqjeowksa), live or any other remo
 17. **Payroll admin tier.** /pay-rates and /payroll are hidden for organisation_admin too (GO.md 7.1 lists them without exception).
 18. **Pending hidden-module notifications** stay in the outbox as pending. Engineering may want to cancel them instead before re-enabling the modules.
 19. **Live-shaped baseline privileges.** The run uses hosted-style default privileges, not the local test harness's broad grants. It does not reproduce live's real data volume or any live-only manual changes beyond the known index drift. Engineering should still take a backup and apply singly.
+20. **main has moved: it now carries its own 00099 (#114, `2b6631e`).** The live-shaped run stays pinned to c9d4db2 as GO.md defines live (no 00099, no 00106). This branch's 00099 is the demo port of the same fix (self-grant trigger and column grants, `invoices_update` dropped, `subscriptions_select` admin/owner only); main's differs in comments and has `begin;/commit;`. Both are idempotent. Engineering to decide at merge: take main's 00099 file, and skip 00099 in the live order if #114 is already applied.
+21. **6 of 13 live vehicles have no company, so their fill-ups save with `company_id` null.** Not a blocker: they are saved, `needs_price`, and listed on the checklist (with no company filter); the period invoice is per company, so they cannot appear on a company's invoice until the vehicle gets a company. Nothing is dropped and nothing is priced R0. Covered by `test:fuel-option-b` and the live-shaped seed (2 pre-release fill-ups on a vehicle with no company).
 
 ## DB test status (local throwaway Postgres, after step 7)
 

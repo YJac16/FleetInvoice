@@ -111,10 +111,10 @@ export async function listFuelFillups(
 }
 
 /**
- * No price is ever sent. The slip photo is required by the DB (00107): upload
- * it with uploadFuelSlip first and pass the returned path. Until the phase-B
- * upload UI ships, the existing forms pass null and log_fuel_fillup refuses
- * with "A fuel slip photo is required" (see release notes, Open questions).
+ * No price is ever sent. The slip photo is optional at the DB (00107, Product
+ * 9 Dec): null saves a needs_price fill-up that shows on the checklist as
+ * no_slip_photo. To attach one, upload it with uploadFuelSlip first and pass
+ * the returned path. The driver form will require it once upload ships.
  */
 export type LogFuelFillupInput = {
   organisationId: string;

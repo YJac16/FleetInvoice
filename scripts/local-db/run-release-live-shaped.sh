@@ -4,7 +4,7 @@
 # =============================================================================
 # LOCAL THROWAWAY POSTGRES ONLY. Never point this at a remote database.
 #
-#  1. Baseline = live today = origin/main c9d4db2 (no 00106): every file in
+#  1. Baseline = live as GO.md defines it = main c9d4db2 (no 00099, no 00106): every file in
 #     main's supabase/migrations (00001-00070 as main, 00077, 00079-00081,
 #     00084-00087, 00103-00105), taken with `git show origin/main:...`, plus
 #     scripts/local-db/drift-invoice-one-per-driver-week.sql (live index drift).
@@ -20,14 +20,16 @@
 #     must equal the baseline except the intended differences listed below.
 #
 # Usage: bash scripts/local-db/run-release-live-shaped.sh
-# Env:   LIVE_SHAPED_DB (default workops_live_shaped), BASELINE_REF (default origin/main)
+# Env:   LIVE_SHAPED_DB (default workops_live_shaped), BASELINE_REF (default c9d4db2)
 # Exit:  0 when every check passes.
 # =============================================================================
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DB="${LIVE_SHAPED_DB:-workops_live_shaped}"
-REF="${BASELINE_REF:-origin/main}"
+# Pinned to the live state GO.md names (main c9d4db2, no 00099, no 00106). main has
+# moved since (#114 added its own 00099); see the release notes, Open question 20.
+REF="${BASELINE_REF:-c9d4db2}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -73,13 +75,13 @@ fi
 # ---------------------------------------------------------------------------
 # 1. Baseline
 # ---------------------------------------------------------------------------
-git -C "$ROOT" fetch -q origin main || echo "warning: could not fetch origin/main, using the local ref" >&2
+git -C "$ROOT" cat-file -e "$REF^{commit}" 2>/dev/null || git -C "$ROOT" fetch -q origin main || echo "warning: could not fetch origin/main" >&2
 mkdir -p "$WORK/base"
 while read -r f; do
   git -C "$ROOT" show "$REF:$f" > "$WORK/base/$(basename "$f")"
 done < <(git -C "$ROOT" ls-tree --name-only "$REF" supabase/migrations/ | grep '\.sql$')
-if [[ -f "$WORK/base/00106_driver_invoice_print_override.sql" ]]; then
-  echo "Baseline $REF already has 00106; live does not. Set BASELINE_REF to c9d4db2." >&2
+if [[ -f "$WORK/base/00099_security_privilege_and_billing.sql" || -f "$WORK/base/00106_driver_invoice_print_override.sql" ]]; then
+  echo "Baseline $REF already has 00099 or 00106; the pinned live state (c9d4db2) has neither. Set BASELINE_REF to c9d4db2." >&2
   exit 2
 fi
 
@@ -104,7 +106,7 @@ check "baseline: $n migrations from $REF + live index drift" "ok" "ok"
 # 2. Seed
 # ---------------------------------------------------------------------------
 P < "$ROOT/tests/db/fixtures/live-shaped-seed.sql" >/dev/null
-check "seed: 3 orgs / 13 profiles / 45 trips / 4 fill-ups / 4 invoices" "3/13/45/4/4" \
+check "seed: 3 orgs / 13 profiles / 45 trips / 7 fill-ups (4 priced + 3 unpriced) / 4 invoices" "3/13/45/7/4" \
   "$(Q "select (select count(*) from organisations where slug like 'example-%') || '/' || (select count(*) from profiles where email like '%@liveshaped.example.com') || '/' || (select count(*) from trips) || '/' || (select count(*) from fuel_fillups) || '/' || (select count(*) from invoices)")"
 
 # ---------------------------------------------------------------------------
@@ -143,6 +145,39 @@ sync_grants() {
             has_function_privilege('service_role', 'public.sync_staff_trip_invoice_line(uuid, boolean)', 'execute')"
 }
 
+LEGACY_IDS="'1e5e0000-0000-4000-8000-000000000701','1e5e0000-0000-4000-8000-000000000702','1e5e0000-0000-4000-8000-000000000703','1e5e0000-0000-4000-8000-000000000704'"
+UNPRICED_IDS="'1e5e0000-0000-4000-8000-000000000711','1e5e0000-0000-4000-8000-000000000712','1e5e0000-0000-4000-8000-000000000713'"
+legacy_rows() { # every column the release does not add, for the 4 legacy priced rows
+  Q "select md5(string_agg(f.id || ':' || f.vehicle_id || ':' || coalesce(f.driver_id::text, '') || ':' || coalesce(f.company_id::text, '') || ':' || f.filled_at || ':' || f.odometer_km || ':' || f.litres || ':' || coalesce(f.unit_price, -1) || ':' || coalesce(f.total_amount, -1) || ':' || coalesce(f.deleted_at::text, ''), ',' order by f.id)) from fuel_fillups f where f.id in ($LEGACY_IDS)"
+}
+unpriced_rows() { # the 3 pre-release unpriced rows as written before the release
+  Q "select md5(string_agg(f.id || ':' || f.vehicle_id || ':' || coalesce(f.driver_id::text, '') || ':' || coalesce(f.company_id::text, '') || ':' || f.filled_at || ':' || f.odometer_km || ':' || f.litres || ':' || coalesce(f.created_by::text, ''), ',' order by f.id)) from fuel_fillups f where f.id in ($UNPRICED_IDS)"
+}
+# New fill-up with no photo, as driver 1 (authenticated role, own login), in a
+# transaction that is rolled back; prints price_status/unit_price/total_amount/has_slip.
+log_no_photo_as_driver() {
+  local out
+  out="$(sudo -u postgres psql -q -d "$DB" -v ON_ERROR_STOP=1 -At 2>&1 <<SQL || true
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = '1e5e0000-0000-4000-8000-000000000021';
+create temporary table nophoto_out on commit drop as
+  select * from public.log_fuel_fillup('$ORG'::uuid, '1e5e0000-0000-4000-8000-000000000304'::uuid, 60000, 40, null, null,
+    timestamptz '2026-12-01 08:00+02', null, 'Example Station', null, null, null);
+select price_status || '/' || coalesce(unit_price::text, 'null') || '/' || coalesce(total_amount::text, 'null') || '/' || (slip_photo_path is not null)::text
+from nophoto_out;
+rollback;
+SQL
+)"
+  if grep -q '^ERROR' <<<"$out"; then grep -m1 '^ERROR' <<<"$out"; else grep -v '^\(BEGIN\|ROLLBACK\|SET\)$' <<<"$out" | tail -n 1; fi
+}
+# Checklist as the org admin: reasons of the 3 pre-release unpriced rows.
+checklist_reasons() {
+  Q "begin; set local role authenticated; set local request.jwt.claim.sub = '1e5e0000-0000-4000-8000-000000000013'; select string_agg(reason, ',' order by fillup_id) from public.list_unpriced_fuel_fillups('$ORG'::uuid, null, null) where fillup_id in ($UNPRICED_IDS); rollback;"
+}
+fuel_r0_lines() {
+  Q "select count(*) from invoice_lines where fuel_fillup_id is not null and coalesce(amount, 0) = 0"
+}
 MONEY0="$(money)"
 WEEK_C0="$(regen 2026-10-19 2026-10-26)"
 check "baseline: week C period invoice = 15 trips x R450 + 4 legacy fill-ups" "12031.91/19" "$WEEK_C0"
@@ -150,6 +185,11 @@ WEEK_A0="$(regen 2026-10-05 2026-10-12)"
 check "baseline: week A cannot be regenerated (void invoice still holds its trips)" "blocked" \
   "$([[ "$WEEK_A0" == *"duplicate key"* || "$WEEK_A0" == *"unique"* ]] && echo blocked || echo "$WEEK_A0")"
 check "baseline: sync_staff_trip_invoice_line service_role only (00105)" "false/false/true" "$(sync_grants)"
+LEGACY0="$(legacy_rows)"
+UNPRICED0="$(unpriced_rows)"
+check "baseline: the 3 unpriced driver fill-ups exist (driver_id set, created by the driver, 2 with company null)" "3/3/2" \
+  "$(Q "select count(*) || '/' || count(created_by) || '/' || count(*) filter (where company_id is null) from fuel_fillups where id in ($UNPRICED_IDS) and driver_id is not null")"
+check "baseline: week D (Client One, unpriced fill-up only) already bills an R0 fuel line (the bug 00108 fixes)" "0.00/1" "$(regen 2026-10-26 2026-11-02)"
 sudo -u postgres psql -q -d "$DB" -Atq < "$ROOT/scripts/local-db/catalog-fingerprint.sql" > "$WORK/fp-base.txt"
 
 # ---------------------------------------------------------------------------
@@ -174,6 +214,11 @@ for m in "${LIVE_ORDER[@]}"; do
     00107_*)
       check "00107: the 4 legacy fill-ups are priced (legacy), money unchanged" "4" \
         "$(Q "select count(*) from fuel_fillups where price_source = 'legacy' and (unit_price is not null or total_amount is not null)")"
+      check "00107: the 3 pre-release unpriced rows still exist, unchanged" "$UNPRICED0" "$(unpriced_rows)"
+      check "00107: they are needs_price, no money, no photo, not reviewed" "3/3/0" \
+        "$(Q "select count(*) || '/' || count(*) filter (where price_status = 'needs_price' and unit_price is null and total_amount is null and slip_photo_path is null and reviewed_at is null) || '/' || count(*) filter (where price_source is not null) from fuel_fillups where id in ($UNPRICED_IDS)")"
+      check "00107: the 4 legacy priced rows are unchanged" "$LEGACY0" "$(legacy_rows)"
+      check "00107: a NEW fill-up with no photo is accepted (driver, vehicle with no company)" "needs_price/null/null/false" "$(log_no_photo_as_driver)"
       ;;
     00108_*)
       check "00108: week C regenerated matches the pre-release snapshot to the cent" "$WEEK_C0" "$(regen 2026-10-19 2026-10-26)"
@@ -188,6 +233,14 @@ done
 check "end state: week C = pre-release snapshot" "$WEEK_C0" "$(regen 2026-10-19 2026-10-26)"
 check "end state: week A regenerates (void released)" "6750.00/15" "$(regen 2026-10-05 2026-10-12)"
 check "end state: no money change" "$MONEY0" "$(money)"
+check "end state: the 3 pre-release unpriced fill-ups still exist, unchanged" "$UNPRICED0" "$(unpriced_rows)"
+check "end state: they are needs_price with reviewed_at null" "3" \
+  "$(Q "select count(*) from fuel_fillups where id in ($UNPRICED_IDS) and price_status = 'needs_price' and reviewed_at is null")"
+check "end state: they are on the checklist with reason no_slip_photo" "no_slip_photo,no_slip_photo,no_slip_photo" "$(checklist_reasons)"
+check "end state: week D (Client One, unpriced fill-up only) has no R0 line" "0.00/0" "$(regen 2026-10-26 2026-11-02)"
+check "end state: no R0 fuel invoice line anywhere" "0" "$(fuel_r0_lines)"
+check "end state: the 4 legacy priced rows are unchanged" "$LEGACY0" "$(legacy_rows)"
+check "end state: a new fill-up with no photo is accepted" "needs_price/null/null/false" "$(log_no_photo_as_driver)"
 
 # ---------------------------------------------------------------------------
 # 5. Reverse chain
