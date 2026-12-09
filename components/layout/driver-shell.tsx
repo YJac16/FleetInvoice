@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import {
   CalendarDays,
   CircleUser,
+  Fuel,
   Home,
   ListChecks,
   LogOut,
@@ -34,6 +35,7 @@ const DRIVER_TABS = [
   { href: "/driver/log", label: "Log", icon: PenLine },
   { href: "/driver/submissions", label: "Mine", icon: ListChecks },
   { href: "/driver/week", label: "Week", icon: CalendarDays },
+  { href: "/driver/fuel", label: "Fuel", icon: Fuel },
   { href: "/driver/profile", label: "Profile", icon: CircleUser },
 ] as const;
 
