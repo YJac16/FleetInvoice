@@ -1,18 +1,25 @@
 -- =============================================================================
--- 00099 — Privilege and billing controls (demo port of PR #49 / old 00056)
+-- 00099 — Privilege and billing controls (live fast lane)
 -- =============================================================================
--- 1) profiles.is_platform_owner cannot be self-granted.
+-- Closes a privilege escalation: any signed-in user could set
+-- profiles.is_platform_owner = true on their own row (profiles_update allows
+-- id = auth.uid() and authenticated held table-level UPDATE).
+--
+-- 1) profiles.is_platform_owner cannot be self-granted (trigger + column grants).
 -- 2) platform_owner is not an assignable organisation membership/invitation role
 --    for JWT sessions.
 -- 3) Direct invoices UPDATE is removed; status and totals stay on
 --    security-definer RPCs. No client code updates invoices directly.
 -- 4) subscriptions SELECT is limited to platform owners and organisation admins.
 --
--- Not ported: PR #49's invoice_lines_select. Demo's current policy (00081)
--- already mirrors invoices_select and is stricter.
+-- Numbered 00099 so it sorts before 00103-00105 and before 00106; on live it is
+-- applied singly (apply_migration), never via `supabase db push`. Idempotent:
+-- applying it twice is a no-op. profiles_update is intentionally unchanged.
 --
--- Rollback: supabase/rollback-00099.sql (manual).
+-- Rollback: supabase/rollback-00099.sql (manual, restores the pre-00099 live state).
 -- =============================================================================
+
+begin;
 
 -- ---------------------------------------------------------------------------
 -- 1) Platform-owner flag
@@ -106,10 +113,10 @@ drop policy if exists invoices_update on public.invoices;
 -- ---------------------------------------------------------------------------
 -- 4) Subscription payment identifiers
 -- ---------------------------------------------------------------------------
--- Safe for module access: lib/auth/module-access.ts and app/api/billing/* use
--- the service client, org_entitled_modules() and maintenance_assert_writer()
--- are security definer, and the Membership page (subscriptions:view) is only
--- available to platform_owner and organisation_admin.
+-- Safe for module access: app/api/billing/* use the service client,
+-- org_entitled_modules() and maintenance_assert_writer() are security definer,
+-- and the Membership page (subscriptions:view) is only available to
+-- platform_owner and organisation_admin.
 
 drop policy if exists subscriptions_select on public.subscriptions;
 create policy subscriptions_select on public.subscriptions
@@ -121,3 +128,5 @@ create policy subscriptions_select on public.subscriptions
       array['organisation_admin']
     )
   );
+
+commit;
