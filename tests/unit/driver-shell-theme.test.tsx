@@ -104,6 +104,10 @@ describe("DriverShell theme", () => {
     expect(signOut.parentElement).not.toBe(clock.parentElement);
     expect(signOut.parentElement).toBe(theme.parentElement);
     expect(screen.getByRole("link", { name: "Log" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fuel" })).toHaveAttribute(
+      "href",
+      "/driver/fuel",
+    );
 
     const main = container.querySelector("main");
     expect(main?.className).toContain("driver-tab-clearance");
