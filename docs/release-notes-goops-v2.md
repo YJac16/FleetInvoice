@@ -1,4 +1,4 @@
-# GoOps v2 release (demo): release notes, non-UI phase + polish pass (Pass A)
+# GoOps v2 release (demo): release notes, non-UI phase + polish pass (Pass A) + Pass B
 
 Branch `release/goops-v2` (from `demo` @ 490b8da). PR target `demo`. Nothing in this branch has been applied to any remote database.
 
@@ -7,8 +7,8 @@ Branch `release/goops-v2` (from `demo` @ 490b8da). PR target `demo`. Nothing in 
 ### Migrations in this release (one line each)
 | File | What it does | Rollback |
 |---|---|---|
-| `00076a_goops_entitlements` | Entitlement key list + fail-open set; portal off all plans; Starter gets billing; no maintenance anywhere | `rollback-00076a.sql` |
-| `00088_owner_and_audit_columns` | `owner_tag` (drivers, vehicles, invoices) + `updated_by` audit stamping; no workshop_bills | `rollback-00088.sql` |
+| `00076a_goops_entitlements` | Entitlement key list + fail-open set; portal off all plans; Starter gets billing; maintenance plan rows are in 00076b | `rollback-00076a.sql` |
+| `00088_owner_and_audit_columns` | `owner_tag` (drivers, vehicles, invoices) + `updated_by` audit stamping; workshop_bills audit is in 00088b | `rollback-00088.sql` |
 | `00097_void_release_trip_ids` | Voiding an invoice moves its trip ids to `voided_trip_id` so the week can be regenerated; backfills existing voids | `rollback-00097.sql` |
 | `00099_security_privilege_and_billing` | No self-granted platform owner; platform_owner not assignable; no direct invoice UPDATE; subscriptions SELECT admin/owner only (unchanged from demo) | `rollback-00099.sql` |
 | `00101_period_invoice_owner_stamp` | Period invoice stamps the owner (unchanged) | `rollback-00101.sql` |
@@ -19,11 +19,22 @@ Branch `release/goops-v2` (from `demo` @ 490b8da). PR target `demo`. Nothing in 
 | `00110_attendance_events_restrict` | attendance_events SELECT: drivers see only rows they recorded | `rollback-00110.sql` (00057 policy) |
 | `00111_invoice_sync_skip_void` | 00105 sync body + skip void weekly invoices; service_role only | `rollback-00111.sql` (00105 body) |
 | `00112_gps_ingest_geofence_switch` | `ingest_gps_points(..., p_detect_geofences default true)`; app passes false while geofences are hidden | `rollback-00112.sql` (00021 body) |
+| `00073_maintenance_schema` | Suppliers, categories, workshop bills + lines, RLS (admin/manager read; no client writes) | `rollback-00073.sql` |
+| `00074_maintenance_rpcs` | Audited write RPCs (service role) | `rollback-00074.sql` |
+| `00075_maintenance_storage` | Private `workshop-bills` bucket + attachment RPC | `rollback-00075.sql` (refuses while the bucket has files) |
+| `00078_delete_workshop_bill` | Soft delete of draft bills | `rollback-00078.sql` |
+| `00082_delete_workshop_bill_supplier_audit` | Supplier name in the delete audit | `rollback-00082.sql` |
+| `00083_workshop_bill_final_lock` | Approved ("Final") bills are locked at the DB | `rollback-00083.sql` |
+| `00098_maintenance_intervals` | Service intervals table, **no defaults seeded** | `rollback-00098.sql` |
+| `00088b_workshop_bills_audit` | `workshop_bills.updated_by` + audit trigger (split out of 00088) | `rollback-00088b.sql` |
+| `00076b_goops_entitlements_maintenance` | `maintenance` on Growth and Scale (not Starter) | `rollback-00076b.sql` |
 
-Deferred, not in any bootstrap: `supabase/deferred/maintenance/` (00073-00075, 00078, 00082, 00083, 00098, 00076b, 00088b), `supabase/deferred/jacobs/` (00090-00092 + org copy), `supabase/deferred/fuel-rates/` (00093-00095: superseded by the slip-amount decision, GO.md 10.8).
+Deferred, not in any bootstrap: `supabase/deferred/jacobs/` (00090-00092 + org copy), `supabase/deferred/fuel-rates/` (00093-00095: superseded by the slip-amount decision, GO.md 10.8).
 
 ### Live apply order (singly, backup first)
-00099 -> 00106 -> 00076a -> 00088 -> 00097 -> 00101 -> 00107 -> 00108 -> 00109 -> 00110 -> 00111 -> 00112
+00099 -> 00106 -> 00076a -> 00088 -> 00097 -> 00101 -> 00107 -> 00108 -> 00109 -> 00110 -> 00111 -> 00112 -> **00073 -> 00074 -> 00075 -> 00078 -> 00082 -> 00083 -> 00098 -> 00088b -> 00076b** (Pass B: maintenance, after 00112)
+
+Maintenance keeps its original numbers (no renumbering): both the fresh numeric order and the live order above pass with 0 catalog differences after the reverse chain, on both baselines. On live, 00073-00098 sort BEFORE 00103-00106 numerically but are applied AFTER them, so **apply by hand, singly, in the order above** (do not use `supabase db push`, which refuses out-of-order files without `--include-all`). On a database that already has 00099/00106, skip both. 00088b needs 00088 and 00073; 00076b needs 00076a and the whole maintenance schema.
 
 This replaces the order in GO.md section 2 (00093/00094/00095 are deferred; 00110, 00111 and 00112 are new). Both this order (`scripts/local-db/run-release-live-shaped.sh`) and the fresh numeric order (`scripts/local-db/run-release-fresh.sh`) pass locally (step 8).
 
@@ -37,7 +48,7 @@ This replaces the order in GO.md section 2 (00093/00094/00095 are deferred; 0011
 7. 00099 and 00106 have no `begin;/commit;` (kept byte-identical, Open question 2): apply each in its own transaction by hand.
 
 ### Not ported (demo-only, must never reach live)
-The role switcher (a87b44c), the demo bar, `app/api/demo`, `lib/demo/accounts.ts`. They are left as they are on this branch; no new code or test relies on them.
+The role switcher (a87b44c), the demo bar, `app/api/demo/switch`, `lib/demo/accounts.ts`, and (Pass B) the demo plan switcher (`app/api/demo/plan`, `components/demo/plan-switcher*.tsx`, `lib/demo/plans.ts`). All are behind `isDemoEnabled()` (DEMO_MODE=true AND the demo Supabase ref): on live the UI renders nothing and the API returns 404 with zero DB access (unit-tested).
 
 ## Merge-conflict log (step 1.2, `git merge origin/main`)
 
@@ -101,7 +112,7 @@ Also: 00089 + `rollback-00089.sql` deleted (replaced by 00106). Demo's settings 
 
 ## Step 2: tree surgery
 
-- `git mv` to `supabase/deferred/maintenance/`: 00073, 00074, 00075, 00078, 00082, 00083, 00098 + rollbacks; tests `maintenance-rpc`, `maintenance-final-lock`, `maintenance-attachment-rpc` (db), `maintenance-isolation` + runner (rls), `migration-00082…`, `migration-00083…` (unit). npm scripts `test:maintenance-rls`, `test:maintenance-rpc`, `test:maintenance-final-lock`, `test:maintenance-attachment-rpc` removed (they need the deferred migrations; see `supabase/deferred/README.md`).
+- *(Superseded in Pass B: maintenance is back in `supabase/migrations/`.)* `git mv` to `supabase/deferred/maintenance/`: 00073, 00074, 00075, 00078, 00082, 00083, 00098 + rollbacks; tests `maintenance-rpc`, `maintenance-final-lock`, `maintenance-attachment-rpc` (db), `maintenance-isolation` + runner (rls), `migration-00082…`, `migration-00083…` (unit). npm scripts `test:maintenance-rls`, `test:maintenance-rpc`, `test:maintenance-final-lock`, `test:maintenance-attachment-rpc` removed (they need the deferred migrations; see `supabase/deferred/README.md`).
 - `git mv` to `supabase/deferred/jacobs/`: 00090, 00091, 00092, rollback-00090/00091, `archive-source-orgs-jacobs.sql` + `rollback-archive-source-orgs.sql`, `rollback-jacobs-org-copy.sql`, `jacobs-org-copy.test.mjs`. npm script `test:jacobs-org-copy` removed.
 - Deleted: 00100 + `rollback-00100.sql` + `migration-00100-trip-price-guard.test.ts` (superseded by live 00104/00105, same trigger body). 00089 was deleted in step 1.3.
 - `tsconfig.json` and `eslint.config.mjs` exclude `supabase/deferred/`.
@@ -111,8 +122,8 @@ Also: 00089 + `rollback-00089.sql` deleted (replaced by 00106). Demo's settings 
 ## Step 3: entitlements and owner columns
 
 - `00076a_goops_entitlements.sql` (git mv from demo 00076): key check widened to include maintenance + passengers; `org_entitled_modules` fail-open excludes portal/passengers/maintenance; portal removed from Starter/Growth/Scale; Starter gets billing. Growth and Scale do NOT get maintenance. `rollback-00076a.sql` restores the pre-release LIVE state (00016 key list, 00060 fail-open body, Starter without billing, portal back) and refuses while maintenance plan rows exist.
-- `deferred/maintenance/00076b_goops_entitlements_maintenance.sql` + rollback: only the Growth/Scale maintenance rows. Not applied in release 1 (needs a Yaseen-Org-only plan first).
-- `00088_owner_and_audit_columns.sql`: every `workshop_bills` statement removed (column, index, audit trigger) and wrapped in `begin;/commit;`; those statements are in `deferred/maintenance/00088b_workshop_bills_audit.sql` + rollback. `rollback-00088.sql` no longer references workshop_bills. Verified: applies on a fresh DB without workshop_bills.
+- *(Superseded in Pass B: maintenance is back in `supabase/migrations/`.)* `deferred/maintenance/00076b_goops_entitlements_maintenance.sql` + rollback: only the Growth/Scale maintenance rows. Not applied in release 1 (needs a Yaseen-Org-only plan first).
+- *(Superseded in Pass B: maintenance is back in `supabase/migrations/`.)* `00088_owner_and_audit_columns.sql`: every `workshop_bills` statement removed (column, index, audit trigger) and wrapped in `begin;/commit;`; those statements are in `deferred/maintenance/00088b_workshop_bills_audit.sql` + rollback. `rollback-00088.sql` no longer references workshop_bills. Verified: applies on a fresh DB without workshop_bills.
 - Tests: `tests/db/migration-00076a-goops-entitlements.test.mjs` (renamed; npm `test:migration-00076a`): no plan has maintenance, Fadia-shaped org (no subscription) gets the fail-open set only, rollback shape. `tests/unit/maintenance-layout-guard.test.ts`: `/maintenance` -> `/app/no-access` for Starter/Growth/Scale rows. `e2e/goops-entitlements.spec.ts`: `/maintenance` -> no-access on the core-only fixture.
 
 ## Step 4: 00097 rebased onto 00105 (as 00097 + 00111)
@@ -269,7 +280,7 @@ Nothing was applied to goops-demo (afeeqbcwwpquqjeowksa), live or any other remo
 12. **Employees SELECT (GO.md 10.4 vs 7.3), Product to decide.** Addendum 10.4 asks for organisation_admin and owner only. Staff-transport uses `trip_passengers`, but every passenger list embeds `employees` (`services/trip-passengers.service.ts` PASSENGER_SELECT: name, phone, home address, site), read by the manager/dispatcher passengers dialog, the dispatch board, the driver trips page, the employee self pages and the dashboard employee count. Admin-and-owner-only would blank passenger names on the manager Staff-transport screens, so after the STOP and the go-ahead, 00109 implements the GO.md 7.3 rule (managers, dispatchers, supervisors kept; drivers limited to their passengers). Narrowing to admin/owner is a one-line change in 00109 once Product accepts the manager screens losing names.
 13. **00110 roles** (status: open, owner: Product to confirm "own rows" = `recorded_by`). GO.md 7.3 said "do not touch attendance_events"; the later addendum 10.5 asks for drivers' own rows, so 00110 follows the addendum. It names drivers only, so dispatcher, supervisor, company manager and employee access is unchanged. "Own rows" for a driver = rows they recorded (`recorded_by`), not every boarding on their trips.
 14. **/driver/scan is not hidden** (status: open, owner: Product to confirm). It is the attendance boarding scanner, but a kept page (driver trips) links to it and GO.md 7.1 does not list it.
-15. **Company manager and employee hubs land on /app/no-access** because their portals are hidden. No other landing page exists for those roles. **Update (11 Dec):** portal removal is approved (GO-polish-pass section 6, Pass B, NOT STARTED). After it, company manager and employee logins still land on `/app/no-access`; the admin Passengers screen, trip passenger assignment and the driver pickup view stay. Status: Pass A leaves this unchanged.
+15. **Company manager and employee hubs land on /app/no-access** because their portals are hidden. No other landing page exists for those roles. **Update (11 Dec):** portal removal is approved (GO-polish-pass section 6; done in Pass B). After it, company manager and employee logins still land on `/app/no-access`; the admin Passengers screen, trip passenger assignment and the driver pickup view stay. Status: closed in Pass B (see below).
 16. **00112 is a new migration** (status: open, owner: Engineering to accept) (not in GO.md's list): the geofence events are created inside the ingest RPC, so the app cannot skip them without a DB switch. The default `true` keeps any other 2-arg caller on the old behaviour.
 17. **Payroll admin tier** (status: open, owner: Product to confirm). /pay-rates and /payroll are hidden for organisation_admin too (GO.md 7.1 lists them without exception).
 18. **Pending hidden-module notifications** (status: open, owner: Engineering to decide before re-enabling modules) stay in the outbox as pending. Engineering may want to cancel them instead before re-enabling the modules.
@@ -279,7 +290,7 @@ Nothing was applied to goops-demo (afeeqbcwwpquqjeowksa), live or any other remo
 
 ## Polish pass (Pass A, 11 Dec 2026)
 
-Source: `GO-polish-pass.md`. Pass B (Maintenance back, portal removal) is NOT STARTED.
+Source: `GO-polish-pass.md`. Pass B is below.
 
 | Section | Change | Commit |
 |---|---|---|
@@ -311,3 +322,37 @@ Not green, and NOT caused by this release (each fails identically at the step 4 
 NOT RUN:
 - `test:compliance-rls`: `tests/rls/compliance-pr36.test.mjs` hard-codes `/workspace/...` paths, which don't exist in this container.
 - e2e (Playwright): needs a running app with seeded auth; not run.
+
+## Pass B (11 Dec 2026)
+
+Source: `GO-pass-b.md`. Local throwaway Postgres only; nothing applied to any remote database.
+
+### 1. Maintenance is back in Release 1
+- 00073, 00074, 00075, 00078, 00082, 00083, 00098, 00088b, 00076b and their rollbacks moved from `supabase/deferred/maintenance/` back into `supabase/migrations/` and `supabase/rollback-*.sql` (`git mv`, history kept). Original numbers kept. 00073, 00074, 00075 and 00098 were wrapped in `begin;/commit;`; every restored file carries `-- Not applied to any remote database.`.
+- `00076b` grants `maintenance` to `growth` and `scale` only. Starter has no maintenance key: its admins go to `/app/no-access` and the nav item is hidden (`isNavItemVisible`).
+- Maintenance DB suites restored in `package.json` and `run-release-fresh.sh`: `test:maintenance-rls`, `-rpc`, `-final-lock`, `-attachment-rpc` (tests moved to `tests/db`, `tests/unit`). `test:migration-00076a` now expects Growth/Scale to hold `maintenance`.
+- **Service intervals are NOT filled in.** `00098` seeds no defaults, so nothing is due until an admin sets an interval. Yaseen's real service-interval numbers will be entered once provided.
+- Fresh run: 98/98 migrations applied, 36 checks PASS (incl. the four maintenance suites) (incl. the four maintenance suites). Live-shaped run (maintenance applied after 00112, then rolled back in reverse): `c9d4db2` 118/118 PASS, `BASELINE_REF=c613792` 110/110 PASS, 0 catalog differences after the reverse chain, no money change, anon has no access to the maintenance tables.
+
+### 2. Portals and Admin Passengers
+- `/company` and `/employee` (and `/passengers`) stay hidden; company manager and employee logins still land on `/app/no-access`.
+- `/employees` removed from `lib/hidden-routes.ts`; its layout no longer calls `notFound()`: it uses `guardModulePage("core", undefined, "employees:view")`. Nav item **Passengers** (People group). Page title "Passengers"; the form gained pickup / home address and latitude / longitude.
+- `trip-passengers-dialog.tsx` is unchanged (read-only list of seat bookings, name / company / direction / status); no code change was needed and it only reads through 00109.
+- Driver pickup view (`driver-trips-page.tsx`) already shows name, pickup label and a Navigate (maps) link, with no prices; unchanged. New DB checks in `tests/db/employees-attendance-rls.test.mjs`: a driver sees no passengers (or their employee rows) on a trip that is not assigned to them.
+- Tests updated: `module-guard-coverage`, `hidden-routes`, `module-guard-layouts`.
+
+### 3. Stripe removed
+Deleted `app/api/billing/{checkout,portal}`, `app/api/webhooks/stripe`, `lib/stripe.ts`, the Stripe env vars (`lib/env.ts`, `.env.example`, `scripts/check-env.mjs`), the `stripe` dependency (package.json + lockfile entry only), the public-path entry in the middleware, and `billing-api-auth.test.ts`. The plan comparison and vehicle allowance stay; plan cards show "Managed plan — contact your GoOps admin to change plan." `stripe_*` columns (00013) untouched. New `tests/unit/no-stripe.test.ts`.
+
+### 4. Demo-only tier switcher
+`POST /api/demo/plan` `{plan: starter|growth|scale}` and a compact switcher on `/subscriptions`. Same guard as the role switcher, `isDemoEnabled()` (DEMO_MODE=true and the demo project ref). Off (live): the route returns 404 before auth or any DB call, the UI renders null. On: signed-in demo account, organisation admin of the demo org or platform owner, rate-limited, only the demo org is touched (upsert on `subscriptions.organisation_id`, status active), then `revalidatePath("/", "layout")` and a client-side query invalidation + `router.refresh()`. `tests/unit/demo-plan-switcher.test.ts` (16 tests) proves 404 and zero DB access when demo is off or the ref is live.
+
+### 5. Polish
+Restrained, `motion-reduce` respected: sidebar links (150ms colour, 1px press), maintenance tabs, badges (`transition-colors`), cards (`transition-shadow`), buttons (150ms), dialog / overlay (150ms, no animation under reduced motion). Colour / shadow / transform-by-1px only: no layout properties change. Screenshots at 390px and 1440px NOT RUN (no seeded auth / Supabase here).
+
+### Open questions (Pass B)
+22. **/employees plan gate** (owner: Product). Admin Passengers is gated on `core` + `employees:view`, so it is open on every plan including Starter (the pre-demo guard was passengers OR attendance, which would have hidden it from Starter). Tighten in `app/(dashboard)/employees/layout.tsx` if Starter should not have it.
+23. **Maintenance numbering on live.** Kept original numbers (see apply order). Engineering must apply by hand in the listed order.
+24. **Demo plan switcher on shared demo data.** It changes the one demo org's plan for everyone using demo. Switching to Starter turns Maintenance off for the demo role switcher users too (intended).
+25. **Passengers "pickup / home" copy** on the form is new wording ("Pickup / home address", "Pickup latitude/longitude"); revise if Product has house copy.
+26. **Pre-existing, not touched:** 42 lint warnings (0 errors).
