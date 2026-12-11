@@ -9,7 +9,9 @@
 --   * 13 profiles: 1 platform owner, 3 org admins, 1 manager, 5 drivers,
 --     2 employees, 1 company manager
 --   * 1 driver with driver-week invoices (an invoice print override candidate)
---   * 4 legacy priced fuel fill-ups (money present, no fuel_type) and 3 unpriced
+--   * 5 legacy priced fuel fill-ups (money present, no fuel_type; one of them, in week B,
+--     already has a STORED fuel invoice line on the issued invoice, normal non-zero
+--     amount: live has 4 such lines and no R0 one) and 3 unpriced
 --     driver-style fill-ups with no slip (2 on a vehicle with no company)
 --   * a void invoice that still holds its trips (pre-00097 shape)
 --   * a draft and an issued invoice
@@ -34,7 +36,7 @@ from (values
   ('emp1', 401), ('emp2', 402),
   ('rate_trip', 501),
   ('inv_void', 601), ('inv_issued', 602), ('inv_draft', 603), ('inv_drv_week', 604),
-  ('fuel1', 701), ('fuel2', 702), ('fuel3', 703), ('fuel4', 704),
+  ('fuel1', 701), ('fuel2', 702), ('fuel3', 703), ('fuel4', 704), ('fuel5', 705),
   ('fuel_u1', 711), ('fuel_u2', 712), ('fuel_u3', 713)
 ) v(k, n);
 
@@ -171,8 +173,17 @@ from (values
   ('fuel1', timestamptz '2026-10-19 07:00+02', 120100, 60.00, 23.45, 1407.00),
   ('fuel2', timestamptz '2026-10-20 07:00+02', 120550, 55.50, 23.45, null),
   ('fuel3', timestamptz '2026-10-22 07:00+02', 121010, 48.25, null, 1131.47),
-  ('fuel4', timestamptz '2026-10-24 07:00+02', 121480, 61.10, 23.60, 1441.96)
+  ('fuel4', timestamptz '2026-10-24 07:00+02', 121480, 61.10, 23.60, 1441.96),
+  -- week B: already billed on the issued invoice below by a stored fuel line
+  ('fuel5', timestamptz '2026-10-14 07:00+02', 119600, 50.00, 20.00, 1000.00)
 ) v(f, at, km, l, up, tot);
+
+-- A STORED fuel invoice line (normal non-zero amount) on the issued week-B invoice. The
+-- release must leave it byte-for-byte unchanged. No R0 line: live has none.
+insert into public.invoice_lines (id, organisation_id, invoice_id, line_type, fuel_fillup_id, description, quantity, unit_price, amount)
+values ('1e5e0000-0000-4000-8000-000000000721', (select id from ls_ids where k = 'org_g'), (select id from ls_ids where k = 'inv_issued'),
+  'fuel', (select id from ls_ids where k = 'fuel5'), 'Example fuel fill-up 2026-10-14', 1, 1000.00, 1000.00);
+update public.invoices set subtotal = 7750.00, total = 7750.00 where id = (select id from ls_ids where k = 'inv_issued');
 
 -- 3 unpriced, driver-style fill-ups logged before this release: no price, no
 -- slip (the baseline has no photo concept), created by driver 1 through the

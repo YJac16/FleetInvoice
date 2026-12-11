@@ -19,17 +19,32 @@
 #  5. Reverse chain: the rollbacks in reverse order; the catalog fingerprint
 #     must equal the baseline except the intended differences listed below.
 #
+# Two baseline modes (BASELINE_REF):
+#   c9d4db2 (default): live as GO.md first defined it, no 00099, no 00106. The live order
+#       starts with 00099 and 00106 and the reverse chain rolls them back too.
+#   c613792: live as of 11 Dec 2026 (main with 00099 and 00106 already applied). The live order
+#       does NOT include 00099 or 00106, and the reverse chain stops before them
+#       (never run rollback-00099 or rollback-00106: both are live independently of this
+#       release). The reverse chain is compared with the c613792 baseline fingerprint.
+#
 # Usage: bash scripts/local-db/run-release-live-shaped.sh
-# Env:   LIVE_SHAPED_DB (default workops_live_shaped), BASELINE_REF (default c9d4db2)
+#        BASELINE_REF=c613792 bash scripts/local-db/run-release-live-shaped.sh
+# Env:   LIVE_SHAPED_DB (default workops_live_shaped), BASELINE_REF (c9d4db2 or c613792)
 # Exit:  0 when every check passes.
 # =============================================================================
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DB="${LIVE_SHAPED_DB:-workops_live_shaped}"
-# Pinned to the live state GO.md names (main c9d4db2, no 00099, no 00106). main has
-# moved since (#114 added its own 00099); see the release notes, Open question 20.
+# Default = the live state GO.md first named (main c9d4db2, no 00099, no 00106).
+# BASELINE_REF=c613792 = live as of 11 Dec 2026 (00099 and 00106 already applied); see the
+# release notes, Open question 20.
 REF="${BASELINE_REF:-c9d4db2}"
+case "$REF" in
+  c9d4db2*) MODE=old ;;
+  c613792*) MODE=today ;;
+  *) echo "BASELINE_REF must be c9d4db2 or c613792" >&2; exit 2 ;;
+esac
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -47,6 +62,11 @@ LIVE_ORDER=(
   00111_invoice_sync_skip_void
   00112_gps_ingest_geofence_switch
 )
+
+if [[ "$MODE" == today ]]; then
+  # 00099 and 00106 are already in the baseline (applied on live on 10 and 11 Dec).
+  LIVE_ORDER=("${LIVE_ORDER[@]:2}")
+fi
 
 # Intended catalog differences after the full rollback chain. Empty: every
 # rollback removes what its migration added (verified by this run). Add a
@@ -80,8 +100,14 @@ mkdir -p "$WORK/base"
 while read -r f; do
   git -C "$ROOT" show "$REF:$f" > "$WORK/base/$(basename "$f")"
 done < <(git -C "$ROOT" ls-tree --name-only "$REF" supabase/migrations/ | grep '\.sql$')
-if [[ -f "$WORK/base/00099_security_privilege_and_billing.sql" || -f "$WORK/base/00106_driver_invoice_print_override.sql" ]]; then
-  echo "Baseline $REF already has 00099 or 00106; the pinned live state (c9d4db2) has neither. Set BASELINE_REF to c9d4db2." >&2
+has_99_106=0
+[[ -f "$WORK/base/00099_security_privilege_and_billing.sql" && -f "$WORK/base/00106_driver_invoice_print_override.sql" ]] && has_99_106=1
+if [[ "$MODE" == old && -n "$(ls "$WORK"/base/00099_* "$WORK"/base/00106_* 2>/dev/null)" ]]; then
+  echo "Baseline $REF already has 00099 or 00106; use BASELINE_REF=c613792 for live-as-today." >&2
+  exit 2
+fi
+if [[ "$MODE" == today && "$has_99_106" != 1 ]]; then
+  echo "Baseline $REF must contain 00099 and 00106 (live as of 11 Dec 2026)." >&2
   exit 2
 fi
 
@@ -106,7 +132,7 @@ check "baseline: $n migrations from $REF + live index drift" "ok" "ok"
 # 2. Seed
 # ---------------------------------------------------------------------------
 P < "$ROOT/tests/db/fixtures/live-shaped-seed.sql" >/dev/null
-check "seed: 3 orgs / 13 profiles / 45 trips / 7 fill-ups (4 priced + 3 unpriced) / 4 invoices" "3/13/45/7/4" \
+check "seed: 3 orgs / 13 profiles / 45 trips / 8 fill-ups (5 priced + 3 unpriced) / 4 invoices" "3/13/45/8/4" \
   "$(Q "select (select count(*) from organisations where slug like 'example-%') || '/' || (select count(*) from profiles where email like '%@liveshaped.example.com') || '/' || (select count(*) from trips) || '/' || (select count(*) from fuel_fillups) || '/' || (select count(*) from invoices)")"
 
 # ---------------------------------------------------------------------------
@@ -145,9 +171,9 @@ sync_grants() {
             has_function_privilege('service_role', 'public.sync_staff_trip_invoice_line(uuid, boolean)', 'execute')"
 }
 
-LEGACY_IDS="'1e5e0000-0000-4000-8000-000000000701','1e5e0000-0000-4000-8000-000000000702','1e5e0000-0000-4000-8000-000000000703','1e5e0000-0000-4000-8000-000000000704'"
+LEGACY_IDS="'1e5e0000-0000-4000-8000-000000000701','1e5e0000-0000-4000-8000-000000000702','1e5e0000-0000-4000-8000-000000000703','1e5e0000-0000-4000-8000-000000000704','1e5e0000-0000-4000-8000-000000000705'"
 UNPRICED_IDS="'1e5e0000-0000-4000-8000-000000000711','1e5e0000-0000-4000-8000-000000000712','1e5e0000-0000-4000-8000-000000000713'"
-legacy_rows() { # every column the release does not add, for the 4 legacy priced rows
+legacy_rows() { # every column the release does not add, for the 5 legacy priced rows
   Q "select md5(string_agg(f.id || ':' || f.vehicle_id || ':' || coalesce(f.driver_id::text, '') || ':' || coalesce(f.company_id::text, '') || ':' || f.filled_at || ':' || f.odometer_km || ':' || f.litres || ':' || coalesce(f.unit_price, -1) || ':' || coalesce(f.total_amount, -1) || ':' || coalesce(f.deleted_at::text, ''), ',' order by f.id)) from fuel_fillups f where f.id in ($LEGACY_IDS)"
 }
 unpriced_rows() { # the 3 pre-release unpriced rows as written before the release
@@ -175,6 +201,9 @@ SQL
 checklist_reasons() {
   Q "begin; set local role authenticated; set local request.jwt.claim.sub = '1e5e0000-0000-4000-8000-000000000013'; select string_agg(reason, ',' order by fillup_id) from public.list_unpriced_fuel_fillups('$ORG'::uuid, null, null) where fillup_id in ($UNPRICED_IDS); rollback;"
 }
+stored_fuel_line() { # the one stored (non-zero) fuel invoice line seeded on the issued invoice
+  Q "select md5(l.id || ':' || l.invoice_id || ':' || l.fuel_fillup_id || ':' || l.description || ':' || l.quantity || ':' || l.unit_price || ':' || l.amount) from invoice_lines l where l.id = '1e5e0000-0000-4000-8000-000000000721'"
+}
 fuel_r0_lines() {
   Q "select count(*) from invoice_lines where fuel_fillup_id is not null and coalesce(amount, 0) = 0"
 }
@@ -186,6 +215,9 @@ check "baseline: week A cannot be regenerated (void invoice still holds its trip
   "$([[ "$WEEK_A0" == *"duplicate key"* || "$WEEK_A0" == *"unique"* ]] && echo blocked || echo "$WEEK_A0")"
 check "baseline: sync_staff_trip_invoice_line service_role only (00105)" "false/false/true" "$(sync_grants)"
 LEGACY0="$(legacy_rows)"
+STORED_FUEL0="$(stored_fuel_line)"
+check "baseline: 1 stored fuel invoice line, non-zero (live has 4, none R0)" "1/1000.00" \
+  "$(Q "select count(*) || '/' || max(amount) from invoice_lines where fuel_fillup_id is not null and amount <> 0")"
 UNPRICED0="$(unpriced_rows)"
 check "baseline: the 3 unpriced driver fill-ups exist (driver_id set, created by the driver, 2 with company null)" "3/3/2" \
   "$(Q "select count(*) || '/' || count(created_by) || '/' || count(*) filter (where company_id is null) from fuel_fillups where id in ($UNPRICED_IDS) and driver_id is not null")"
@@ -212,12 +244,12 @@ for m in "${LIVE_ORDER[@]}"; do
       check "00097: week A regenerates to the void invoice total" "6750.00/15" "$(regen 2026-10-05 2026-10-12)"
       ;;
     00107_*)
-      check "00107: the 4 legacy fill-ups are priced (legacy), money unchanged" "4" \
+      check "00107: the 5 legacy fill-ups are priced (legacy), money unchanged" "5" \
         "$(Q "select count(*) from fuel_fillups where price_source = 'legacy' and (unit_price is not null or total_amount is not null)")"
       check "00107: the 3 pre-release unpriced rows still exist, unchanged" "$UNPRICED0" "$(unpriced_rows)"
       check "00107: they are needs_price, no money, no photo, not reviewed" "3/3/0" \
         "$(Q "select count(*) || '/' || count(*) filter (where price_status = 'needs_price' and unit_price is null and total_amount is null and slip_photo_path is null and reviewed_at is null) || '/' || count(*) filter (where price_source is not null) from fuel_fillups where id in ($UNPRICED_IDS)")"
-      check "00107: the 4 legacy priced rows are unchanged" "$LEGACY0" "$(legacy_rows)"
+      check "00107: the 5 legacy priced rows are unchanged" "$LEGACY0" "$(legacy_rows)"
       check "00107: a NEW fill-up with no photo is accepted (driver, vehicle with no company)" "needs_price/null/null/false" "$(log_no_photo_as_driver)"
       ;;
     00108_*)
@@ -239,7 +271,8 @@ check "end state: they are needs_price with reviewed_at null" "3" \
 check "end state: they are on the checklist with reason no_slip_photo" "no_slip_photo,no_slip_photo,no_slip_photo" "$(checklist_reasons)"
 check "end state: week D (Client One, unpriced fill-up only) has no R0 line" "0.00/0" "$(regen 2026-10-26 2026-11-02)"
 check "end state: no R0 fuel invoice line anywhere" "0" "$(fuel_r0_lines)"
-check "end state: the 4 legacy priced rows are unchanged" "$LEGACY0" "$(legacy_rows)"
+check "end state: the 5 legacy priced rows are unchanged" "$LEGACY0" "$(legacy_rows)"
+check "end state: the stored fuel invoice line (week B, R1000.00) is unchanged" "$STORED_FUEL0" "$(stored_fuel_line)"
 check "end state: a new fill-up with no photo is accepted" "needs_price/null/null/false" "$(log_no_photo_as_driver)"
 
 # ---------------------------------------------------------------------------
