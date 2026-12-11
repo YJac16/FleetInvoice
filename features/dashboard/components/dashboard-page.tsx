@@ -1,5 +1,6 @@
 "use client";
 
+import { NO_DRIVER_LABEL } from "@/lib/no-assignee-labels";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -287,7 +288,7 @@ export function DashboardPage() {
             <StatCard
               compact
               className="col-span-2 xl:col-span-1"
-              title="Unassigned"
+              title={NO_DRIVER_LABEL}
               value={ops.unassigned}
               description="Need a driver"
               icon={Radar}

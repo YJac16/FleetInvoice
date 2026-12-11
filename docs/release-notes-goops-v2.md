@@ -1,4 +1,4 @@
-# GoOps v2 release (demo): release notes, non-UI phase
+# GoOps v2 release (demo): release notes, non-UI phase + polish pass (Pass A)
 
 Branch `release/goops-v2` (from `demo` @ 490b8da). PR target `demo`. Nothing in this branch has been applied to any remote database.
 
@@ -256,7 +256,7 @@ Nothing was applied to goops-demo (afeeqbcwwpquqjeowksa), live or any other remo
 ## Open questions
 
 1. **00111 instead of editing 00097.** Live 00105 sorts after demo 00097, so the void skip moved to a new migration 00111 that runs after 00105 in both the fresh and the live order (step 4).
-2. **00099 and 00106 have no `begin;/commit;`.** They are kept byte-identical to demo/main as GO.md requires; Engineering to decide whether to wrap them.
+2. **00099 and 00106 `begin;/commit;`.** Update (polish pass 4.1): 00099 is now main's live fast-lane file, which is wrapped in `begin;/commit;`. 00106 is byte-identical to main. Closed for 00099; 00106 stays as on main.
 3. **Slip photo optional at the DB (Product, 9 Dec; replaces "required").** `log_fuel_fillup` accepts a fill-up with no photo for drivers and admins; no constraint or trigger requires one. It saves with `price_status = needs_price` (unless priced), no R0 price, and appears on `list_unpriced_fuel_fillups` with reason `no_slip_photo`. The driver page still sends `slipPhotoPath: null` and that works. The photo becomes required in the driver FORM only once slip upload ships (phase B). A path that is given is still checked (own folder, uploaded).
 4. **Legacy rows.** Fill-ups that had money before this release are `price_source = 'legacy'` and bill unchanged. Unbilled ones with no `reviewed_at` show on the checklist as `awaiting_review`.
 5. **Both amounts stored, no tolerance check.** When the admin enters both price per litre and slip total, both are stored as typed; the invoice uses the total. There is no check that litres × price ≈ total.
@@ -267,15 +267,33 @@ Nothing was applied to goops-demo (afeeqbcwwpquqjeowksa), live or any other remo
 10. **Weekly fuel invoice is now service_role only and unchanged otherwise** (10.9.2). Its existing-invoice check still matches a driver weekly invoice for the same company and week (SQL comment added; not fixed by instruction).
 11. **No API route for invoice generation.** Generation is a client RPC. The period warning is in the existing form; there is no 409 route because nothing refuses any more (10.9.1).
 12. **Employees SELECT (GO.md 10.4 vs 7.3), Product to decide.** Addendum 10.4 asks for organisation_admin and owner only. Staff-transport uses `trip_passengers`, but every passenger list embeds `employees` (`services/trip-passengers.service.ts` PASSENGER_SELECT: name, phone, home address, site), read by the manager/dispatcher passengers dialog, the dispatch board, the driver trips page, the employee self pages and the dashboard employee count. Admin-and-owner-only would blank passenger names on the manager Staff-transport screens, so after the STOP and the go-ahead, 00109 implements the GO.md 7.3 rule (managers, dispatchers, supervisors kept; drivers limited to their passengers). Narrowing to admin/owner is a one-line change in 00109 once Product accepts the manager screens losing names.
-13. **00110 roles.** GO.md 7.3 said "do not touch attendance_events"; the later addendum 10.5 asks for drivers' own rows, so 00110 follows the addendum. It names drivers only, so dispatcher, supervisor, company manager and employee access is unchanged. "Own rows" for a driver = rows they recorded (`recorded_by`), not every boarding on their trips.
-14. **/driver/scan is not hidden.** It is the attendance boarding scanner, but a kept page (driver trips) links to it and GO.md 7.1 does not list it.
-15. **Company manager and employee hubs land on /app/no-access** because their portals are hidden. No other landing page exists for those roles.
-16. **00112 is a new migration** (not in GO.md's list): the geofence events are created inside the ingest RPC, so the app cannot skip them without a DB switch. The default `true` keeps any other 2-arg caller on the old behaviour.
-17. **Payroll admin tier.** /pay-rates and /payroll are hidden for organisation_admin too (GO.md 7.1 lists them without exception).
-18. **Pending hidden-module notifications** stay in the outbox as pending. Engineering may want to cancel them instead before re-enabling the modules.
-19. **Live-shaped baseline privileges.** The run uses hosted-style default privileges, not the local test harness's broad grants. It does not reproduce live's real data volume or any live-only manual changes beyond the known index drift. Engineering should still take a backup and apply singly.
-20. **main has moved: it now carries its own 00099 (#114, `2b6631e`).** The live-shaped run stays pinned to c9d4db2 as GO.md defines live (no 00099, no 00106). This branch's 00099 is the demo port of the same fix (self-grant trigger and column grants, `invoices_update` dropped, `subscriptions_select` admin/owner only); main's differs in comments and has `begin;/commit;`. Both are idempotent. Engineering to decide at merge: take main's 00099 file, and skip 00099 in the live order if #114 is already applied.
+13. **00110 roles** (status: open, owner: Product to confirm "own rows" = `recorded_by`). GO.md 7.3 said "do not touch attendance_events"; the later addendum 10.5 asks for drivers' own rows, so 00110 follows the addendum. It names drivers only, so dispatcher, supervisor, company manager and employee access is unchanged. "Own rows" for a driver = rows they recorded (`recorded_by`), not every boarding on their trips.
+14. **/driver/scan is not hidden** (status: open, owner: Product to confirm). It is the attendance boarding scanner, but a kept page (driver trips) links to it and GO.md 7.1 does not list it.
+15. **Company manager and employee hubs land on /app/no-access** because their portals are hidden. No other landing page exists for those roles. **Update (11 Dec):** portal removal is approved (GO-polish-pass section 6, Pass B, NOT STARTED). After it, company manager and employee logins still land on `/app/no-access`; the admin Passengers screen, trip passenger assignment and the driver pickup view stay. Status: Pass A leaves this unchanged.
+16. **00112 is a new migration** (status: open, owner: Engineering to accept) (not in GO.md's list): the geofence events are created inside the ingest RPC, so the app cannot skip them without a DB switch. The default `true` keeps any other 2-arg caller on the old behaviour.
+17. **Payroll admin tier** (status: open, owner: Product to confirm). /pay-rates and /payroll are hidden for organisation_admin too (GO.md 7.1 lists them without exception).
+18. **Pending hidden-module notifications** (status: open, owner: Engineering to decide before re-enabling modules) stay in the outbox as pending. Engineering may want to cancel them instead before re-enabling the modules.
+19. **Live-shaped baseline privileges** (status: open, owner: Engineering; backup + single applies still required). The run uses hosted-style default privileges, not the local test harness's broad grants. It does not reproduce live's real data volume or any live-only manual changes beyond the known index drift. Engineering should still take a backup and apply singly.
+20. **main has moved: it carries its own 00099 (#114, `2b6631e`) and 00106 (#112).** Resolved in the polish pass (4.1, 4.2): this branch now takes main's 00099 files byte for byte (migration, rollback, DB test, unit tests; `git diff origin/main` on 00099 and 00106 is empty), so the demo-port wording above no longer applies. The live-shaped run has two modes: default `c9d4db2` (old live, 00099 and 00106 in the live order) and `BASELINE_REF=c613792` (live as of 11 Dec, 00099 and 00106 already applied, not in the live order, never rolled back). Engineering: on any database that already has 00099/00106, skip both.
 21. **6 of 13 live vehicles have no company, so their fill-ups save with `company_id` null.** Not a blocker: they are saved, `needs_price`, and listed on the checklist (with no company filter); the period invoice is per company, so they cannot appear on a company's invoice until the vehicle gets a company. Nothing is dropped and nothing is priced R0. Covered by `test:fuel-option-b` and the live-shaped seed (2 pre-release fill-ups on a vehicle with no company).
+
+## Polish pass (Pass A, 11 Dec 2026)
+
+Source: `GO-polish-pass.md`. Pass B (Maintenance back, portal removal) is NOT STARTED.
+
+| Section | Change | Commit |
+|---|---|---|
+| 1 | Driver nav Fuel tab, cherry-picked from #115 (`c613792`) with `-x`; the branch's driver fuel page is kept (tab only links to it, drivers still see no prices). 6-tab bar measured in Chromium with the shell's flex classes: widest label ("Profile", 33px) in a 45px slot at 320px and 57px at 390px, so nothing overlaps or is cut. Full-app screenshots NOT RUN (no seeded auth / Supabase here). | `ddc7d5e` |
+| 4.1 | 00099 taken from main (migration, rollback, `tests/db/migration-00099-self-grant.test.mjs`, runner, the 2 extra unit tests) + `npm run test:migration-00099` | `988d1a3` |
+| 4.2, 4.4 | `BASELINE_REF=c613792` mode in `run-release-live-shaped.sh`; seed gets one stored fuel invoice line (R1000.00, week B, issued invoice) and a check that it is unchanged. No R0 line added (live has none). | `0c1ddcc` |
+| 2.1 | No user-visible "Unassigned" meaning no driver existed except the dashboard tile ("Need a driver", counts planned/assigned trips with no active assignment): renamed "No driver". Added `lib/no-assignee-labels.ts` (`NO_DRIVER_LABEL`, `NO_VEHICLE_LABEL`) for the on-hold report. Owner-tag "Unassigned" untouched. | see git log |
+| 2.2 | `StatusBadge`: Active green (light and dark), Inactive, Suspended, Archived, Cancelled red; trip statuses and neutral "pending/invited" unchanged; new `success` badge variant; unit test `tests/unit/status-badge.test.tsx`. Screenshots at 390 and 1440 NOT RUN. | see git log |
+| 4.3 | `docs/runbooks/goops-v2-release-rollback.md` | see git log |
+| 4.5 | Cosmetic test name: nothing clearly stale among test labels, so no rename. Candidates left alone: file name `fuel-option-b.test.mjs` (renaming it would also change the npm script and run-release-fresh) and a comment in `finance-select-00081.test.mjs` that still says "slip-required". | none |
+
+Open question for Product: the dashboard tile was renamed on the reading that it means trips with no driver. Revert if not wanted. Other `StatusBadge` users (invoice, payroll, attendance, employee booking statuses) go through the same function; none of those statuses is `active/inactive/suspended/archived`, except an employee or passenger record status, which now follows the entity rule.
+
+Live-shaped run results: default mode (`c9d4db2`) 79/79 PASS; `BASELINE_REF=c613792` 71/71 PASS (two fewer migrations applied and rolled back, plus checks for the new seed line).
 
 ## DB test status (local throwaway Postgres, after step 7)
 
