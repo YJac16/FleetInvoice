@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * Billing checkout / Stripe portal may only be opened for an organisation
- * the caller administers (org admin) or any org when platform owner.
+ * Billing / plan changes may only be made for an organisation the caller
+ * administers (org admin) or any org when platform owner.
  */
 export async function assertBillingManageAccess(
   supabase: SupabaseClient,

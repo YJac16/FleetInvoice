@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AdminLoadError, AdminLoading, AdminQueryGate } from "@/components/admin/admin-loading";
@@ -22,7 +22,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PlanCard } from "@/features/subscriptions/components/plan-card";
-import { isStripeConfigured } from "@/lib/env";
 import {
   formatZarFromCents,
   isRecommendedPlan,
@@ -41,7 +40,12 @@ import { queryKeys } from "@/utils/query";
 
 type SubRow = Awaited<ReturnType<typeof listSubscriptions>>[number];
 
-export function SubscriptionsPage() {
+export function SubscriptionsPage({
+  demoPlanSwitcher = null,
+}: {
+  /** Server-rendered, demo-only plan switcher (renders nothing on live). */
+  demoPlanSwitcher?: ReactNode;
+}) {
   const { can, isPlatformOwner, activeOrganisationId } = useOrg();
   const queryClient = useQueryClient();
   const canView = can("subscriptions:view");
@@ -82,8 +86,6 @@ export function SubscriptionsPage() {
     enabled: canManage,
   });
 
-  const [billingBusy, setBillingBusy] = useState<string | null>(null);
-
   const assignMutation = useMutation({
     mutationFn: ({
       organisationId,
@@ -100,43 +102,6 @@ export function SubscriptionsPage() {
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   });
-
-  async function startCheckout(organisationId: string, planId: string) {
-    const key = `checkout:${organisationId}:${planId}`;
-    setBillingBusy(key);
-    try {
-      const res = await fetch("/api/billing/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organisationId, planId }),
-      });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) throw new Error(data.error ?? "Checkout failed");
-      window.location.href = data.url;
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-    } finally {
-      setBillingBusy(null);
-    }
-  }
-
-  async function openPortal(organisationId: string) {
-    setBillingBusy(`portal:${organisationId}`);
-    try {
-      const res = await fetch("/api/billing/portal", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organisationId }),
-      });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) throw new Error(data.error ?? "Portal failed");
-      window.location.href = data.url;
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-    } finally {
-      setBillingBusy(null);
-    }
-  }
 
   const columns = useMemo<ColumnDef<SubRow, unknown>[]>(
     () => [
@@ -204,40 +169,12 @@ export function SubscriptionsPage() {
               >
                 Assign
               </BusyButton>
-              {isStripeConfigured() &&
-              allPlansQuery.data?.find((p) => p.id === selected)
-                ?.stripe_price_id ? (
-                <BusyButton
-                  size="sm"
-                  variant="ghost"
-                  disabled={Boolean(billingBusy)}
-                  pending={billingBusy === `checkout:${sub.organisation_id}:${selected}`}
-                  pendingLabel="Starting…"
-                  onClick={() =>
-                    void startCheckout(sub.organisation_id, selected)
-                  }
-                >
-                  Checkout
-                </BusyButton>
-              ) : null}
-              {sub.stripe_customer_id ? (
-                <BusyButton
-                  size="sm"
-                  variant="ghost"
-                  disabled={Boolean(billingBusy)}
-                  pending={billingBusy === `portal:${sub.organisation_id}`}
-                  pendingLabel="Opening…"
-                  onClick={() => void openPortal(sub.organisation_id)}
-                >
-                  Portal
-                </BusyButton>
-              ) : null}
             </div>
           );
         },
       },
     ],
-    [allPlansQuery.data, assignMutation, assigning, billingBusy, canManage]
+    [allPlansQuery.data, assignMutation, assigning, canManage]
   );
 
   const currentPlan = currentQuery.data?.plans ?? null;
@@ -267,6 +204,8 @@ export function SubscriptionsPage() {
         title="Membership"
         description="Vehicle-based plans in South African Rand. Extra vehicles are a soft cap — we nudge you to upgrade before you hit the ceiling."
       />
+
+      {demoPlanSwitcher}
 
       {plansQuery.isError && plansQuery.data == null ? (
         <AdminLoadError
@@ -333,22 +272,6 @@ export function SubscriptionsPage() {
                 isCurrent={
                   plan.id === currentPlanId || plan.code === currentPlan?.code
                 }
-                checkoutEnabled={
-                  canManage &&
-                  isStripeConfigured() &&
-                  Boolean(plan.stripe_price_id) &&
-                  Boolean(activeOrganisationId)
-                }
-                checkoutPending={
-                  billingBusy ===
-                  `checkout:${activeOrganisationId}:${plan.id}`
-                }
-                checkoutDisabled={Boolean(billingBusy)}
-                onCheckout={
-                  activeOrganisationId
-                    ? () => void startCheckout(activeOrganisationId, plan.id)
-                    : undefined
-                }
               />
             ))}
           </div>
@@ -362,8 +285,7 @@ export function SubscriptionsPage() {
               Assign plans
             </h2>
             <p className="text-sm text-muted-foreground">
-              Platform owners can move organisations between plans. Stripe
-              Checkout stays optional when a price ID is set.
+              Platform owners can move organisations between plans.
             </p>
           </div>
           <AdminQueryGate

@@ -1,7 +1,6 @@
 import { Check } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { BusyButton } from "@/components/ui/busy-button";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -24,20 +23,9 @@ import type { PlanWithModules } from "@/types";
 type PlanCardProps = {
   plan: PlanWithModules;
   isCurrent: boolean;
-  onCheckout?: () => void;
-  checkoutPending?: boolean;
-  checkoutDisabled?: boolean;
-  checkoutEnabled?: boolean;
 };
 
-export function PlanCard({
-  plan,
-  isCurrent,
-  onCheckout,
-  checkoutPending = false,
-  checkoutDisabled = false,
-  checkoutEnabled = false,
-}: PlanCardProps) {
+export function PlanCard({ plan, isCurrent }: PlanCardProps) {
   const recommended = isRecommendedPlan(plan.code);
   const price = formatZarFromCents(plan.monthly_price_cents);
   const allowance = vehicleAllowanceCopy(plan);
@@ -95,20 +83,9 @@ export function PlanCard({
           <Button size="sm" variant="outline" disabled>
             Current plan
           </Button>
-        ) : checkoutEnabled && onCheckout ? (
-          <BusyButton
-            size="sm"
-            variant={recommended ? "default" : "outline"}
-            pending={checkoutPending}
-            pendingLabel="Starting…"
-            disabled={checkoutDisabled}
-            onClick={onCheckout}
-          >
-            Start checkout
-          </BusyButton>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Invite-only — ask your {APP_NAME} contact to change plan.
+            Managed plan — contact your {APP_NAME} admin to change plan.
           </p>
         )}
       </CardFooter>
