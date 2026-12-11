@@ -6,7 +6,11 @@ import { env, isEmailDeliveryConfigured } from "@/lib/env";
 import { parseEmailList, validateEmailList } from "@/lib/notifications/email-addresses";
 import { buildInvoiceEmailContent } from "@/lib/notifications/invoice-email";
 import { sendResendEmail } from "@/lib/notifications/resend-server";
-import { parseInvoicePrintSettings } from "@/features/invoices/lib/invoice-print-settings";
+import { resolveInvoicePrintSettings } from "@/features/invoices/lib/invoice-print-settings";
+import {
+  fetchDriverInvoicePrintOverride,
+  type OverrideClient,
+} from "@/features/invoices/lib/driver-invoice-print-override";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/admin";
 
@@ -95,10 +99,34 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: orgError.message }, { status: 500 });
   }
 
-  const printSettings = parseInvoicePrintSettings({
-    name: organisation?.name ?? "WorkOps",
-    settings: (organisation?.settings as Record<string, unknown>) ?? {},
-  });
+  // Never fall back to org banking when the override cannot be read.
+  let driverOverride: Awaited<
+    ReturnType<typeof fetchDriverInvoicePrintOverride>
+  > = null;
+  if (invoice.driver_id) {
+    try {
+      driverOverride = await fetchDriverInvoicePrintOverride(
+        supabase as unknown as OverrideClient,
+        organisationId,
+        invoice.driver_id
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : (error as { message?: string } | null)?.message ??
+            "Could not load driver invoice issuer";
+      return NextResponse.json({ error: message }, { status: 500 });
+    }
+  }
+
+  const printSettings = resolveInvoicePrintSettings(
+    {
+      name: organisation?.name ?? "WorkOps",
+      settings: (organisation?.settings as Record<string, unknown>) ?? {},
+    },
+    driverOverride
+  );
 
   const emailContent = buildInvoiceEmailContent({
     invoice,

@@ -7,9 +7,10 @@ import { useOrg } from "@/components/layout/org-context";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { InvoicePrintView } from "@/features/invoices/components/invoice-print-view";
-import { parseInvoicePrintSettings } from "@/features/invoices/lib/invoice-print-settings";
+import { resolveInvoicePrintSettings } from "@/features/invoices/lib/invoice-print-settings";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
 import { getCompany } from "@/services/companies.service";
+import { getDriverInvoicePrintOverride } from "@/services/driver-invoice-print-override.service";
 import {
   getInvoice,
   listInvoiceLinesWithTrips,
@@ -66,6 +67,17 @@ export function InvoicePrintPage({
     enabled: Boolean(organisationId && invoiceQuery.data?.company_id) && canView,
   });
 
+  const driverId = rejectDriverInvoice ? null : invoiceQuery.data?.driver_id ?? null;
+  const driverOverrideQuery = useQuery({
+    queryKey:
+      organisationId && driverId
+        ? ["driver-invoice-print-override", organisationId, driverId]
+        : ["driver-invoice-print-override", "none"],
+    queryFn: () => getDriverInvoicePrintOverride(organisationId!, driverId!),
+    enabled: Boolean(organisationId && driverId) && canView,
+    retry: false,
+  });
+
   const linesQuery = useQuery({
     queryKey:
       organisationId && invoiceId
@@ -97,11 +109,28 @@ export function InvoicePrintPage({
     orgQuery.isLoading ||
     invoiceQuery.isLoading ||
     linesQuery.isLoading ||
-    companyQuery.isLoading
+    companyQuery.isLoading ||
+    driverOverrideQuery.isLoading
   ) {
     return (
       <div className="p-6">
         <LoadingSkeleton rows={8} />
+      </div>
+    );
+  }
+
+  // Never print with org banking when the driver override could not be read:
+  // that could put the wrong party's account on the invoice.
+  if (driverOverrideQuery.isError) {
+    return (
+      <div className="space-y-4 p-6">
+        <EmptyState
+          title="Could not load invoice issuer"
+          description="The driver's invoice issuer details could not be loaded, so this invoice cannot be printed. Try again, or contact an administrator."
+        />
+        <Link href={backHref} className="text-sm underline">
+          Back to invoices
+        </Link>
       </div>
     );
   }
@@ -129,7 +158,10 @@ export function InvoicePrintPage({
       company={companyQuery.data ?? null}
       invoice={invoice}
       lines={linesQuery.data ?? []}
-      printSettings={parseInvoicePrintSettings(organisation)}
+      printSettings={resolveInvoicePrintSettings(
+        organisation,
+        driverOverrideQuery.data ?? null
+      )}
       backHref={backHref}
       autoPrint={autoPrint}
       emailDeliveryConfigured={emailDeliveryConfigured}
