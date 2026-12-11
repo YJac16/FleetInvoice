@@ -4,7 +4,10 @@
 -- Manual script, not part of the migration chain. Drops owner_tag, updated_by,
 -- set_audit_user() and its triggers, list_org_actor_names, and restores the
 -- 00046 save_driver_capture / save_vehicle_capture definitions.
--- Run rollback-00089 .. rollback-00092 (or rollback-jacobs-org-copy.sql) first.
+-- Not applied to any remote database. Run rollback-00101 (stamps
+-- invoices.owner_tag) before this one; if the deferred 00088b was ever
+-- applied, run supabase/rollback-00088b.sql first.
+-- Live has no workshop_bills table, so nothing here references it.
 -- =============================================================================
 
 begin;
@@ -15,7 +18,6 @@ drop trigger if exists vehicles_set_audit_user on public.vehicles;
 drop trigger if exists invoices_set_audit_user on public.invoices;
 drop trigger if exists rate_cards_set_audit_user on public.rate_cards;
 drop trigger if exists route_prices_set_audit_user on public.route_prices;
-drop trigger if exists workshop_bills_set_audit_user on public.workshop_bills;
 drop function if exists public.set_audit_user();
 drop function if exists public.list_org_actor_names(uuid);
 
@@ -25,7 +27,6 @@ alter table public.vehicles drop column if exists updated_by;
 alter table public.invoices drop column if exists updated_by;
 alter table public.rate_cards drop column if exists updated_by;
 alter table public.route_prices drop column if exists updated_by;
-alter table public.workshop_bills drop column if exists updated_by;
 
 alter table public.drivers drop column if exists owner_tag;
 alter table public.vehicles drop column if exists owner_tag;

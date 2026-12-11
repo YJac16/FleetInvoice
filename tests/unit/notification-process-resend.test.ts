@@ -13,7 +13,10 @@ vi.mock("@/lib/supabase/admin", () => {
     order: vi.fn(),
     limit: vi.fn(),
     update: vi.fn(),
+    // GoOps v2 (GO.md 7.4): the processor filters out hidden-module rows.
+    or: vi.fn(),
   };
+  chain.or.mockReturnValue(chain);
   chain.select.mockReturnValue(chain);
   chain.eq.mockReturnValue(chain);
   chain.lte.mockReturnValue(chain);

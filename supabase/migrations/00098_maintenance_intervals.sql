@@ -1,3 +1,4 @@
+-- Not applied to any remote database.
 -- =============================================================================
 -- 00098: maintenance service intervals (demo)
 --
@@ -10,6 +11,8 @@
 -- only platform owner and organisation_admin can write (RLS, no RPC).
 -- No money columns. Rollback: supabase/rollback-00098.sql
 -- =============================================================================
+
+begin;
 
 create table if not exists public.maintenance_intervals (
   id uuid primary key default gen_random_uuid(),
@@ -104,3 +107,5 @@ create policy maintenance_intervals_delete on public.maintenance_intervals
     public.is_platform_owner()
     or public.has_org_role_names(organisation_id, array['organisation_admin'])
   );
+
+commit;

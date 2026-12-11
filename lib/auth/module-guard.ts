@@ -37,7 +37,9 @@ function toList(modules: ModuleList): readonly [AppModule, ...AppModule[]] {
  *   - member, org not entitled        -> /app/no-access ("not on your plan")
  *   - service role missing            -> /app/unavailable
  *
- *   - `permission` given, role lacks it -> 404 (checked after the module)
+ *   - `permission` given, role lacks it -> 404, checked FIRST (before the
+ *     org/module checks), so finance pages 404 for dispatcher/supervisor
+ *     whatever the plan (main #87 requirePermissionOrNotFound semantics)
  *
  * Pass `session` when the layout already resolved it (e.g. via requireRole).
  */
@@ -48,6 +50,13 @@ export async function guardModulePage(
 ): Promise<ModuleAccessGranted> {
   const session = resolvedSession ?? (await getSessionContext());
   if (!session) redirect("/login");
+
+  if (
+    permission &&
+    !hasPermission(session.activeRole, permission, session.isPlatformOwner)
+  ) {
+    notFound();
+  }
 
   const organisationId = session.activeOrganisationId;
   if (!organisationId) notFound();
@@ -60,12 +69,6 @@ export async function guardModulePage(
     if (access.status === 401) redirect("/login");
     if (access.status === 503) redirect(UNAVAILABLE_PATH);
     if (access.error === "module_not_entitled") redirect(NO_ACCESS_PATH);
-    notFound();
-  }
-  if (
-    permission &&
-    !hasPermission(session.activeRole, permission, session.isPlatformOwner)
-  ) {
     notFound();
   }
   return access;

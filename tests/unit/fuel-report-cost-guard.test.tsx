@@ -30,12 +30,6 @@ vi.mock("@/services/fuel-fillups.service", () => ({
   listFuelFillups: vi.fn(),
   logFuelFillup: vi.fn(),
 }));
-vi.mock("@/services/fuel-prices.service", () => ({
-  listFuelPrices: vi.fn(async () => []),
-  confirmFuelPrices: vi.fn(),
-  upsertOrgFuelPrice: vi.fn(),
-  backfillUnpricedFuelFillups: vi.fn(),
-}));
 
 import { listFuelFillups } from "@/services/fuel-fillups.service";
 
@@ -219,8 +213,9 @@ describe("FuelFillupsPage", () => {
     expect(screen.getByTestId("needs-price-count")).toHaveTextContent("Needs price: 1");
     expect(screen.getByText("Priced total: 1000.00")).toBeInTheDocument();
     expect(screen.queryByText("ZAR 0.00")).not.toBeInTheDocument();
-    expect(screen.getByTestId("fuel-prices-panel")).toBeInTheDocument();
-    expect(screen.getByTestId("vehicle-fuel-history")).toBeInTheDocument();
+    // The fuel rate table and its panels were deferred (GoOps v2 fuel simplification).
+    expect(screen.queryByTestId("fuel-prices-panel")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("vehicle-fuel-history")).not.toBeInTheDocument();
   });
 
   it.each(["dispatcher", "supervisor"] as const)("%s: no price panels, badges or counts", async (r) => {

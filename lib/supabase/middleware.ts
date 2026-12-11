@@ -57,9 +57,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/auth") ||
     pathname.startsWith("/invite") ||
     pathname.startsWith("/compliance-specimen");
-  const isPublicApiRoute =
-    isPublicBearerApiPath(pathname) ||
-    pathname.startsWith("/api/webhooks/stripe");
+  const isPublicApiRoute = isPublicBearerApiPath(pathname);
 
   if (!user && !isPublicAuthRoute && !isPublicApiRoute && pathname !== "/") {
     const url = request.nextUrl.clone();

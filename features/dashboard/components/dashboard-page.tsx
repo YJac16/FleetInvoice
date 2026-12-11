@@ -1,11 +1,15 @@
 "use client";
 
+import { NO_DRIVER_LABEL } from "@/lib/no-assignee-labels";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Building2, Bus, Car, CircleUser, Radar } from "lucide-react";
 
+import { AdminQueryGate } from "@/components/admin/admin-loading";
 import { useOrg } from "@/components/layout/org-context";
 import { DateRangeFilter } from "@/components/shared/date-range-filter";
+import { CompactSelect } from "@/components/shared/compact-select";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CardGridSkeleton } from "@/components/shared/card-grid-skeleton";
 import { PageHeader } from "@/components/shared/page-header";
@@ -26,11 +30,16 @@ import {
   NAV_GROUPS,
   type NavGroupId,
 } from "@/lib/navigation";
+import { isHiddenRoute } from "@/lib/hidden-routes";
 import {
   getDashboardCounts,
   getDashboardOpsSummary,
   getDashboardSummary,
 } from "@/services/dashboard.service";
+import {
+  InvoiceTotalsChart,
+  MaintenanceCostsChart,
+} from "@/features/dashboard/components/dashboard-visuals";
 import { DashboardSummaryCards } from "@/features/dashboard/components/dashboard-summary";
 import { queryKeys } from "@/utils/query";
 
@@ -45,7 +54,8 @@ const BROWSE_GROUP_ORDER: NavGroupId[] = [
 ];
 
 export function DashboardPage() {
-  const { can, canModule, profile } = useOrg();
+  const { can, canModule, profile, activeRole, isPlatformOwner } = useOrg();
+  const router = useRouter();
   const organisationId = useActiveOrgId();
   const { range, setPreset, setCustomRange } = useDateRangeFilter("this_week");
   const rangeHref = usePreservedRangeHref();
@@ -77,6 +87,11 @@ export function DashboardPage() {
     invoices: can("invoices:view") && canModule("billing"),
     vehicles: can("vehicles:view"),
     trips: can("trips:view") && can("drivers:view"),
+    // Workshop rand amounts are admin-only (managers see dates/km only).
+    maintenanceCosts:
+      (isPlatformOwner || activeRole === "organisation_admin") &&
+      can("maintenance:view") &&
+      canModule("maintenance"),
   };
   const summaryQuery = useQuery({
     queryKey: organisationId
@@ -86,7 +101,10 @@ export function DashboardPage() {
     enabled:
       Boolean(organisationId) &&
       can("dashboard:view") &&
-      (summaryAccess.invoices || summaryAccess.vehicles || summaryAccess.trips),
+      (summaryAccess.invoices ||
+        summaryAccess.vehicles ||
+        summaryAccess.trips ||
+        summaryAccess.maintenanceCosts),
   });
 
   const showOpsSkeleton = useShowListSkeleton(opsQuery);
@@ -137,7 +155,10 @@ export function DashboardPage() {
     {
       href: rangeHref("/dispatch"),
       label: "Dispatch",
-      show: can("dispatch:view") && canModule("gps"),
+      show:
+        can("dispatch:view") &&
+        canModule("gps") &&
+        !isHiddenRoute("/dispatch", { isPlatformOwner }),
     },
   ].filter((link) => link.show);
 
@@ -150,6 +171,7 @@ export function DashboardPage() {
         (item) =>
           item.group === group.id &&
           item.href !== "/dashboard" &&
+          !isHiddenRoute(item.href, { isPlatformOwner }) &&
           can(item.permission) &&
           canModule(item.module)
       ),
@@ -167,8 +189,30 @@ export function DashboardPage() {
         <DashboardSummaryCards summary={summaryQuery.data} />
       ) : null}
 
+      {summaryQuery.data &&
+      ((summaryQuery.data.invoiceStatusTotals && summaryAccess.invoices) ||
+        (summaryQuery.data.maintenanceCosts && summaryAccess.maintenanceCosts)) ? (
+        <div className="grid gap-3 sm:grid-cols-2" data-testid="dashboard-visuals">
+          {summaryAccess.invoices && summaryQuery.data.invoiceStatusTotals ? (
+            <InvoiceTotalsChart totals={summaryQuery.data.invoiceStatusTotals} />
+          ) : null}
+          {summaryAccess.maintenanceCosts && summaryQuery.data.maintenanceCosts ? (
+            <MaintenanceCostsChart months={summaryQuery.data.maintenanceCosts} />
+          ) : null}
+        </div>
+      ) : null}
+
       {quickLinks.length ? (
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
+        <>
+        <CompactSelect
+          className="lg:hidden"
+          label="Jump to"
+          value=""
+          placeholder="Choose a page"
+          options={quickLinks.map((l) => ({ value: l.href, label: l.label }))}
+          onChange={(href) => router.push(href)}
+        />
+        <div className="hidden flex-wrap gap-2 pb-1 lg:flex">
           {quickLinks.map((link) => (
             <Button
               key={link.href}
@@ -181,20 +225,35 @@ export function DashboardPage() {
             </Button>
           ))}
         </div>
+        </>
       ) : null}
 
       {(can("trips:view") || can("dispatch:view")) && can("dashboard:view") ? (
+        <>
         <DateRangeFilter
           range={range}
           onPresetChange={setPreset}
           onCustomChange={setCustomRange}
           updating={opsRefreshing}
         />
-      ) : null}
-
-      {showOpsSkeleton ? (
-        <CardGridSkeleton cards={5} className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-5" />
-      ) : ops ? (
+        <AdminQueryGate
+          label="Loading operations"
+          isLoading={showOpsSkeleton}
+          isFetching={opsQuery.isFetching}
+          isError={opsQuery.isError}
+          data={opsQuery.data}
+          error={opsQuery.error}
+          onRetry={() => {
+            void opsQuery.refetch();
+          }}
+          skeleton={
+            <CardGridSkeleton
+              cards={5}
+              className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-5"
+            />
+          }
+        >
+        {ops ? (
         <RangeQueryBody query={opsQuery} refreshing={opsRefreshing}>
           <div>
           <h2 className="mb-3 font-heading text-lg">
@@ -229,12 +288,12 @@ export function DashboardPage() {
             <StatCard
               compact
               className="col-span-2 xl:col-span-1"
-              title="Unassigned"
+              title={NO_DRIVER_LABEL}
               value={ops.unassigned}
               description="Need a driver"
               icon={Radar}
               href={
-                can("dispatch:view")
+                can("dispatch:view") && !isHiddenRoute("/dispatch", { isPlatformOwner })
                   ? rangeHref("/dispatch")
                   : can("trips:view")
                     ? rangeHref("/trips")
@@ -244,11 +303,23 @@ export function DashboardPage() {
           </div>
           </div>
         </RangeQueryBody>
+        ) : null}
+        </AdminQueryGate>
+        </>
       ) : null}
 
-      {showCountsSkeleton ? (
-        <CardGridSkeleton cards={6} />
-      ) : (
+      <AdminQueryGate
+        label="Loading organisation"
+        isLoading={showCountsSkeleton}
+        isFetching={countsQuery.isFetching}
+        isError={countsQuery.isError}
+        data={countsQuery.data}
+        error={countsQuery.error}
+        onRetry={() => {
+          void countsQuery.refetch();
+        }}
+        skeleton={<CardGridSkeleton cards={6} />}
+      >
         <RangeQueryBody query={countsQuery}>
         <div>
           <h2 className="mb-3 font-heading text-lg">Organisation</h2>
@@ -277,7 +348,7 @@ export function DashboardPage() {
           </div>
         </div>
         </RangeQueryBody>
-      )}
+      </AdminQueryGate>
 
       {browseGroups.length ? (
         <details className="group space-y-6 md:hidden">

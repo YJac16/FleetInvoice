@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 /**
- * No unit price field: every fill-up is priced from the confirmed fuel price
- * table on the slip date (00094), whoever logs it. Fuel type is required.
+ * No unit price field for anyone: the amount is entered from the slip photo at
+ * admin review (00107). Fuel type is required by the form.
  */
 export const fuelFillupSchema = z.object({
   vehicle_id: z.string().uuid("Select a vehicle"),

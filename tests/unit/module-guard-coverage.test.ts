@@ -4,6 +4,7 @@
  * hub layouts must guard their module. Reads source text only.
  * Run: npm run test:module-guards
  */
+import { HIDDEN_ROUTES } from "@/lib/hidden-routes";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -47,9 +48,20 @@ describe("hub and special-case guards", () => {
     expect(guardsModule(read(rel), module)).toBe(true);
   });
 
-  it("Employees is hidden from the sidebar and /employees 404s", () => {
-    expect([...MAIN_NAV, ...SECONDARY_NAV].some((i) => i.href === "/employees")).toBe(false);
-    expect(read("app/(dashboard)/employees/layout.tsx")).toContain("notFound()");
+  it("Admin Passengers: /employees is in the sidebar (label Passengers) and guarded, not hidden", () => {
+    const nav = [...MAIN_NAV, ...SECONDARY_NAV].find((i) => i.href === "/employees");
+    expect(nav?.title).toBe("Passengers");
+    expect(nav?.permission).toBe("employees:view");
+    const layout = read("app/(dashboard)/employees/layout.tsx");
+    expect(layout).toContain("guardModulePage");
+    expect(layout).not.toContain("notFound()");
+    expect(layout).not.toContain("guardHiddenRoute");
+  });
+
+  it("the /company and /employee portals stay locked off (hidden routes)", () => {
+    for (const prefix of ["/company", "/employee", "/passengers"]) {
+      expect(HIDDEN_ROUTES.some((r) => r.prefix === prefix)).toBe(true);
+    }
   });
 
   it("the /employee/* portal, attendance and staff-trip service are untouched", () => {

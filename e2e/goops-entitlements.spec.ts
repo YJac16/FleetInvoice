@@ -131,6 +131,15 @@ test.describe("GoOps entitlements @entitlements", () => {
     );
   });
 
+  // GoOps v2 (00076a): no plan carries maintenance in release 1.
+  test("org admin opening /maintenance gets /app/no-access", async ({ page }) => {
+    skipUnless(["E2E_ENT_ADMIN_EMAIL", EMAIL.admin]);
+    await signIn(page, EMAIL.admin!);
+    await page.goto("/maintenance", { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(NO_ACCESS, { timeout: 30_000 });
+    await expect(page.getByText("Not on your plan")).toBeVisible();
+  });
+
   test("POST /api/invoices/send returns 403 module_not_entitled", async ({ page }) => {
     skipUnless(["E2E_ENT_ADMIN_EMAIL", EMAIL.admin], ["E2E_ENT_ORG_ID", ORG_ID]);
     await signIn(page, EMAIL.admin!);

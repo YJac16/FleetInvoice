@@ -1,14 +1,17 @@
 -- =============================================================================
 -- ROLLBACK: 00099_security_privilege_and_billing.sql
 -- =============================================================================
--- Manual script, not part of the migration chain. Restores:
+-- Manual script, not part of the migration chain. Restores the live state
+-- captured before 00099 (8 Dec 2026):
 --
 --   triggers/functions added by 00099 (dropped)
---   profiles UPDATE grant            table-level for authenticated (Supabase default)
---   policy invoices_update           on invoices      (latest 00085_finance_writes_admin_only.sql)
---   policy subscriptions_select      on subscriptions (latest 00013_phase9_subscriptions.sql)
+--   profiles UPDATE grant            table-level for authenticated
+--                                    (relacl authenticated=arwdDxtm/postgres, no column ACL)
+--   policy invoices_update           admin/manager/owner (00085 body)
+--   policy subscriptions_select      owner or any org member (00013 body)
 --
--- invoice_lines_select and profiles_update were not changed by 00099.
+-- profiles_update, subscriptions_write and the *_set_updated_at triggers are
+-- not touched. Idempotent: safe to run when 00099 was never applied.
 -- =============================================================================
 
 begin;
@@ -20,7 +23,9 @@ drop trigger if exists organisation_members_reject_platform_owner on public.orga
 drop trigger if exists invitations_reject_platform_owner on public.invitations;
 drop function if exists public.reject_platform_owner_membership_role();
 
+-- Drop the column-level grants, then restore the table-level UPDATE.
 revoke update (full_name, phone, avatar_url) on table public.profiles from authenticated;
+-- anon is intentionally not re-granted: live anon held no grants on profiles pre-00099.
 grant update on table public.profiles to authenticated;
 
 drop policy if exists invoices_update on public.invoices;

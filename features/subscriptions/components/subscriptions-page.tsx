@@ -2,17 +2,17 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { AdminLoadError, AdminLoading, AdminQueryGate } from "@/components/admin/admin-loading";
+import { BusyButton } from "@/components/ui/busy-button";
 import { useOrg } from "@/components/layout/org-context";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
@@ -22,7 +22,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PlanCard } from "@/features/subscriptions/components/plan-card";
-import { isStripeConfigured } from "@/lib/env";
 import {
   formatZarFromCents,
   isRecommendedPlan,
@@ -41,7 +40,12 @@ import { queryKeys } from "@/utils/query";
 
 type SubRow = Awaited<ReturnType<typeof listSubscriptions>>[number];
 
-export function SubscriptionsPage() {
+export function SubscriptionsPage({
+  demoPlanSwitcher = null,
+}: {
+  /** Server-rendered, demo-only plan switcher (renders nothing on live). */
+  demoPlanSwitcher?: ReactNode;
+}) {
   const { can, isPlatformOwner, activeOrganisationId } = useOrg();
   const queryClient = useQueryClient();
   const canView = can("subscriptions:view");
@@ -99,36 +103,6 @@ export function SubscriptionsPage() {
     onError: (error) => toast.error(getErrorMessage(error)),
   });
 
-  async function startCheckout(organisationId: string, planId: string) {
-    try {
-      const res = await fetch("/api/billing/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organisationId, planId }),
-      });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) throw new Error(data.error ?? "Checkout failed");
-      window.location.href = data.url;
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-    }
-  }
-
-  async function openPortal(organisationId: string) {
-    try {
-      const res = await fetch("/api/billing/portal", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organisationId }),
-      });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) throw new Error(data.error ?? "Portal failed");
-      window.location.href = data.url;
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-    }
-  }
-
   const columns = useMemo<ColumnDef<SubRow, unknown>[]>(
     () => [
       {
@@ -177,10 +151,15 @@ export function SubscriptionsPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <Button
+              <BusyButton
                 size="sm"
                 variant="outline"
                 disabled={assignMutation.isPending}
+                pending={
+                  assignMutation.isPending &&
+                  assignMutation.variables?.organisationId === sub.organisation_id
+                }
+                pendingLabel="Assigning…"
                 onClick={() =>
                   assignMutation.mutate({
                     organisationId: sub.organisation_id,
@@ -189,29 +168,7 @@ export function SubscriptionsPage() {
                 }
               >
                 Assign
-              </Button>
-              {isStripeConfigured() &&
-              allPlansQuery.data?.find((p) => p.id === selected)
-                ?.stripe_price_id ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    void startCheckout(sub.organisation_id, selected)
-                  }
-                >
-                  Checkout
-                </Button>
-              ) : null}
-              {sub.stripe_customer_id ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void openPortal(sub.organisation_id)}
-                >
-                  Portal
-                </Button>
-              ) : null}
+              </BusyButton>
             </div>
           );
         },
@@ -248,13 +205,18 @@ export function SubscriptionsPage() {
         description="Vehicle-based plans in South African Rand. Extra vehicles are a soft cap — we nudge you to upgrade before you hit the ceiling."
       />
 
-      {plansQuery.isError ? (
-        <EmptyState
+      {demoPlanSwitcher}
+
+      {plansQuery.isError && plansQuery.data == null ? (
+        <AdminLoadError
           title="Could not load plans"
           description="Check that migration 00016 is applied and you can read active plans."
+          onRetry={() => {
+            void plansQuery.refetch();
+          }}
         />
       ) : currentQuery.isLoading || plansQuery.isLoading ? (
-        <LoadingSkeleton rows={4} />
+        <AdminLoading label="Loading plans" rows={4} />
       ) : (
         <>
           <Card className="rounded-2xl border-border/80 shadow-none">
@@ -310,17 +272,6 @@ export function SubscriptionsPage() {
                 isCurrent={
                   plan.id === currentPlanId || plan.code === currentPlan?.code
                 }
-                checkoutEnabled={
-                  canManage &&
-                  isStripeConfigured() &&
-                  Boolean(plan.stripe_price_id) &&
-                  Boolean(activeOrganisationId)
-                }
-                onCheckout={
-                  activeOrganisationId
-                    ? () => void startCheckout(activeOrganisationId, plan.id)
-                    : undefined
-                }
               />
             ))}
           </div>
@@ -334,19 +285,27 @@ export function SubscriptionsPage() {
               Assign plans
             </h2>
             <p className="text-sm text-muted-foreground">
-              Platform owners can move organisations between plans. Stripe
-              Checkout stays optional when a price ID is set.
+              Platform owners can move organisations between plans.
             </p>
           </div>
-          {subsQuery.isLoading ? (
-            <LoadingSkeleton rows={5} />
-          ) : (
+          <AdminQueryGate
+            label="Loading subscriptions"
+            isLoading={subsQuery.isLoading}
+            isFetching={subsQuery.isFetching}
+            isError={subsQuery.isError}
+            data={subsQuery.data}
+            error={subsQuery.error}
+            onRetry={() => {
+              void subsQuery.refetch();
+            }}
+            rows={5}
+          >
             <DataTable
               columns={columns}
               data={subsQuery.data ?? []}
               emptyMessage="No subscriptions yet. Apply migration 00016 and refresh."
             />
-          )}
+          </AdminQueryGate>
         </section>
       ) : null}
     </div>

@@ -32,7 +32,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-black/10 duration-150 motion-reduce:animate-none motion-reduce:duration-0 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -57,7 +57,7 @@ function DialogContent({
         data-slot="dialog-content"
         style={{ ...viewportStyle, ...style }}
         className={cn(
-          "fixed z-50 box-border flex w-auto min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-4 text-sm break-words text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none [overflow-wrap:anywhere] inset-x-4 top-1/2 max-h-[calc(100dvh-2rem)] max-sm:max-w-[calc(100dvw-2rem)] -translate-y-1/2 sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-sm sm:-translate-x-1/2 [&>*]:min-w-0 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed z-50 box-border flex w-auto min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-4 text-sm break-words text-popover-foreground ring-1 ring-foreground/10 duration-150 motion-reduce:animate-none motion-reduce:duration-0 outline-none [overflow-wrap:anywhere] inset-x-4 top-1/2 max-h-[calc(100dvh-2rem)] max-sm:max-w-[calc(100dvw-2rem)] -translate-y-1/2 sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-sm sm:-translate-x-1/2 [&>*]:min-w-0 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}

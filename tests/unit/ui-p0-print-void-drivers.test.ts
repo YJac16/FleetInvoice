@@ -12,12 +12,6 @@ import {
   voidInvoiceDescription,
   voidInvoiceLabel,
 } from "@/features/invoices/lib/void-invoice-confirm";
-import {
-  ownerBlockFromForm,
-  ownerBlockToForm,
-  setOwnerBlock,
-} from "@/features/settings/lib/owner-print-form";
-import { invoicePrintSettingsToOrganisationSettings } from "@/features/settings/lib/invoice-print-settings-form";
 import { resolveInvoiceOwner } from "@/lib/owner-tag";
 import type { Invoice } from "@/types";
 
@@ -43,56 +37,35 @@ const jacobs = {
   },
 };
 
-describe("Jacobs print issuer by owner", () => {
-  const print = (owner: "yaseen" | "fadia" | null, driverOverride = null) =>
-    resolveInvoicePrintSettings(jacobs, owner, driverOverride);
-
-  it("yaseen prints Yaseen issuer + banking", () => {
-    const s = print("yaseen");
-    expect(resolvePrintSupplierName(s, jacobs.name)).toBe("Demo Yaseen Transport");
-    expect(s.banking?.account_number).toBe("DEMO-ACC-1001");
-  });
-
-  it("fadia prints Fadia issuer + banking, never Yaseen's", () => {
-    const s = print("fadia");
-    expect(resolvePrintSupplierName(s, jacobs.name)).toBe("Demo Fadia Logistics");
-    expect(s.banking?.account_number).toBe("DEMO-ACC-2002");
-  });
-
-  it("unassigned falls back to the org issuer", () => {
-    const s = print(null);
+// 00106 (#112) replaced demo 00089: issuer = driver override > org settings,
+// per block. There is no owner layer: settings.invoice_print.owners is ignored.
+describe("print issuer has no owner layer (00106)", () => {
+  it("an org owner block never changes the printed issuer or banking", () => {
+    const s = resolveInvoicePrintSettings(jacobs, null);
     expect(resolvePrintSupplierName(s, jacobs.name)).toBe("Jacobs Org Accounts");
     expect(s.banking?.account_number).toBe("DEMO-ACC-0000");
   });
 
-  it("driver override still wins over the owner block", () => {
-    const s = print("yaseen", {
+  it("driver override wins over the org", () => {
+    const s = resolveInvoicePrintSettings(jacobs, {
       banking: { bank: "DEMO-NED", account_name: "Driver Co", account_number: "DEMO-ACC-3003" },
     } as never);
     expect(s.banking?.account_number).toBe("DEMO-ACC-3003");
   });
 
-  it("owner comes from driver first, then invoice", () => {
-    expect(resolveInvoiceOwner({ owner_tag: "fadia", drivers: { owner_tag: "yaseen" } })).toBe("yaseen");
-    expect(resolveInvoiceOwner({ owner_tag: "fadia", drivers: null })).toBe("fadia");
+  it("no source still reads owner print blocks", () => {
+    for (const f of [
+      "features/invoices/lib/invoice-print-settings.ts",
+      "features/invoices/components/invoice-print-page.tsx",
+      "app/api/invoices/send/route.ts",
+    ]) {
+      expect(read(f), f).not.toMatch(/owners|parseOwnerInvoicePrintOverride|resolveInvoiceOwner/);
+    }
   });
 
-  it("owner blocks survive saving the org print form and round-trip", () => {
-    const next = invoicePrintSettingsToOrganisationSettings(
-      {
-        supplier_name: "", supplier_address: "", supplier_phone: "", supplier_email: "",
-        bank: "", account_name: "", account_number: "", branch_code: "", account_type: "",
-        contact_name: "Jacobs Org Accounts", contact_phone: "", contact_email: "",
-        vehicle_reg: "", driver_label: "",
-      },
-      jacobs.settings
-    );
-    expect((next.invoice_print as { owners?: unknown }).owners).toEqual(jacobs.settings.invoice_print.owners);
-
-    const form = ownerBlockToForm(jacobs, "yaseen");
-    expect(form.account_number).toBe("DEMO-ACC-1001");
-    const cleared = setOwnerBlock(jacobs.settings, "yaseen", ownerBlockFromForm({ ...form, issuer_name: "", bank: "", account_name: "", account_number: "", branch_code: "", account_type: "" }));
-    expect((cleared.invoice_print as { owners: Record<string, unknown> }).owners).not.toHaveProperty("yaseen");
+  it("owner tag (00088/00101) still drives filters: driver first, then invoice", () => {
+    expect(resolveInvoiceOwner({ owner_tag: "fadia", drivers: { owner_tag: "yaseen" } })).toBe("yaseen");
+    expect(resolveInvoiceOwner({ owner_tag: "fadia", drivers: null })).toBe("fadia");
   });
 });
 

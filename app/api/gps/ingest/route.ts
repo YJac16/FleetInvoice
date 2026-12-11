@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { guardModuleApi } from "@/lib/auth/module-guard";
+import { rpcIngestGpsPoints } from "@/lib/gps/ingest";
 import { createClient } from "@/lib/supabase/server";
 
 const bodySchema = z.object({
@@ -51,13 +52,15 @@ export async function POST(request: Request) {
   });
   if (denied) return denied;
 
-  const { data, error } = await supabase.rpc("ingest_gps_points", {
-    p_organisation_id: parsed.data.organisationId,
-    p_points: parsed.data.points,
-  });
+  // Ingest always; no geofence events/alerts while hidden (GO.md 7.4).
+  const { data, error } = await rpcIngestGpsPoints(
+    supabase,
+    parsed.data.organisationId,
+    parsed.data.points
+  );
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ error: (error as { message?: string }).message }, { status: 400 });
   }
 
   return NextResponse.json({ inserted: data as number });

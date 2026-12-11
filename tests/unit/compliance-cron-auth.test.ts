@@ -14,6 +14,7 @@ const fromChain = {
   select: vi.fn().mockReturnThis(),
   eq: vi.fn().mockReturnThis(),
   lte: vi.fn().mockReturnThis(),
+  or: vi.fn().mockReturnThis(),
   order: vi.fn().mockReturnThis(),
   limit: vi.fn().mockResolvedValue({ data: [], error: null }),
   update: vi.fn().mockReturnThis(),

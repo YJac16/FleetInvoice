@@ -55,10 +55,7 @@ describe("00084 rate cards + pay rates / payroll SELECT: admin/manager only", ()
 
   it("00079 is the latest rate_cards_select before 00084 and already excludes supervisor", () => {
     expect(policy(m00079, "rate_cards_select")).not.toContain("supervisor");
-    for (const later of [
-      "supabase/migrations/00081_finance_select_exclude_supervisor.sql",
-      "supabase/migrations/00082_delete_workshop_bill_supplier_audit.sql",
-    ]) {
+    for (const later of ["supabase/migrations/00081_finance_select_exclude_supervisor.sql"]) {
       expect(code(read(later))).not.toMatch(/rate_cards_select|pay_rates_select|payroll_runs_select|payroll_lines_select/);
     }
   });

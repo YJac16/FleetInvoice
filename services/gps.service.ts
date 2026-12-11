@@ -1,3 +1,4 @@
+import { rpcIngestGpsPoints } from "@/lib/gps/ingest";
 import { createClient } from "@/lib/supabase/client";
 import type { GpsLastPosition, GpsPoint, GpsPointInput } from "@/types";
 
@@ -15,10 +16,8 @@ export async function ingestGpsPoints(
     trip_id: p.trip_id ?? null,
     driver_id: p.driver_id ?? null,
   }));
-  const { data, error } = await supabase.rpc("ingest_gps_points", {
-    p_organisation_id: organisationId,
-    p_points: payload,
-  });
+  // Ingest always; no geofence events/alerts while hidden (GO.md 7.4).
+  const { data, error } = await rpcIngestGpsPoints(supabase, organisationId, payload);
   if (error) throw error;
   return data as number;
 }

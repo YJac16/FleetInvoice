@@ -12,6 +12,7 @@ import { EntityCrudPage } from "@/components/shared/entity-crud-page";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { SelectField, TextField } from "@/components/forms/form-fields";
 import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/ui/busy-button";
 import { CsvImportDialog } from "@/features/import/components/csv-import-dialog";
 import { employeeImportSchema } from "@/features/import/schemas/import-schemas";
 import {
@@ -40,6 +41,13 @@ const statusOptions = ENTITY_STATUSES.map((status) => ({
   label: STATUS_LABELS[status],
   value: status,
 }));
+
+function coordToNumber(value: string | undefined): number | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
+}
 
 function emptyToNull(value: string | undefined): string | null {
   const trimmed = value?.trim();
@@ -93,6 +101,9 @@ function EmployeeForm({
       company_id: initial?.company_id ?? NONE,
       site_id: initial?.site_id ?? NONE,
       profile_id: initial?.profile_id ?? "",
+      home_address: initial?.home_address ?? "",
+      home_latitude: initial?.home_latitude != null ? String(initial.home_latitude) : "",
+      home_longitude: initial?.home_longitude != null ? String(initial.home_longitude) : "",
       status: initial?.status ?? "active",
     },
   });
@@ -109,6 +120,9 @@ function EmployeeForm({
           company_id: emptyToNull(values.company_id),
           site_id: emptyToNull(values.site_id),
           profile_id: emptyToNull(values.profile_id),
+          home_address: emptyToNull(values.home_address),
+          home_latitude: coordToNumber(values.home_latitude),
+          home_longitude: coordToNumber(values.home_longitude),
           status: values.status,
         })
       )}
@@ -133,6 +147,25 @@ function EmployeeForm({
         label="Site"
         options={[{ label: "None", value: NONE }, ...sites]}
       />
+      <TextField
+        control={form.control}
+        name="home_address"
+        label="Pickup / home address"
+      />
+      <div className="grid grid-cols-2 gap-3">
+        <TextField
+          control={form.control}
+          name="home_latitude"
+          label="Pickup latitude"
+          placeholder="Optional"
+        />
+        <TextField
+          control={form.control}
+          name="home_longitude"
+          label="Pickup longitude"
+          placeholder="Optional"
+        />
+      </div>
       <SelectField
         control={form.control}
         name="profile_id"
@@ -146,9 +179,9 @@ function EmployeeForm({
         label="Status"
         options={statusOptions}
       />
-      <Button type="submit" disabled={submitting} className="w-full">
-        {submitting ? "Saving…" : "Save"}
-      </Button>
+      <BusyButton type="submit" pending={submitting} pendingLabel="Saving…" className="w-full">
+        Save
+      </BusyButton>
     </form>
   );
 }
@@ -178,8 +211,8 @@ export function EmployeesPage() {
   return (
     <>
       <EntityCrudPage<Employee>
-        title="Employees"
-        description="Manage employees for the active organisation."
+        title="Passengers"
+        description="Manage passenger records, including pickup / home locations, for the active organisation."
         organisationId={organisationId}
         queryKey={
           organisationId

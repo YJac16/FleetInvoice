@@ -320,16 +320,23 @@ export type FuelFillup = {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
-  /** 00094: required on new fills; null on legacy rows. */
+  /** 00107: optional fuel type (diesel_50ppm, ...); null on legacy rows. */
   fuel_type?: string | null;
-  region?: string | null;
   /**
-   * 00094 billing status. Finance-only (list_fuel_fillup_amounts); null when
-   * masked. 'needs_price' rows carry null money and are never totalled as R0.
+   * 00107 billing status (generated from the money columns). Finance-only
+   * (list_fuel_fillup_amounts); null when masked. 'needs_price' rows carry
+   * null money (no slip amount yet) and are never totalled as R0.
    */
   price_status?: FuelPriceStatus | null;
-  priced_from_id?: string | null;
+  /** 00107: 'slip' (amount read from the slip at review) or 'legacy' (pre-release). Finance only. */
+  price_source?: FuelPriceSource | null;
   priced_at?: string | null;
+  /** 00107 slip read-out (finance only). */
+  slip_litres?: number | null;
+  slip_price_per_litre?: number | null;
+  slip_total?: number | null;
+  reviewed_at?: string | null;
+  has_slip_photo?: boolean | null;
   vehicles?: Pick<Vehicle, "id" | "name" | "registration_number"> | null;
   companies?: Pick<Company, "id" | "name"> | null;
   drivers?: Pick<Driver, "id" | "full_name"> | null;
@@ -337,21 +344,17 @@ export type FuelFillup = {
 
 export type FuelPriceStatus = "priced" | "needs_price";
 
-/** 00093 fuel_prices row (finance only). organisation_id null = global reference. */
-export type FuelPrice = {
-  id: string;
-  organisation_id: string | null;
-  fuel_type: string;
-  region: string;
-  effective_from: string;
-  price_per_litre: number;
-  source: string;
-  status: "pending" | "confirmed";
-  created_by: string | null;
-  confirmed_by: string | null;
-  confirmed_at: string | null;
-  created_at: string;
-  updated_at: string;
+export type FuelPriceSource = "slip" | "legacy";
+
+/** 00107 admin checklist row (list_unpriced_fuel_fillups); no money. */
+export type UnpricedFuelFillup = {
+  fillup_id: string;
+  slip_date: string;
+  vehicle_registration: string | null;
+  litres: number;
+  fuel_type: string | null;
+  reason: "awaiting_slip_amount" | "no_slip_photo" | "awaiting_review";
+  has_slip_photo: boolean;
 };
 
 export type Invoice = {

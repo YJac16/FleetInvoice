@@ -220,7 +220,7 @@ export function parseInvoicePrintSettings(
 
 /**
  * Per-driver invoice issuer override (table driver_invoice_print_overrides,
- * migration 00089). Same block shape as the org's settings.invoice_print.
+ * migration 00106). Same block shape as the org's settings.invoice_print.
  */
 export type DriverInvoicePrintOverride = {
   supplier?: InvoiceSupplierSettings;
@@ -261,6 +261,13 @@ export function parseDriverInvoicePrintOverride(
   return Object.keys(result).length > 0 ? result : null;
 }
 
+/** The org's normal header name, never its bank account name. */
+function orgHeaderName(base: InvoicePrintSettings, organisationName: string): string {
+  const supplierName = base.supplier?.name?.trim();
+  if (supplierName && supplierName !== organisationName) return supplierName;
+  return base.contact?.name?.trim() || supplierName || organisationName;
+}
+
 /**
  * Applies a driver's override on top of the org print settings.
  *
@@ -275,7 +282,8 @@ export function parseDriverInvoicePrintOverride(
  */
 export function applyDriverInvoicePrintOverride(
   base: InvoicePrintSettings,
-  override: DriverInvoicePrintOverride | null | undefined
+  override: DriverInvoicePrintOverride | null | undefined,
+  organisationName = ""
 ): InvoicePrintSettings {
   if (!override) return base;
 
@@ -295,10 +303,14 @@ export function applyDriverInvoicePrintOverride(
       : undefined;
 
   if (ovContact || ovSupplier) {
+    // Issuer name: override supplier, else override contact, else the override's
+    // own account name (only when the override carries banking), else the org's
+    // normal header name. The org's bank account name is never borrowed.
     const issuerName =
       ovSupplier?.name?.trim() ||
       ovContact?.name?.trim() ||
-      next.banking?.account_name?.trim() ||
+      override.banking?.account_name?.trim() ||
+      orgHeaderName(base, organisationName) ||
       undefined;
     next.supplier = {
       name: issuerName,
@@ -314,35 +326,17 @@ export function applyDriverInvoicePrintOverride(
   return next;
 }
 
-/** Owners that can carry their own issuer block in settings.invoice_print.owners. */
-export const PRINT_OWNER_KEYS = ["yaseen", "fadia"] as const;
-export type PrintOwnerKey = (typeof PRINT_OWNER_KEYS)[number];
-
-/** Reads settings.invoice_print.owners.{yaseen|fadia}; null when unset or empty. */
-export function parseOwnerInvoicePrintOverride(
-  organisation: Pick<Organisation, "settings">,
-  owner: string | null | undefined
-): DriverInvoicePrintOverride | null {
-  if (!owner || !(PRINT_OWNER_KEYS as readonly string[]).includes(owner)) return null;
-  const printRaw = organisation.settings?.invoice_print;
-  if (!isRecord(printRaw) || !isRecord(printRaw.owners)) return null;
-  return parseDriverInvoicePrintOverride(printRaw.owners[owner]);
-}
-
 /**
- * Issuer for one invoice. Precedence (block-level, never mixing parties):
- * driver override > owner block (when owner_tag is set) > the invoice's own
- * organisation settings. Unassigned invoices use the org issuer.
+ * Issuer for one invoice: driver override > the organisation's own
+ * settings.invoice_print. Block-level, never mixing parties.
  */
 export function resolveInvoicePrintSettings(
   organisation: Pick<Organisation, "name" | "settings">,
-  owner: string | null | undefined,
   driverOverride: DriverInvoicePrintOverride | null | undefined
 ): InvoicePrintSettings {
-  const base = parseInvoicePrintSettings(organisation);
-  const withOwner = applyDriverInvoicePrintOverride(
-    base,
-    parseOwnerInvoicePrintOverride(organisation, owner)
+  return applyDriverInvoicePrintOverride(
+    parseInvoicePrintSettings(organisation),
+    driverOverride,
+    organisation.name
   );
-  return applyDriverInvoicePrintOverride(withOwner, driverOverride);
 }
