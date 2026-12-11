@@ -1,3 +1,4 @@
+-- Not applied to any remote database.
 -- =============================================================================
 -- 00073 — Fleet maintenance Drop 1, unit U1: schema + RLS
 -- =============================================================================
@@ -24,6 +25,8 @@
 -- ---------------------------------------------------------------------------
 -- Module key
 -- ---------------------------------------------------------------------------
+
+begin;
 
 alter table public.module_entitlements
   drop constraint if exists module_entitlements_key_check;
@@ -365,3 +368,5 @@ create policy workshop_bill_lines_select on public.workshop_bill_lines
 
 -- No insert/update/delete policies: with RLS enabled, client writes are denied
 -- even if a broad table grant is added later.
+
+commit;

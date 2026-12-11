@@ -1,3 +1,4 @@
+-- Not applied to any remote database.
 -- =============================================================================
 -- 00075 — Fleet maintenance Drop 1, unit U3: workshop bill attachment
 -- =============================================================================
@@ -23,6 +24,8 @@
 -- ---------------------------------------------------------------------------
 -- Bucket
 -- ---------------------------------------------------------------------------
+
+begin;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
@@ -146,3 +149,5 @@ revoke all on function public.set_workshop_bill_attachment(uuid, uuid, uuid, tex
   from public, anon, authenticated;
 grant execute on function public.set_workshop_bill_attachment(uuid, uuid, uuid, text, text, integer)
   to service_role;
+
+commit;

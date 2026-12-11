@@ -43,7 +43,8 @@ describe("00103-00105 file hygiene", () => {
   // that ship are reviewed and listed; anything else in 00088-00102 is refused.
   // 00093-00095 (fuel rate table) were deferred by the fuel simplification.
   it("uses only the release-approved demo numbers in 00088-00102", () => {
-    const allowed = new Set(["00088", "00097", "00099", "00101"]);
+    // 00098 = maintenance service intervals, restored with Maintenance in Pass B.
+    const allowed = new Set(["00088", "00097", "00098", "00099", "00101"]);
     const files = readdirSync(path.join(root, "supabase/migrations"));
     for (const n of Array.from({ length: 15 }, (_, i) => String(88 + i).padStart(5, "0"))) {
       if (allowed.has(n)) continue;

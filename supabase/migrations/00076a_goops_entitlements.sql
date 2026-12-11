@@ -1,12 +1,11 @@
 -- =============================================================================
--- 00076a — GoOps entitlements (release 1: no maintenance on any plan)
+-- 00076a — GoOps entitlements (maintenance plan rows are in 00076b)
 -- =============================================================================
 -- Not applied to any remote database. Written for the GoOps v2 release
 -- (release/goops-v2); Engineering applies it after review.
 --
 -- Demo 00076 minus the two maintenance plan rows (those are in
--- supabase/deferred/maintenance/00076b_goops_entitlements_maintenance.sql,
--- not applied in release 1).
+-- supabase/migrations/00076b_goops_entitlements_maintenance.sql).
 --
 -- (a) Widen module_entitlements_key_check to include 'maintenance' and
 --     'passengers' (so 00076b can insert later). The list equals APP_MODULES
@@ -15,7 +14,7 @@
 --     equals FAIL_OPEN_MODULES in lib/entitlements.ts: every module except the
 --     NEVER_FAIL_OPEN ones (portal, passengers, maintenance).
 -- (c) Plans: Starter gains billing; Starter, Growth and Scale lose portal.
---     Growth and Scale do NOT get maintenance.
+--     Growth and Scale get maintenance in 00076b.
 --
 -- Does not touch the 00057 company-portal RLS helpers, RLS policies, or any
 -- plan price / vehicle columns or rate data. No plan is given 'passengers'.

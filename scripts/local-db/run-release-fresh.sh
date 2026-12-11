@@ -17,7 +17,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG="$(mktemp -d)"
 export WORKOPS_AUDIT_PG_PORT=5432
 
-RELEASE_MIGRATIONS=(00076a 00088 00097 00099 00101 00106 00107 00108 00109 00110 00111 00112)
+RELEASE_MIGRATIONS=(00073 00074 00075 00076a 00076b 00078 00082 00083 00088 00088b 00098 00097 00099 00101 00106 00107 00108 00109 00110 00111 00112)
 RELEASE_TESTS=(
   test:fuel-option-b
   test:void-regenerate-00097
@@ -29,6 +29,10 @@ RELEASE_TESTS=(
   test:gps-ingest-00112
   test:driver-trip-privacy-rls
   test:company-portal-rls
+  test:maintenance-rls
+  test:maintenance-rpc
+  test:maintenance-final-lock
+  test:maintenance-attachment-rpc
 )
 
 declare -a ROWS=()

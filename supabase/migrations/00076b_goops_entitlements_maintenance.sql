@@ -1,13 +1,12 @@
 -- =============================================================================
 -- 00076b — GoOps entitlements: maintenance for Growth and Scale
 -- =============================================================================
--- NOT applied in release 1; needs a Yaseen-Org-only plan first (Yaseen Org is
--- Starter; Growth would also entitle Cape Shuttle Ops).
+-- Release 1 (Pass B): maintenance is back; Yaseen Org moves into Jacobs Org, so
+-- no separate Yaseen-Org Starter plan is needed.
 --
--- Not applied to any remote database. Deferred (supabase/deferred/README.md).
 -- Requires 00076a (key check allows 'maintenance') and the maintenance schema
 -- (00073-00075, 00078, 00082, 00083, 00098, 00088b).
--- Rollback: supabase/deferred/maintenance/rollback-00076b.sql.
+-- Rollback: supabase/rollback-00076b.sql.
 
 begin;
 

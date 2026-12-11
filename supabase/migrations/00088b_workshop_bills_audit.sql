@@ -1,3 +1,4 @@
+-- Not applied to any remote database.
 -- =============================================================================
 -- 00088b — workshop_bills updated_by + audit trigger (split out of 00088)
 -- =============================================================================
@@ -5,7 +6,7 @@
 -- remote database. Exactly the workshop_bills statements removed from
 -- 00088_owner_and_audit_columns.sql. Requires 00073 (workshop_bills) and
 -- 00088 (set_audit_user()).
--- Rollback: supabase/deferred/maintenance/rollback-00088b.sql
+-- Rollback: supabase/rollback-00088b.sql
 
 begin;
 

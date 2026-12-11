@@ -1,11 +1,8 @@
--- =============================================================================
--- ROLLBACK: 00082_delete_workshop_bill_supplier_audit.sql
--- =============================================================================
--- Manual script, not part of the migration chain. Restores delete_workshop_bill
--- exactly as 00078 defined it (audit metadata without supplier_name). Audit
--- rows already written keep their supplier_name.
--- =============================================================================
-
+-- Not applied to any remote database.
+-- 00078: delete_workshop_bill(p_actor, p_org, p_id) -> void
+-- Soft delete, draft bills only, audited. Approved bills can't be deleted
+-- (bill_not_draft). Same writer check and service_role-only grant as
+-- approve_workshop_bill (00074). No reopen.
 begin;
 
 create or replace function public.delete_workshop_bill(

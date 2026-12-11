@@ -176,10 +176,9 @@ export async function getDashboardSummary(
           .eq("status", "approved")
           .is("deleted_at", null)
           .gte("bill_date", since.toISOString().slice(0, 10));
-        // Maintenance tables are deferred (supabase/deferred/maintenance) and
-        // do not exist on live. Platform owners bypass entitlements on the
-        // client, so a missing table must mean "no chart", never a broken
-        // dashboard.
+        // Until the maintenance migrations are applied to a database, the table
+        // is missing. Platform owners bypass entitlements on the client, so a
+        // missing table must mean "no chart", never a broken dashboard.
         if (error) {
           if (isMissingRelationError(error)) return null;
           throw error;

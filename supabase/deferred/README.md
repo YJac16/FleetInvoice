@@ -10,18 +10,9 @@ database. A later release that wants one of these must renumber it after the
 last live migration, review it against the then-current live bodies, and move
 it back into `supabase/migrations/` in its own PR.
 
-## maintenance/ (release 2)
+## maintenance/ (restored in Pass B)
 
-00073, 00074, 00075, 00078, 00082, 00083, 00098, 00076b (Growth/Scale
-maintenance plan rows; needs a Yaseen-Org-only plan first), 00088b
-(workshop_bills audit column/trigger split out of 00088), their rollbacks, and
-the maintenance DB/RLS tests (`tests/`). The maintenance routes stay in the app
-tree but dark: no plan carries the `maintenance` key after 00076a, so
-`/maintenance` redirects to `/app/no-access`. Removed npm scripts:
-`test:maintenance-rls`, `test:maintenance-rpc`, `test:maintenance-final-lock`,
-`test:maintenance-attachment-rpc` (their tests need these migrations; run them
-by hand against a throwaway DB that applies this folder first). The unit-only
-scripts `test:maintenance-attachment` and `test:maintenance-u4` stay.
+Moved back into `supabase/migrations/` (00073-00075, 00078, 00082, 00083, 00098, 00076b, 00088b), `supabase/rollback-*.sql` and `tests/`. See `docs/release-notes-goops-v2.md` (Pass B). This folder no longer holds maintenance files.
 
 ## jacobs/ (never ship)
 

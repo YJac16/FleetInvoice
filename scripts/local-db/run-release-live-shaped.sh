@@ -61,6 +61,20 @@ LIVE_ORDER=(
   00110_attendance_events_restrict
   00111_invoice_sync_skip_void
   00112_gps_ingest_geofence_switch
+  # Maintenance (restored into release 1 in Pass B). None of these is on live
+  # yet, they sort before 00103-00106 numerically but are applied AFTER the
+  # rest on live. Order = dependency order: schema -> RPCs -> storage -> bill
+  # delete -> locks -> intervals -> audit trigger (needs 00088) -> plan rows
+  # (need 00076a + the schema).
+  00073_maintenance_schema
+  00074_maintenance_rpcs
+  00075_maintenance_storage
+  00078_delete_workshop_bill
+  00082_delete_workshop_bill_supplier_audit
+  00083_workshop_bill_final_lock
+  00098_maintenance_intervals
+  00088b_workshop_bills_audit
+  00076b_goops_entitlements_maintenance
 )
 
 if [[ "$MODE" == today ]]; then
@@ -207,6 +221,13 @@ stored_fuel_line() { # the one stored (non-zero) fuel invoice line seeded on the
 fuel_r0_lines() {
   Q "select count(*) from invoice_lines where fuel_fillup_id is not null and coalesce(amount, 0) = 0"
 }
+maint_grants() { # anon privileges / authenticated write privileges on the 4 maintenance tables
+  Q "select (select count(*) from (values ('suppliers'),('maintenance_categories'),('workshop_bills'),('workshop_bill_lines')) t(n), unnest(array['select','insert','update','delete']) p
+             where has_table_privilege('anon', 'public.' || t.n, p))
+          || '/' ||
+          (select count(*) from (values ('suppliers'),('maintenance_categories'),('workshop_bills'),('workshop_bill_lines')) t(n), unnest(array['insert','update','delete']) p
+             where has_table_privilege('authenticated', 'public.' || t.n, p))"
+}
 MONEY0="$(money)"
 WEEK_C0="$(regen 2026-10-19 2026-10-26)"
 check "baseline: week C period invoice = 15 trips x R450 + 4 legacy fill-ups" "12031.91/19" "$WEEK_C0"
@@ -254,6 +275,17 @@ for m in "${LIVE_ORDER[@]}"; do
       ;;
     00108_*)
       check "00108: week C regenerated matches the pre-release snapshot to the cent" "$WEEK_C0" "$(regen 2026-10-19 2026-10-26)"
+      ;;
+    00073_*)
+      check "00073: anon has no access to the maintenance tables; authenticated has no write" "0/0" "$(maint_grants)"
+      ;;
+    00098_*)
+      check "00098: anon has no access to maintenance_intervals" "f" \
+        "$(Q "select has_table_privilege('anon', 'public.maintenance_intervals', 'select')")"
+      ;;
+    00076b_*)
+      check "00076b: maintenance on growth and scale only" "growth,scale" \
+        "$(Q "select string_agg(p.code, ',' order by p.code) from public.module_entitlements e join public.plans p on p.id = e.plan_id where e.module_key = 'maintenance'")"
       ;;
     00109_*)
       check "00109: employees SELECT no longer open to drivers" "0" \

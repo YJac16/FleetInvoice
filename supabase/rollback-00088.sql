@@ -6,7 +6,7 @@
 -- 00046 save_driver_capture / save_vehicle_capture definitions.
 -- Not applied to any remote database. Run rollback-00101 (stamps
 -- invoices.owner_tag) before this one; if the deferred 00088b was ever
--- applied, run supabase/deferred/maintenance/rollback-00088b.sql first.
+-- applied, run supabase/rollback-00088b.sql first.
 -- Live has no workshop_bills table, so nothing here references it.
 -- =============================================================================
 

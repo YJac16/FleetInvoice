@@ -1,3 +1,4 @@
+-- Not applied to any remote database.
 -- =============================================================================
 -- ROLLBACK: 00098_maintenance_intervals.sql
 -- Manual script, not part of the migration chain. Drops the table (all

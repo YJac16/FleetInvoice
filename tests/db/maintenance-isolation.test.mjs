@@ -288,7 +288,7 @@ record("M7 approved without approved_at rejected", !approvedNoDate.ok, approvedN
 const entitlement = psqlAdmin(
   `begin;
    insert into public.module_entitlements (plan_id, module_key)
-   select id, 'maintenance' from public.plans limit 1;
+   select id, 'maintenance' from public.plans where code = 'starter' limit 1;
    rollback;`,
   { allowError: true }
 );

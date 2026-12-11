@@ -22,7 +22,7 @@
 -- No price columns are touched; trips.updated_by gets its own column GRANT
 -- (00079 dropped the table-level trips SELECT grant).
 -- Release split (GoOps v2): every workshop_bills statement moved to
--- supabase/deferred/maintenance/00088b_workshop_bills_audit.sql, so this file
+-- supabase/migrations/00088b_workshop_bills_audit.sql, so this file
 -- applies on a DB WITHOUT the workshop_bills table (live).
 -- Not applied to any remote database (Engineering applies after review).
 -- Rollback: supabase/rollback-00088.sql

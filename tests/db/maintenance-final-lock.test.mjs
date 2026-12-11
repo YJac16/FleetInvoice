@@ -10,8 +10,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
-const sql = readFileSync(join(root, "supabase/deferred/maintenance/00083_workshop_bill_final_lock.sql"), "utf8");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const sql = readFileSync(join(root, "supabase/migrations/00083_workshop_bill_final_lock.sql"), "utf8");
 
 let failures = 0;
 function check(name, pass, detail = "") {

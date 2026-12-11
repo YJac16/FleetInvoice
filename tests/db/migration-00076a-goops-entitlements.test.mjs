@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
  * GoOps v2 release — migration 00076a (demo 00076 minus the maintenance rows,
- * which are deferred to supabase/deferred/maintenance/00076b):
+ * which live in 00076b: Growth and Scale get maintenance, Starter does not):
  *   (a) 'passengers' allowed by module_entitlements_key_check (list == APP_MODULES)
  *   (b) org_entitled_modules fallback == FAIL_OPEN_MODULES (no portal,
  *       passengers or maintenance), member / platform-owner gate kept
  *   (c) Starter +billing -portal; Growth and Scale -portal; NO plan gets
- *       maintenance (Starter/Growth/Scale have no maintenance key)
+ *       maintenance in 00076a itself (00076b adds Growth + Scale)
  *   A Fadia-Org-shaped org (no subscription) gets the fail-open set only.
  *
  * Static checks always run. Integration checks need local Postgres
@@ -85,9 +85,12 @@ check(
     /grant execute on function public\.org_entitled_modules\(uuid\) to authenticated, service_role;/.test(sqlCode)
 );
 check("static no passengers plan row", !/\('[a-z]+',\s*'passengers'\)/.test(sqlCode));
-check("static no maintenance plan row (00076b is deferred)", !/\('[a-z]+',\s*'maintenance'\)/.test(sqlCode));
+check("static no maintenance plan row in 00076a (it is in 00076b)", !/\('[a-z]+',\s*'maintenance'\)/.test(sqlCode));
 check("static header says not applied to any remote database", /Not applied to any remote database/.test(sql));
-check("static 00076b is deferred, not in migrations", !readdirSync(join(root, "supabase/migrations")).some((f) => f.startsWith("00076b")));
+const sql76b = readFileSync(join(root, "supabase/migrations/00076b_goops_entitlements_maintenance.sql"), "utf8").replace(/--.*$/gm, "");
+check("static 00076b exists and grants maintenance to growth and scale only",
+  readdirSync(join(root, "supabase/migrations")).some((f) => f.startsWith("00076b")) &&
+    /\('growth',\s*'maintenance'\)/.test(sql76b) && /\('scale',\s*'maintenance'\)/.test(sql76b) && !/\('starter',/.test(sql76b));
 
 const rollback = readFileSync(ROLLBACK, "utf8").replace(/--.*$/gm, "");
 check(
@@ -206,7 +209,7 @@ if (process.env.WORKOPS_STATIC_ONLY) {
       )
     );
   const STARTER = ["core", "gps", "reports", "billing"];
-  const GROWTH = ["core", "gps", "attendance", "billing", "payroll", "reports"];
+  const GROWTH = ["core", "gps", "attendance", "billing", "payroll", "reports", "maintenance"];
   const SCALE = [...GROWTH, "white_label", "sso", "integrations", "ai"];
   for (const [code, expected] of [
     ["starter", STARTER],
@@ -216,7 +219,7 @@ if (process.env.WORKOPS_STATIC_ONLY) {
     const got = planMods(code);
     check(`plan ${code} entitlements`, same(got, expected), JSON.stringify(got));
     check(`plan ${code} has no portal / passengers`, !got.includes("portal") && !got.includes("passengers"));
-    check(`plan ${code} has no maintenance key`, !got.includes("maintenance"));
+    check(`plan ${code} maintenance key only on growth and scale`, got.includes("maintenance") === (code !== "starter"));
   }
 
   // 4. Fallback: ORG_B with no subscription, then with a past_due one.
@@ -244,10 +247,10 @@ if (process.env.WORKOPS_STATIC_ONLY) {
     on conflict (organisation_id) do update set plan_id = excluded.plan_id, status = excluded.status;`);
   got = modsAs(adminA, ORG_A);
   check("growth org gets plan modules", same(got, GROWTH), JSON.stringify(got));
-  check("growth org excludes maintenance and portal", !got.includes("maintenance") && !got.includes("portal"));
+  check("growth org includes maintenance, excludes portal", got.includes("maintenance") && !got.includes("portal"));
   check(
-    "no plan row anywhere carries maintenance",
-    psqlAdmin(`select count(*) from public.module_entitlements where module_key = 'maintenance'`) === "0"
+    "maintenance rows: growth and scale only",
+    psqlAdmin(`select string_agg(p.code, ',' order by p.code) from public.module_entitlements e join public.plans p on p.id = e.plan_id where e.module_key = 'maintenance'`) === "growth,scale"
   );
 
   // 6. Gate kept.

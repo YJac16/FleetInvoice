@@ -8,7 +8,7 @@
 --   (a) module_entitlements_key_check = the 00016 list (no maintenance, no
 --       passengers; live never had 00073).
 -- Refuses to run while any 'maintenance' plan row exists: roll back 00076b
--- (supabase/deferred/maintenance/rollback-00076b.sql) first. 'passengers'
+-- (supabase/rollback-00076b.sql) first. 'passengers'
 -- rows (none are inserted by this release) are removed so the old check fits.
 -- Demo DB note: demo had 00073 (maintenance key); Engineering resets the demo
 -- history, so this file targets the live shape only.
