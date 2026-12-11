@@ -79,7 +79,7 @@ function NavLink({
       title={iconOnly ? item.title : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors",
+        "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors duration-150 active:translate-y-px motion-reduce:transition-none motion-reduce:active:translate-y-0",
         iconOnly && "justify-center px-0",
         active
           ? "bg-sidebar-accent text-sidebar-accent-foreground"

@@ -41,7 +41,7 @@ export function MaintenanceTabs({ showWorthKeeping = false }: { showWorthKeeping
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex-1 rounded-lg px-3 py-2 text-center text-sm font-medium whitespace-nowrap transition-colors sm:flex-none",
+              "flex-1 rounded-lg px-3 py-2 text-center text-sm font-medium whitespace-nowrap transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none sm:flex-none",
               active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
             )}
           >
