@@ -250,6 +250,15 @@ roleMatrix("00109/00110", EXPECT_109, EXPECT_110);
 check("driver A trips page: both passengers of T1 embed their employee", embedT1(U.driverA) === "2/2", embedT1(U.driverA));
 check("manager passengers dialog: T1 embeds both employees", embedT1(U.manager) === "2/2", embedT1(U.manager));
 check("dispatcher dispatch board: T1 embeds both employees", embedT1(U.dispatcher) === "2/2", embedT1(U.dispatcher));
+// Driver pickup view: passengers of an UNASSIGNED trip (T2, passenger E2) are not readable.
+const embedT2 = (u) =>
+  psqlAs(
+    u,
+    `select count(*) || '/' || count(e.id) from public.trip_passengers tp left join public.employees e on e.id = tp.employee_id where tp.trip_id = '${T2}';`
+  );
+check("driver A sees no passengers (nor their employee rows) on unassigned trip T2", embedT2(U.driverA) === "0/0", embedT2(U.driverA));
+check("driver B sees no passengers on unassigned trip T2", embedT2(U.driverB) === "0/0", embedT2(U.driverB));
+check("manager still sees T2 passenger and employee", embedT2(U.manager) === "1/1", embedT2(U.manager));
 check("driver B (released) sees no T1 passengers", embedT1(U.driverB) === "0/0", embedT1(U.driverB));
 check(
   "employee self page: own passenger row embeds own employee",

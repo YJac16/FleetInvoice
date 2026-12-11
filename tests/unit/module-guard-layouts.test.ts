@@ -220,10 +220,12 @@ describe("explicit expectations", () => {
   const layout = (route: string) => LAYOUTS.find((l) => l.route === route)!;
   const render = async (route: string) => (await layout(route).load()).default({ children: "page" });
 
-  it("/employees without the hide package: always 404s, whatever the org's plan", async () => {
-    signIn("u-admin-full", ORG.full);
+  it("/employees (Admin Passengers) is open to admins on any plan (core module)", async () => {
     const { default: EmployeesLayout } = await import("@/app/(dashboard)/employees/layout");
-    await expect(EmployeesLayout({ children: "page" })).rejects.toThrow("NEXT_NOT_FOUND");
+    for (const org of [ORG.full, ORG.none]) {
+      signIn(org === ORG.full ? "u-admin-full" : "u-admin-none", org);
+      await expect(EmployeesLayout({ children: "page" })).resolves.toBeTruthy();
+    }
   });
 
   it.each(["/company/*", "/employee/*"])("%s never fails open", async (route) => {

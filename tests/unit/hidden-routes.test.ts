@@ -31,7 +31,6 @@ const HIDDEN_DASHBOARD = [
   "/attendance",
   "/payroll",
   "/pay-rates",
-  "/employees",
   "/white-label",
 ] as const;
 
@@ -48,6 +47,7 @@ const KEPT = [
   "/compliance",
   "/fuel",
   "/reports",
+  "/employees", // Admin Passengers (Pass B)
 ] as const;
 
 describe("config", () => {
@@ -69,7 +69,8 @@ describe("config", () => {
     expect(isHiddenRoute("/routes/")).toBe(true);
     expect(isHiddenRoute("/route-prices")).toBe(false);
     expect(isHiddenRoute("/employee/book")).toBe(true);
-    expect(isHiddenRoute("/employees")).toBe(true);
+    expect(isHiddenRoute("/employees")).toBe(false);
+    expect(isHiddenRoute("/employees/abc")).toBe(false);
     expect(isHiddenRoute("/company/invoices")).toBe(true);
     expect(isHiddenRoute("/companies")).toBe(false);
     expect(isHiddenRoute("/payroll")).toBe(true);

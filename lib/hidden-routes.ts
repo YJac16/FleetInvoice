@@ -7,7 +7,9 @@
  *   - the background jobs switch (HIDDEN_MODULE_JOBS_ENABLED).
  *
  * Hiding is NOT access control: services, RPCs and RLS are unchanged (the
- * only DB changes are 00109 employees and 00110 attendance_events). No
+ * only DB changes are 00109 employees and 00110 attendance_events).
+ * Pass B: /employees (Admin Passengers) is NOT hidden any more; /company,
+ * /employee and /passengers stay hidden (both portals locked off). No
  * entitlement key, no plan row. Rollback = empty HIDDEN_ROUTES and set
  * HIDDEN_MODULE_JOBS_ENABLED = true (no DB change); the module guards behind
  * the hidden guard are untouched, so the old behaviour comes back as is.
@@ -31,7 +33,6 @@ export const HIDDEN_ROUTES: readonly HiddenRoute[] = [
   { prefix: "/attendance" },
   { prefix: "/payroll" },
   { prefix: "/pay-rates" },
-  { prefix: "/employees" },
   { prefix: "/white-label", platformOwnerOnly: true },
   // Company portal (company_manager hub) and passenger portal (employee hub).
   { prefix: "/company" },
