@@ -10,6 +10,7 @@ export type Permission =
   | "drivers:manage"
   | "employees:view"
   | "employees:manage"
+  | "passengers:view"
   | "vehicles:view"
   | "vehicles:manage"
   | "companies:view"
@@ -116,11 +117,20 @@ const FINANCE_MANAGE: Permission[] = [
  * supervisor, company_manager, driver and employee get neither. Must stay in
  * step with public.maintenance_assert_writer (00074) and the 00073 RLS.
  */
+/**
+ * Admin Passengers screen (/employees). Passenger records carry phone and home
+ * address, so the screen is limited to platform_owner, organisation_admin and
+ * manager. Dispatcher and supervisor keep employees:view for the screens that
+ * embed passengers (trips, staff transport); row access stays with RLS (00109).
+ */
+const PASSENGERS_ADMIN: Permission[] = ["passengers:view"];
+
 const MAINTENANCE_PERMS: Permission[] = ["maintenance:view", "maintenance:manage"];
 
 const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   platform_owner: [
     ...VIEW_OPS,
+    ...PASSENGERS_ADMIN,
     ...FINANCE_VIEW,
     ...MANAGE_OPS,
     ...MAINTENANCE_PERMS,
@@ -138,6 +148,7 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
   organisation_admin: [
     ...VIEW_OPS,
+    ...PASSENGERS_ADMIN,
     ...FINANCE_VIEW,
     ...MANAGE_OPS,
     ...MAINTENANCE_PERMS,
@@ -152,6 +163,7 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
   manager: [
     ...VIEW_OPS,
+    ...PASSENGERS_ADMIN,
     ...FINANCE_VIEW,
     ...MANAGE_OPS,
     ...MAINTENANCE_PERMS,

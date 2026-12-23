@@ -128,6 +128,7 @@ const LAYOUTS: LayoutCase[] = [
   { route: "/route-prices", modules: ["billing"], user: "admin", load: () => import("@/app/(dashboard)/route-prices/layout") },
   { route: "/payroll", modules: ["payroll"], user: "admin", load: () => import("@/app/(dashboard)/payroll/layout") },
   { route: "/pay-rates", modules: ["payroll"], user: "admin", load: () => import("@/app/(dashboard)/pay-rates/layout") },
+  { route: "/employees", modules: ["passengers", "attendance"], user: "admin", load: () => import("@/app/(dashboard)/employees/layout") },
   { route: "/attendance", modules: ["attendance"], user: "admin", load: () => import("@/app/(dashboard)/attendance/layout") },
   { route: "/reports", modules: ["reports"], user: "admin", load: () => import("@/app/(dashboard)/reports/layout") },
   { route: "/dispatch", modules: ["gps"], user: "admin", load: () => import("@/app/(dashboard)/dispatch/layout") },
@@ -220,12 +221,26 @@ describe("explicit expectations", () => {
   const layout = (route: string) => LAYOUTS.find((l) => l.route === route)!;
   const render = async (route: string) => (await layout(route).load()).default({ children: "page" });
 
-  it("/employees (Admin Passengers) is open to admins on any plan (core module)", async () => {
+  it("/employees (Admin Passengers) is for admins/managers only: dispatcher and supervisor get 404", async () => {
     const { default: EmployeesLayout } = await import("@/app/(dashboard)/employees/layout");
-    for (const org of [ORG.full, ORG.none]) {
-      signIn(org === ORG.full ? "u-admin-full" : "u-admin-none", org);
-      await expect(EmployeesLayout({ children: "page" })).resolves.toBeTruthy();
+    for (const role of ["dispatcher", "supervisor", "driver"]) {
+      tables.organisation_members!.push({
+        organisation_id: ORG.full, user_id: `u-${role}`, role, status: "active",
+      });
+      signIn(`u-${role}`, ORG.full);
+      await expect(EmployeesLayout({ children: "page" })).rejects.toThrow("NEXT_NOT_FOUND");
     }
+    tables.organisation_members!.push({
+      organisation_id: ORG.full, user_id: "u-manager", role: "manager", status: "active",
+    });
+    signIn("u-manager", ORG.full);
+    await expect(EmployeesLayout({ children: "page" })).resolves.toBeTruthy();
+  });
+
+  it("/employees is plan-gated: a plan with neither passengers nor attendance goes to no-access", async () => {
+    const { default: EmployeesLayout } = await import("@/app/(dashboard)/employees/layout");
+    signIn("u-admin-core", ORG.core);
+    await expect(EmployeesLayout({ children: "page" })).rejects.toThrow(NO_ACCESS);
   });
 
   it.each(["/company/*", "/employee/*"])("%s never fails open", async (route) => {

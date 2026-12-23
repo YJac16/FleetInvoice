@@ -131,3 +131,15 @@ describe("motion CSS and skeleton fade", () => {
     }
   });
 });
+
+describe("demo plan switcher motion", () => {
+  it("every transition has a motion-reduce variant", () => {
+    const src = readFileSync(
+      join(process.cwd(), "components/demo/plan-switcher-panel.tsx"),
+      "utf8"
+    );
+    expect(src).toContain("transition-colors");
+    expect(src).toContain("motion-reduce:transition-none");
+    expect(src).not.toMatch(/\banimate-(?!none)/);
+  });
+});

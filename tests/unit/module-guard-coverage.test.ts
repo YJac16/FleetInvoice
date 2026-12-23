@@ -51,7 +51,7 @@ describe("hub and special-case guards", () => {
   it("Admin Passengers: /employees is in the sidebar (label Passengers) and guarded, not hidden", () => {
     const nav = [...MAIN_NAV, ...SECONDARY_NAV].find((i) => i.href === "/employees");
     expect(nav?.title).toBe("Passengers");
-    expect(nav?.permission).toBe("employees:view");
+    expect(nav?.permission).toBe("passengers:view");
     const layout = read("app/(dashboard)/employees/layout.tsx");
     expect(layout).toContain("guardModulePage");
     expect(layout).not.toContain("notFound()");
@@ -77,5 +77,18 @@ describe("hub and special-case guards", () => {
     ["app/api/gps/ingest/route.ts", "gps"],
   ])("%s guards %s", (rel, module) => {
     expect(read(rel)).toContain(`guardModuleApi("${module}"`);
+  });
+});
+
+describe("passengers:view", () => {
+  it("is held by platform owner, org admin and manager only", async () => {
+    const { hasPermission } = await import("@/lib/permissions");
+    for (const role of ["organisation_admin", "manager"] as const) {
+      expect(hasPermission(role, "passengers:view")).toBe(true);
+    }
+    expect(hasPermission(null, "passengers:view", true)).toBe(true);
+    for (const role of ["dispatcher", "supervisor", "company_manager", "driver", "employee"] as const) {
+      expect(hasPermission(role, "passengers:view")).toBe(false);
+    }
   });
 });

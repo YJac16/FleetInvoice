@@ -69,7 +69,7 @@ export function DemoPlanSwitcherPanel({ current }: { current: DemoPlanCode | nul
             disabled={pending !== null}
             onClick={() => void choose(code)}
             className={cn(
-              "h-8 rounded-md border px-3 text-sm font-medium transition-colors duration-150 disabled:opacity-60",
+              "h-8 rounded-md border px-3 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none disabled:opacity-60",
               active === code
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border bg-background hover:bg-muted"
