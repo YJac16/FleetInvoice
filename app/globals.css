@@ -357,6 +357,38 @@ body:has([data-demo-bar]) {
 }
 
 /*
+ * Phones (<=640px): a fixed pill covers labels and status pills mid-scroll, so
+ * the bar sits in normal flow at the end of the page instead (nothing is ever
+ * overlapped). With a tab bar, the page is padded by the tab bar height so the
+ * bar is not hidden behind it. The inline body padding set by the panel is
+ * overridden here because the bar no longer floats.
+ */
+@media (max-width: 640px) {
+  [data-demo-bar] {
+    position: static !important;
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.5rem 0.75rem;
+  }
+  body:has([data-demo-bar]) {
+    padding-bottom: 0 !important;
+  }
+  body:has([data-demo-bar]):has([data-bottom-nav]) {
+    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* Never on paper or in a printed/saved PDF. */
+@media print {
+  [data-demo-bar] {
+    display: none !important;
+  }
+  body:has([data-demo-bar]) {
+    padding-bottom: 0 !important;
+  }
+}
+
+/*
  * Motion (<=300ms, opacity only, off under reduced motion). Skeletons fade in
  * once, then keep pulsing; a skeleton inside a PageFadeIn grid skips its own
  * fade so there is only one.

@@ -124,7 +124,7 @@ export function DemoRoleSwitcherPanel({
       data-testid="demo-role-switcher"
       data-demo-bar=""
       data-pref={pref ?? "default"}
-      className="fixed z-[100]"
+      className="fixed z-[100] print:hidden"
     >
       <button
         type="button"
