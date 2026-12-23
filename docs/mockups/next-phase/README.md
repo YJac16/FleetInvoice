@@ -1,0 +1,14 @@
+# GoOps next-phase mockups
+
+Static, standalone HTML. Open any file directly in a browser; no build step. Charts are inline SVG (no CDN needed). Fonts (Geist, Geist Mono, Source Serif 4) load from Google Fonts with system fallbacks. Tokens (colours, radius, sidebar, card, badge, table styles) are copied from `app/globals.css` and `components/{layout,ui}`. All data is fake ("Demo Transport", "Driver A", plates "CA 000-001"). Admin views only: no price or rate appears on any driver screen. The only amounts are workshop bills in `maintenance-status.html`, which is an admin view.
+
+- **`admin-dashboard.html`** (1440px): admin dashboard with four KPI cards (trips this week, active vehicles, open maintenance, unpaid invoices), a 14-day trips-per-day bar chart, a paid vs outstanding invoices donut, a monthly vehicle-utilisation area chart, and "Recent trips" and "Vehicles due for service" tables with sortable-looking headers, zebra rows and status pills.
+- **`admin-dashboard-mobile.html`** (390px): the same dashboard on a phone: sheet-menu header, 2-column KPIs, full-width charts, and the tables re-flowed as zebra card lists with sort chips.
+- **`maintenance-status.html`** (1440px): vehicle list with status pills (OK green, Due soon amber, Overdue red, In workshop blue) and a progress bar toward the next service (km or days, whichever is further along), a selected-vehicle detail panel with separate km and date progress bars, and a workshop bills table.
+- **`animations.html`**: demo of the proposed motion: card fade/slide-in (250ms ease-out, 60ms stagger), KPI count-up (600ms), chart draw-in (bars 600ms, line 800ms), card hover lift (150ms), and an Overdue pill pulse (2s). Every effect is inside `prefers-reduced-motion: no-preference` and is off otherwise. Each has a timing caption.
+
+## Proposed components and libraries for the real build
+
+Already in `package.json` and reused as-is: Tailwind 4 + `tw-animate-css` (fade/slide utilities, matching the existing `PageFadeIn`), shadcn-style `Card`, `Badge`, `Table`, `Skeleton`, `Sheet` (mobile menu), `@tanstack/react-table` (sortable headers), `lucide-react` (icons), `dayjs` (dates), `class-variance-authority` (a status-pill variant map for OK / Due soon / Overdue / In workshop, extending `badgeVariants`). Hover lift, count-up and the pill pulse need only CSS plus a small `useCountUp` hook (no library), gated by `motion-safe:` / `motion-reduce:` as elsewhere in the app.
+
+**New dependency to flag: a charting library** (none is installed today). Recommendation: `recharts` for the bar, donut and area charts (React-native, SSR-safe in client components, built-in draw-in animation that can be disabled with `isAnimationActive={false}` under reduced motion). Alternative: hand-rolled inline SVG as in these mockups (zero dependency, more code to maintain). This needs an explicit decision before implementation. Nothing else new is required.
