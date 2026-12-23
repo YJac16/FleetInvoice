@@ -7,7 +7,7 @@ import {
   listTenantRows,
   type ListTenantOptions,
 } from "@/services/tenant-entity.service";
-import { isMissingRpcError } from "@/features/trips/lib/waybill-billing-readiness";
+import { isMissingRpcError } from "@/lib/postgrest-errors";
 import type { Invoice, InvoiceLine } from "@/types";
 
 export { mondayOfWeek, weekPeriodEnd, isFilledAtInWeek } from "@/features/invoices/lib/week";

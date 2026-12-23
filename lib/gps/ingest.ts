@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { isMissingRpcError } from "@/features/trips/lib/waybill-billing-readiness";
+import { isMissingRpcError } from "@/lib/postgrest-errors";
 import { HIDDEN_MODULE_JOBS_ENABLED } from "@/lib/hidden-routes";
 
 /**

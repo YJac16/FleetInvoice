@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
-import { isMissingRpcError } from "@/features/trips/lib/waybill-billing-readiness";
+import { isMissingRpcError } from "@/lib/postgrest-errors";
 import {
   listTenantRows,
   type ListTenantOptions,

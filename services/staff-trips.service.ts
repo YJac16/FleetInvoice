@@ -3,15 +3,15 @@ import type { StaffTransportCompany } from "@/lib/constants";
 import type { DriverPresence, StaffTrip } from "@/types";
 import { todayDateString } from "@/features/driver-portal/lib/dates";
 import { TRIP_COLUMNS } from "@/lib/trip-columns";
-import {
-  isMissingRpcError,
-  type WaybillBillingReadiness,
-} from "@/features/trips/lib/waybill-billing-readiness";
+import type { WaybillBillingReadiness } from "@/features/trips/lib/waybill-billing-readiness";
+import { isMissingRpcError } from "@/lib/postgrest-errors";
 
-const STAFF_TRIP_SELECT =
+export const STAFF_TRIP_SELECT =
   `${TRIP_COLUMNS}, trip_assignments(id, driver_id, vehicle_id, released_at, drivers:driver_id (id, full_name)), companies:company_id (name)`;
 
-const STAFF_TRIP_ADMIN_SELECT = `${STAFF_TRIP_SELECT}, companies:company_id (name)`;
+// STAFF_TRIP_SELECT already embeds companies:company_id (name); embedding it a
+// second time made PostgREST fail with 42712 (trips_companies_1 specified twice).
+export const STAFF_TRIP_ADMIN_SELECT = STAFF_TRIP_SELECT;
 
 async function getCurrentDriverId(organisationId: string): Promise<string | null> {
   const supabase = createClient();

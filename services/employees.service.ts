@@ -7,7 +7,7 @@ import {
   updateTenantRow,
   type ListTenantOptions,
 } from "@/services/tenant-entity.service";
-import { isMissingRpcError } from "@/features/trips/lib/waybill-billing-readiness";
+import { isMissingRpcError } from "@/lib/postgrest-errors";
 import { createClient } from "@/lib/supabase/client";
 import { writeAuditLog } from "@/services/audit.service";
 import type { Employee } from "@/types";
