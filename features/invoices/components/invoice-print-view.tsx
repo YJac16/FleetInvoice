@@ -17,7 +17,12 @@ import {
   buildInvoicePdfFilename,
   invoicePdfDocumentTitle,
 } from "@/features/invoices/lib/invoice-pdf-filename";
-import { fetchInvoicePdfFile } from "@/features/invoices/lib/fetch-invoice-pdf";
+import { toast } from "sonner";
+
+import {
+  fetchInvoicePdfFile,
+  InvoicePdfFallbackError,
+} from "@/features/invoices/lib/fetch-invoice-pdf";
 import { buildInvoicePrintRows } from "@/features/invoices/lib/invoice-print-rows";
 import {
   resolveDriverLabel,
@@ -116,6 +121,7 @@ export function InvoicePrintView({
   lines,
   printSettings,
   backHref,
+  portal = "ops",
   autoPrint = false,
   emailDeliveryConfigured = false,
   canSendEmail = false,
@@ -127,6 +133,8 @@ export function InvoicePrintView({
   lines: InvoiceLineWithTrip[];
   printSettings: InvoicePrintSettings;
   backHref: string;
+  /** Which portal renders this page. The PDF route only serves "ops". */
+  portal?: "ops" | "company";
   autoPrint?: boolean;
   emailDeliveryConfigured?: boolean;
   canSendEmail?: boolean;
@@ -204,11 +212,17 @@ export function InvoicePrintView({
         onDownloadPdf={async () => {
           // The company portal print page is not served by the PDF route
           // (ops roles only); fall back to the browser's print dialog there.
-          if (backHref.startsWith("/company")) {
+          if (portal === "company") {
             window.print();
             return;
           }
-          await fetchInvoicePdfFile(invoice.id, pdfFilename);
+          try {
+            await fetchInvoicePdfFile(invoice.id, pdfFilename);
+          } catch (error) {
+            if (!(error instanceof InvoicePdfFallbackError)) throw error;
+            toast.message("PDF service unavailable. Opening the print dialog instead.");
+            window.print();
+          }
         }}
         organisationId={organisation.id}
         invoiceId={invoice.id}

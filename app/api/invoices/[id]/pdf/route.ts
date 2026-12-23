@@ -25,8 +25,8 @@ function json(body: Record<string, unknown>, status: number) {
   return res;
 }
 
-/** Hosts this deployment may be reached on. The headless browser only ever visits these. */
-function trustedHosts(): Set<string> {
+/** Hosts of this deployment. The headless browser only ever visits a trusted host. */
+function deploymentHosts(): Set<string> {
   const hosts = new Set<string>();
   const add = (value: string | undefined) => {
     if (!value) return;
@@ -47,12 +47,40 @@ function trustedHosts(): Set<string> {
 }
 
 /**
+ * The request host is trusted if it is a deployment host, or a white-label /
+ * custom host registered to the invoice's own org (same lookup as middleware).
+ */
+async function isTrustedHost(
+  host: string,
+  admin: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown }> },
+  organisationId: string
+): Promise<boolean> {
+  if (deploymentHosts().has(host)) return true;
+  const hostname = host.split(":")[0]!.toLowerCase();
+  if (!hostname || hostname === "localhost") return false;
+  try {
+    const { data } = await admin.rpc("lookup_white_label", {
+      p_hostname: hostname,
+    });
+    const row = (Array.isArray(data) ? data[0] : data) as
+      | { organisation_id?: string }
+      | null
+      | undefined;
+    return row?.organisation_id === organisationId;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * GET /api/invoices/[id]/pdf: a real (text) A4 PDF of the invoice print page.
  *
  * Auth mirrors the ops print page (/invoices/[id]/print): signed in, member of
  * the invoice's org with invoices:view (platform owner, org admin, manager),
- * billing module entitled. Drivers, dispatchers, supervisors and company
- * managers are refused with 403 and never get a PDF. The caller's own Supabase
+ * billing module entitled. Drivers, dispatchers and supervisors never get a
+ * PDF: RLS hides the invoice from them, so the lookup answers 404 before any
+ * permission check. A user who can see the invoice but lacks invoices:view,
+ * and company managers, get 403. The caller's own Supabase
  * session cookies are handed to the headless page; no service-role key is ever
  * placed in the URL or the browser.
  */
@@ -60,6 +88,7 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const startedAt = Date.now();
   const parsedId = idSchema.safeParse((await params).id);
   if (!parsedId.success) return json({ error: "Invalid invoice id" }, 400);
   const invoiceId = parsedId.data;
@@ -108,23 +137,32 @@ export async function GET(
 
   const origin = new URL(request.url).origin;
   const host = new URL(origin).host;
-  if (!trustedHosts().has(host)) {
+  if (!(await isTrustedHost(host, access.admin, invoice.organisation_id))) {
     return json({ error: "Untrusted host" }, 400);
   }
 
-  // Forward only the caller's Supabase session cookies and the active-org
-  // cookie. Values are never logged.
+  // Forward only the caller's Supabase session cookies, the active-org cookie
+  // (pinned to this invoice's org) and, same-origin only, Vercel's own
+  // protection cookie. Values are never logged.
   const cookieStore = await cookies();
-  const forwarded = cookieStore
+  const forwarded: Array<{ name: string; value: string; url: string }> = cookieStore
     .getAll()
-    .filter((c) => c.name.startsWith("sb-") || c.name === ORG_COOKIE_NAME)
+    .filter((c) => c.name.startsWith("sb-") || c.name === "_vercel_jwt")
     .map((c) => ({ name: c.name, value: c.value, url: origin }));
-  if (forwarded.length === 0) return json({ error: "Unauthorized" }, 401);
+  if (!forwarded.some((c) => c.name.startsWith("sb-"))) {
+    return json({ error: "Unauthorized" }, 401);
+  }
+  forwarded.push({
+    name: ORG_COOKIE_NAME,
+    value: invoice.organisation_id,
+    url: origin,
+  });
 
   try {
     const { pdf, title } = await renderInvoicePdf({
       url: new URL(invoicePrintPath(invoiceId, "ops"), origin).toString(),
       cookies: forwarded,
+      startedAt,
     });
     const base = title.replace(/[^A-Za-z0-9_-]/g, "") || "invoice";
     const filename = `${base}.pdf`;
@@ -139,7 +177,7 @@ export async function GET(
     });
   } catch (error) {
     if (error instanceof InvoicePdfRenderError) {
-      return json({ error: error.message }, error.status);
+      return json({ error: error.message, code: error.code }, error.status);
     }
     return json({ error: "Could not render the invoice PDF" }, 502);
   }

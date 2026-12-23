@@ -21,6 +21,7 @@ import { queryKeys } from "@/utils/query";
 export function InvoicePrintPage({
   invoiceId,
   backHref,
+  portal = "ops",
   autoPrint = false,
   emailDeliveryConfigured = false,
   rejectDriverInvoice = false,
@@ -28,6 +29,7 @@ export function InvoicePrintPage({
 }: {
   invoiceId: string;
   backHref: string;
+  portal?: "ops" | "company";
   autoPrint?: boolean;
   emailDeliveryConfigured?: boolean;
   /** Company portal: a driver invoice is not this user's document. */
@@ -198,6 +200,7 @@ export function InvoicePrintPage({
         driverOverrideQuery.data ?? null
       )}
       backHref={backHref}
+      portal={portal}
       autoPrint={autoPrint}
       emailDeliveryConfigured={emailDeliveryConfigured}
       canSendEmail={canSendEmail}

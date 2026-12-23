@@ -3,6 +3,14 @@
  * The browser sends its own session cookies; nothing else is attached.
  */
 
+/** The PDF service failed for a reason the browser print dialog can cover. */
+export class InvoicePdfFallbackError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvoicePdfFallbackError";
+  }
+}
+
 export function invoicePdfApiPath(invoiceId: string): string {
   return `/api/invoices/${encodeURIComponent(invoiceId)}/pdf`;
 }
@@ -19,27 +27,31 @@ export async function fetchInvoicePdfFile(
   invoiceId: string,
   fallbackFilename: string
 ): Promise<void> {
-  const res = await fetch(invoicePdfApiPath(invoiceId), {
-    credentials: "same-origin",
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(invoicePdfApiPath(invoiceId), {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+  } catch {
+    throw new InvoicePdfFallbackError("Could not reach the PDF service.");
+  }
   const isPdf = res.headers.get("Content-Type")?.includes("application/pdf");
-  if (res.ok && !isPdf) {
-    // e.g. an expired session redirected to the login page.
+  if (res.status === 401) {
     throw new Error("Your session has expired. Sign in again.");
   }
-  if (!res.ok) {
-    let message = "Could not create the PDF";
+  if (res.status === 403 || res.status === 404) {
+    throw new Error("You do not have access to this invoice PDF.");
+  }
+  if (!res.ok || !isPdf) {
+    let message = "The PDF service is unavailable.";
     try {
       const body = (await res.json()) as { error?: string };
-      if (res.status === 401) message = "Your session has expired. Sign in again.";
-      else if (res.status === 403 || res.status === 404)
-        message = "You do not have access to this invoice PDF.";
-      else if (body.error) message = body.error;
+      if (body.error) message = body.error;
     } catch {
-      // non-JSON error body
+      // non-JSON body (e.g. a redirected HTML page)
     }
-    throw new Error(message);
+    throw new InvoicePdfFallbackError(message);
   }
 
   const filename =

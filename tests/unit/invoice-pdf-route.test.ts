@@ -11,6 +11,7 @@ const state = {
   user: { id: "u1" } as { id: string } | null,
   invoice: { id: INV, organisation_id: ORG } as Record<string, unknown> | null,
   roles: [{ role: "organisation_admin" }] as Array<{ role: string }>,
+  whiteLabelOrg: "a0000000-0000-4000-8000-000000000001",
   access: "granted" as "granted" | "forbidden" | "not_member",
   cookies: [
     { name: "sb-abc-auth-token", value: "SECRET-SESSION" },
@@ -23,8 +24,8 @@ const render = vi.fn();
 
 vi.mock("@/features/invoices/lib/render-invoice-pdf", () => ({
   InvoicePdfRenderError: class extends Error {
-    constructor(message: string, readonly status: number) {
-      super(message);
+    constructor(readonly code: string, readonly status = 502) {
+      super(code);
     }
   },
   renderInvoicePdf: (input: unknown) => render(input),
@@ -58,6 +59,12 @@ vi.mock("@/lib/auth/module-access", () => ({
       ok: true,
       isPlatformOwner: false,
       admin: {
+        rpc: async (_fn: string, args: { p_hostname: string }) => ({
+          data:
+            args.p_hostname === "pdf.customer.test"
+              ? [{ organisation_id: state.whiteLabelOrg }]
+              : [],
+        }),
         from: () => {
           const b: Record<string, unknown> = {};
           b.select = () => b;
@@ -100,6 +107,7 @@ describe("GET /api/invoices/[id]/pdf", () => {
     };
     expect(input.url).toBe(`http://localhost:3000/invoices/${INV}/print`);
     expect(input.url).not.toContain("SECRET");
+    expect(typeof (input as { startedAt?: number }).startedAt).toBe("number");
     expect(input.cookies.map((c) => c.name).sort()).toEqual([
       "sb-abc-auth-token",
       "workops_organisation_id",
@@ -112,7 +120,13 @@ describe("GET /api/invoices/[id]/pdf", () => {
     expect(render).not.toHaveBeenCalled();
   });
 
-  it("403 for a role without invoices:view (driver), never rendering", async () => {
+  it("404 for a driver: RLS hides the invoice before any permission check", async () => {
+    state.invoice = null;
+    expect((await call()).status).toBe(404);
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it("403 when the invoice is visible but invoices:view is missing", async () => {
     state.access = "forbidden";
     expect((await call()).status).toBe(403);
     expect(render).not.toHaveBeenCalled();
@@ -130,6 +144,31 @@ describe("GET /api/invoices/[id]/pdf", () => {
     state.roles = [{ role: "company_manager" }];
     expect((await call()).status).toBe(403);
     expect(render).not.toHaveBeenCalled();
+  });
+
+  it("pins the forwarded org cookie to the invoice's org, not the caller's current org", async () => {
+    state.cookies = [
+      { name: "sb-abc-auth-token", value: "S" },
+      { name: "workops_organisation_id", value: "other-org" },
+      { name: "_vercel_jwt", value: "J" },
+    ];
+    await call();
+    const input = render.mock.calls[0]![0] as {
+      cookies: Array<{ name: string; value: string; url: string }>;
+    };
+    const org = input.cookies.filter((c) => c.name === "workops_organisation_id");
+    expect(org).toEqual([
+      { name: "workops_organisation_id", value: ORG, url: "http://localhost:3000" },
+    ]);
+    expect(input.cookies.map((c) => c.name)).toContain("_vercel_jwt");
+    expect(input.cookies.every((c) => c.url === "http://localhost:3000")).toBe(true);
+  });
+
+  it("accepts the org's own white-label host, rejects another org's", async () => {
+    const url = `https://pdf.customer.test/api/invoices/${INV}/pdf`;
+    expect((await call(INV, url)).status).toBe(200);
+    state.whiteLabelOrg = "ffffffff-0000-4000-8000-000000000000";
+    expect((await call(INV, url)).status).toBe(400);
   });
 
   it("400 for a bad id and for an untrusted Host", async () => {

@@ -16,6 +16,7 @@ export default async function Page({
     <InvoicePrintPage
       invoiceId={id}
       backHref="/company/invoices"
+      portal="company"
       autoPrint={print === "1"}
       emailDeliveryConfigured={isEmailDeliveryConfigured()}
       rejectDriverInvoice

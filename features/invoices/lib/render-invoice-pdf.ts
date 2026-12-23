@@ -12,23 +12,86 @@ import puppeteer, { type Browser, type CookieParam } from "puppeteer-core";
  * it is authorised exactly like the caller.
  */
 
+export type InvoicePdfErrorCode =
+  | "login"
+  | "vercel_auth"
+  | "no_access"
+  | "not_found"
+  | "issuer_error"
+  | "busy"
+  | "timeout"
+  | "render_failed";
+
+const STATUS: Record<InvoicePdfErrorCode, number> = {
+  login: 401,
+  no_access: 403,
+  not_found: 404,
+  vercel_auth: 502,
+  issuer_error: 502,
+  render_failed: 502,
+  busy: 503,
+  timeout: 504,
+};
+
+const MESSAGES: Record<InvoicePdfErrorCode, string> = {
+  login: "Your session has expired. Sign in again.",
+  no_access: "You do not have access to this invoice.",
+  not_found: "This invoice could not be found.",
+  vercel_auth:
+    "This preview deployment is protected, so the PDF cannot be generated here.",
+  issuer_error: "The invoice issuer details could not be loaded.",
+  busy: "The PDF service is busy. Try again in a moment.",
+  timeout: "The PDF took too long to generate.",
+  render_failed: "Could not render the invoice PDF.",
+};
+
 export class InvoicePdfRenderError extends Error {
-  constructor(
-    message: string,
-    readonly status: 401 | 502 | 504
-  ) {
-    super(message);
+  readonly status: number;
+  constructor(readonly code: InvoicePdfErrorCode) {
+    super(MESSAGES[code]);
     this.name = "InvoicePdfRenderError";
+    this.status = STATUS[code];
   }
 }
 
+/** One overall budget per request, measured from when the request started. */
+export const PDF_DEADLINE_MS = 45_000;
+
 const SHEET_SELECTOR = ".invoice-print-sheet";
-const SHEET_TIMEOUT_MS = 30_000;
+
+// One Chromium at a time per function instance: concurrent launches would
+// race on the /tmp extraction and can exhaust the 2 GB Hobby memory.
+let queueTail: Promise<void> = Promise.resolve();
+
+async function acquire(deadlineAt: number): Promise<() => void> {
+  const previous = queueTail;
+  let release!: () => void;
+  queueTail = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(
+      () => resolve("timeout"),
+      Math.max(0, deadlineAt - Date.now())
+    );
+  });
+  const result = await Promise.race([previous.then(() => "ok" as const), timedOut]);
+  clearTimeout(timer);
+  if (result === "timeout") {
+    // Keep the chain ordered: free our slot once the one ahead finishes.
+    void previous.then(release);
+    throw new InvoicePdfRenderError("busy");
+  }
+  return release;
+}
 
 export type RenderInvoicePdfInput = {
   /** Absolute print page URL on a trusted origin. */
   url: string;
   cookies: CookieParam[];
+  /** Epoch ms the request started; the whole render must finish within PDF_DEADLINE_MS of it. */
+  startedAt: number;
 };
 
 export type RenderedInvoicePdf = {
@@ -37,43 +100,83 @@ export type RenderedInvoicePdf = {
   title: string;
 };
 
+/** Runs in the page: which terminal state is it in? */
+function detectPageState(sheetSelector: string): string | null {
+  if (document.querySelector(sheetSelector)) return "ok";
+  const { hostname, pathname } = window.location;
+  if (pathname.startsWith("/login")) return "login";
+  if (hostname.endsWith("vercel.com") || /Authentication Required/i.test(document.title))
+    return "vercel_auth";
+  const text = document.body?.innerText ?? "";
+  if (text.includes("Could not load invoice issuer")) return "issuer_error";
+  if (/No access|No organisation/.test(text)) return "no_access";
+  if (/Not found/.test(text)) return "not_found";
+  return null;
+}
+
 export async function renderInvoicePdf({
   url,
   cookies,
+  startedAt,
 }: RenderInvoicePdfInput): Promise<RenderedInvoicePdf> {
+  const deadlineAt = startedAt + PDF_DEADLINE_MS;
+  const remaining = () => {
+    const ms = deadlineAt - Date.now();
+    if (ms <= 0) throw new InvoicePdfRenderError("timeout");
+    return ms;
+  };
+
+  const release = await acquire(deadlineAt);
   let browser: Browser | null = null;
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     browser = await puppeteer.launch({
       args: await puppeteer.defaultArgs({ args: chromium.args, headless: "shell" }),
       executablePath: await chromium.executablePath(),
       headless: "shell",
       defaultViewport: { width: 1024, height: 1280 },
+      timeout: remaining(),
     });
+    // Hard stop: closing the browser makes every pending call below reject.
+    const running = browser;
+    timer = setTimeout(() => {
+      timedOut = true;
+      void running.close().catch(() => undefined);
+    }, remaining());
 
     const page = await browser.newPage();
+    // Never let the headless page refresh or rotate the caller's Supabase
+    // session: the refresh token is single-use and would sign the user out.
+    await page.setRequestInterception(true);
+    page.on("request", (req) => {
+      const u = req.url();
+      if (u.includes("/auth/v1/token") || u.includes("/auth/v1/logout")) {
+        void req.abort("blockedbyclient");
+      } else {
+        void req.continue();
+      }
+    });
     await page.setCookie(...cookies);
     await page.emulateMediaType("print");
     // Lambda runs in UTC; invoice times are SAST.
     await page.emulateTimezone("Africa/Johannesburg");
 
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20_000 });
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: remaining() });
 
-    if (new URL(page.url()).pathname.startsWith("/login")) {
-      throw new InvoicePdfRenderError("Not signed in", 401);
-    }
-
-    try {
-      await page.waitForSelector(SHEET_SELECTOR, { timeout: SHEET_TIMEOUT_MS });
-    } catch {
-      throw new InvoicePdfRenderError(
-        "The invoice page did not finish loading",
-        504
-      );
+    // Fail fast on login / no-access / Vercel sign-in instead of waiting.
+    const handle = await page.waitForFunction(detectPageState, {
+      timeout: remaining(),
+      polling: 250,
+    }, SHEET_SELECTOR);
+    const state = (await handle.jsonValue()) as string;
+    if (state !== "ok") {
+      throw new InvoicePdfRenderError(state as InvoicePdfErrorCode);
     }
 
     // Let the logo and web fonts settle before printing.
     await page
-      .waitForNetworkIdle({ idleTime: 500, timeout: 8_000 })
+      .waitForNetworkIdle({ idleTime: 500, timeout: Math.min(8_000, remaining()) })
       .catch(() => undefined);
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -88,16 +191,20 @@ export async function renderInvoicePdf({
     await page.addStyleTag({ content: "@page { size: A4; margin: 0; }" });
 
     const title = await page.title();
+    remaining();
     const pdf = await page.pdf({
       format: "A4",
       printBackground: true,
       preferCSSPageSize: true,
+      timeout: remaining(),
     });
     return { pdf, title };
   } catch (error) {
     if (error instanceof InvoicePdfRenderError) throw error;
-    throw new InvoicePdfRenderError("Could not render the invoice PDF", 502);
+    throw new InvoicePdfRenderError(timedOut ? "timeout" : "render_failed");
   } finally {
+    clearTimeout(timer);
     await browser?.close().catch(() => undefined);
+    release();
   }
 }
