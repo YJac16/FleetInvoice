@@ -386,6 +386,10 @@ body:has([data-demo-bar]) {
   body:has([data-demo-bar]) {
     padding-bottom: 0 !important;
   }
+  /* Toasts (e.g. the PDF fallback's Print button) never land on the invoice. */
+  [data-sonner-toaster] {
+    display: none !important;
+  }
 }
 
 /*

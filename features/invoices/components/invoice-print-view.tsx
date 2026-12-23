@@ -224,7 +224,15 @@ export function InvoicePrintView({
             // it to a click.
             toast.message("PDF service unavailable. Use your browser's print dialog instead.", {
               duration: 15_000,
-              action: { label: "Print", onClick: () => window.print() },
+              action: {
+                label: "Print",
+                onClick: () => {
+                  // Sonner dismisses after onClick; dismiss first and print on
+                  // the next frame so the toast is not captured.
+                  toast.dismiss();
+                  requestAnimationFrame(() => setTimeout(() => window.print(), 0));
+                },
+              },
             });
           }
         }}

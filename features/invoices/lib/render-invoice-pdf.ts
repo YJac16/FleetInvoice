@@ -56,9 +56,9 @@ const MESSAGES: Record<InvoicePdfErrorCode, string> = {
 export class InvoicePdfRenderError extends Error {
   readonly status: number;
   constructor(readonly code: InvoicePdfErrorCode) {
-    super(MESSAGES[code]);
+    super(MESSAGES[code] ?? MESSAGES.render_failed);
     this.name = "InvoicePdfRenderError";
-    this.status = STATUS[code];
+    this.status = STATUS[code] ?? 502;
   }
 }
 
@@ -127,13 +127,14 @@ export type RenderedInvoicePdf = {
  * the sheet class, our data-invoice-print-state attribute, the /login path and
  * Vercel's own host / sign-in title.
  */
-function detectPageState(sheetSelector: string): string | null {
+export function detectPageState(sheetSelector: string): string | null {
   if (document.querySelector(sheetSelector)) return "ok";
   const { hostname, pathname } = window.location;
   if (pathname === "/login" || pathname.startsWith("/login/")) return "page_login";
   if (
     hostname === "vercel.com" ||
     hostname.endsWith(".vercel.com") ||
+    pathname.startsWith("/.well-known/vercel/") ||
     document.title === "Authentication Required"
   )
     return "vercel_auth";
@@ -142,6 +143,22 @@ function detectPageState(sheetSelector: string): string | null {
     ?.getAttribute("data-invoice-print-state");
   if (marker) return `page_${marker}`;
   return null;
+}
+
+const PAGE_FAILURE_CODES: ReadonlySet<string> = new Set<InvoicePdfErrorCode>([
+  "page_login",
+  "page_no_access",
+  "page_not_found",
+  "page_issuer_error",
+  "page_load_error",
+  "vercel_auth",
+]);
+
+/** Maps a detected page state to an error code; anything unknown is a 502 render failure. */
+export function pageFailureCode(state: unknown): InvoicePdfErrorCode {
+  return typeof state === "string" && PAGE_FAILURE_CODES.has(state)
+    ? (state as InvoicePdfErrorCode)
+    : "render_failed";
 }
 
 export async function renderInvoicePdf({
@@ -202,7 +219,7 @@ export async function renderInvoicePdf({
     }, SHEET_SELECTOR);
     const state = (await handle.jsonValue()) as string;
     if (state !== "ok") {
-      throw new InvoicePdfRenderError(state as InvoicePdfErrorCode);
+      throw new InvoicePdfRenderError(pageFailureCode(state));
     }
 
     // Let the logo and web fonts settle before printing.
