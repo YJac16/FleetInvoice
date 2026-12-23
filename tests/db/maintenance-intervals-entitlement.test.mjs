@@ -36,7 +36,16 @@ const asUser = (uid, b) => psql(`BEGIN; SET LOCAL ROLE authenticated; SET LOCAL 
 
 const ORG = "a0000000-0000-4000-8000-000000000001";
 const ADMIN = admin(`select user_id from public.organisation_members where organisation_id='${ORG}' and role='organisation_admin' and status='active' limit 1`);
-const OUTSIDER = admin(`select user_id from public.organisation_members where organisation_id <> '${ORG}' and role='organisation_admin' and status='active' limit 1`);
+// Always seed our own admin of ANOTHER org, so the member-gate check can never be skipped.
+const OUT_ORG = "e8300000-0000-4000-8000-0000000009a1";
+const OUTSIDER = "e8300000-0000-4000-8000-0000000009a2";
+admin(`
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000000', '${OUTSIDER}', 'authenticated', 'authenticated', 'outsider@rls116.example.com', crypt('x', gen_salt('bf')), now(), now(), now(), '{}', '{}')
+on conflict (id) do nothing;
+insert into public.organisations (id, name, slug, status) values ('${OUT_ORG}', 'Rls116 Other Org', 'rls116-other', 'active') on conflict (id) do nothing;
+insert into public.organisation_members (organisation_id, user_id, role, status) values ('${OUT_ORG}', '${OUTSIDER}', 'organisation_admin', 'active') on conflict do nothing;
+`);
 const PLAN = "e8300000-0000-4000-8000-000000000902";
 const CAT = "e8300000-0000-4000-8000-0000000009c1";
 const CAT2 = "e8300000-0000-4000-8000-0000000009c2";
@@ -65,10 +74,8 @@ try {
   // 00116: the helper answers only for members of the org.
   check("maintenance_org_entitled: member of an entitled org -> true",
     asUser(ADMIN, `select public.maintenance_org_entitled('${ORG}');`).out === "t");
-  if (OUTSIDER) {
-    check("maintenance_org_entitled: non-member cannot probe another org (00116) -> false",
-      asUser(OUTSIDER, `select public.maintenance_org_entitled('${ORG}');`).out === "f");
-  }
+  check("maintenance_org_entitled: non-member cannot probe another org (00116) -> false",
+    asUser(OUTSIDER, `select public.maintenance_org_entitled('${ORG}');`).out === "f");
 
   admin(`delete from public.module_entitlements where plan_id='${PLAN}' and module_key='maintenance'`);
   check("not entitled: read returns nothing", asUser(ADMIN, `select count(*) from public.maintenance_intervals;`).out === "0");
@@ -82,7 +89,10 @@ try {
          delete from public.maintenance_categories where id in ('${CAT}', '${CAT2}');
          delete from public.subscriptions where organisation_id='${ORG}';
          delete from public.module_entitlements where plan_id='${PLAN}';
-         delete from public.plans where id='${PLAN}';`);
+         delete from public.plans where id='${PLAN}';
+         delete from public.organisation_members where organisation_id='${OUT_ORG}';
+         delete from public.organisations where id='${OUT_ORG}';
+         delete from auth.users where id='${OUTSIDER}';`);
   if (originalSub) {
     admin(`insert into public.subscriptions select * from json_populate_record(null::public.subscriptions, '${JSON.stringify(originalSub).replace(/'/g, "''")}'::json)`);
   }

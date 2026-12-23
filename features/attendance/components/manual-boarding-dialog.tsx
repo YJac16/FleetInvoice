@@ -132,6 +132,11 @@ export function ManualBoardingDialog({
               ))}
             </SelectContent>
           </Select>
+          {employeesQuery.isError ? (
+            <p className="text-sm text-destructive">
+              Could not load the passenger list. Close and try again.
+            </p>
+          ) : null}
         </div>
         <div className="space-y-2">
           <Label htmlFor="manual-notes">Reason / notes</Label>

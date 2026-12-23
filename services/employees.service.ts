@@ -7,6 +7,7 @@ import {
   updateTenantRow,
   type ListTenantOptions,
 } from "@/services/tenant-entity.service";
+import { isMissingRpcError } from "@/features/trips/lib/waybill-billing-readiness";
 import { createClient } from "@/lib/supabase/client";
 import { writeAuditLog } from "@/services/audit.service";
 import type { Employee } from "@/types";
@@ -41,7 +42,32 @@ export async function listPassengerDirectory(
   const { data, error } = await supabase.rpc("staff_passenger_directory", {
     p_organisation_id: organisationId,
   });
-  if (error) throw error;
+  if (error) {
+    // App deployed before 00115 (or rollback-00115 run): read the table as
+    // before. RLS decides what the caller may see; names only are returned.
+    if (!isMissingRpcError(error)) throw error;
+    const { data: rows, error: tableError } = await supabase
+      .from("employees")
+      .select("id, full_name, company_id, companies:company_id (name)")
+      .eq("organisation_id", organisationId)
+      .is("deleted_at", null)
+      .order("full_name");
+    if (tableError) throw tableError;
+    return ((rows ?? []) as unknown as Array<{
+      id: string;
+      full_name: string;
+      company_id: string | null;
+      companies: { name: string } | { name: string }[] | null;
+    }>).map((r) => {
+      const company = Array.isArray(r.companies) ? r.companies[0] : r.companies;
+      return {
+        id: r.id,
+        full_name: r.full_name,
+        company_id: r.company_id,
+        company_name: company?.name ?? null,
+      };
+    });
+  }
   return (data as PassengerDirectoryEntry[] | null) ?? [];
 }
 
@@ -50,7 +76,17 @@ export async function countPassengers(organisationId: string): Promise<number> {
   const { data, error } = await supabase.rpc("staff_passenger_count", {
     p_organisation_id: organisationId,
   });
-  if (error) throw error;
+  if (error) {
+    // 00115 not applied (yet / any more): old direct count, same filters.
+    if (!isMissingRpcError(error)) throw error;
+    const { count, error: countError } = await supabase
+      .from("employees")
+      .select("id", { count: "exact", head: true })
+      .eq("organisation_id", organisationId)
+      .is("deleted_at", null);
+    if (countError) throw countError;
+    return count ?? 0;
+  }
   return (data as number | null) ?? 0;
 }
 

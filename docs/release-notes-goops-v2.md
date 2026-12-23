@@ -43,6 +43,8 @@ Maintenance keeps its original numbers (no renumbering): both the fresh numeric 
 This replaces the order in GO.md section 2 (00093/00094/00095 are deferred; 00110, 00111 and 00112 are new). Both this order (`scripts/local-db/run-release-live-shaped.sh`) and the fresh numeric order (`scripts/local-db/run-release-fresh.sh`) pass locally (step 8).
 
 ### Rollback runbook (new files, reverse of the apply order)
+**Order with the app:** deploy: 00115 -> app. Roll back: app -> `rollback-00115`. (Deploy trap 8.)
+
 `rollback-00076b` -> `rollback-00088b` -> **`rollback-00116` -> `rollback-00114` -> `rollback-00113`** -> `rollback-00098` -> ... -> **`rollback-00115`** (before `rollback-00109`) -> `rollback-00112` ... Each file is a manual script, not part of the migration chain. `rollback-00116` restores the 00113 helper body; `rollback-00113` restores the 00098 role-only policies and drops the helper; `rollback-00115` restores dispatcher/supervisor access to passenger rows and drops the two staff functions.
 
 ### Passengers decision (21:28): who loses what
@@ -56,6 +58,8 @@ Dispatcher and supervisor no longer have `employees:view` / `employees:manage`: 
 5. 00111 must run after 00105 (it does in both orders); never grant `sync_staff_trip_invoice_line` to authenticated.
 6. Rollbacks restore the PRE-release live state (00103, 00105, 00057, 00021 bodies), not older versions.
 7. 00099 and 00106 have no `begin;/commit;` (kept byte-identical, Open question 2): apply each in its own transaction by hand.
+
+8. **00115 and the app (Passengers):** apply 00115 BEFORE deploying the app, and roll the app back BEFORE running `rollback-00115`. If the order is wrong the app does not break: `countPassengers` and `listPassengerDirectory` fall back to reading `employees` directly when `staff_passenger_count` / `staff_passenger_directory` are missing (PGRST202 / 42883), so the dashboard count and the QR / manual-boarding pickers keep working. But with the app ahead of 00115, dispatchers and supervisors still read passenger contact data through the table until 00115 is applied, and with `rollback-00115` run under the new app they regain it. Keep the order so the decision (admin + manager only) is never half applied.
 
 ### Not ported (demo-only, must never reach live)
 The role switcher (a87b44c), the demo bar, `app/api/demo/switch`, `lib/demo/accounts.ts`, and (Pass B) the demo plan switcher (`app/api/demo/plan`, `components/demo/plan-switcher*.tsx`, `lib/demo/plans.ts`). All are behind `isDemoEnabled()` (DEMO_MODE=true AND the demo Supabase ref): on live the UI renders nothing and the API returns 404 with zero DB access (unit-tested).

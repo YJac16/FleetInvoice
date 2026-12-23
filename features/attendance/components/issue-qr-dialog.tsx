@@ -204,6 +204,11 @@ export function IssueQrDialog({
                 ))}
               </SelectContent>
             </Select>
+            {employeesQuery.isError ? (
+              <p className="text-sm text-destructive">
+                Could not load the passenger list. Close and try again.
+              </p>
+            ) : null}
           </div>
           <BusyButton
             type="button"

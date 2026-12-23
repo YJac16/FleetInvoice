@@ -99,7 +99,9 @@ export async function listAttendanceEvents(
   let directory: Awaited<ReturnType<typeof listPassengerDirectory>>;
   try {
     directory = await listPassengerDirectory(organisationId);
-  } catch {
+  } catch (error) {
+    // Keep the list (names fall back to blanks) but do not hide the cause.
+    console.error("staff_passenger_directory lookup failed", error);
     return events;
   }
   const byId = new Map(directory.map((d) => [d.id, d]));
