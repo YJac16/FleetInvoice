@@ -73,6 +73,8 @@ LIVE_ORDER=(
   00082_delete_workshop_bill_supplier_audit
   00083_workshop_bill_final_lock
   00098_maintenance_intervals
+  00113_maintenance_intervals_entitlement
+  00114_maintenance_interval_guard_search_path
   00088b_workshop_bills_audit
   00076b_goops_entitlements_maintenance
 )
