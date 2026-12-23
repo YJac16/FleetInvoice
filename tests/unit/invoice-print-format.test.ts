@@ -23,10 +23,10 @@ describe("invoice print formatters", () => {
 
   it("formats times as 18h00 / 12h30", () => {
     expect(
-      formatInvoiceTime(new Date(2026, 7, 17, 18, 0).toISOString())
+      formatInvoiceTime("2026-08-17T16:00:00.000Z")
     ).toBe("18h00");
     expect(
-      formatInvoiceTime(new Date(2026, 7, 22, 12, 30).toISOString())
+      formatInvoiceTime("2026-08-22T10:30:00.000Z")
     ).toBe("12h30");
   });
 
@@ -149,7 +149,7 @@ describe("buildTripPrintRow", () => {
       line,
       {
         id: "trip-1",
-        planned_start: new Date(2026, 7, 17, 18, 0).toISOString(),
+        planned_start: "2026-08-17T16:00:00.000Z",
         notes: null,
         companies: { name: "Lewis Compliance" },
         routes: { name: "Woodstock and Town" },
@@ -178,7 +178,7 @@ describe("buildTripPrintRow", () => {
   it("prints only the amount when the line price is overridden", () => {
     const trip = {
       id: "trip-1",
-      planned_start: new Date(2026, 7, 17, 18, 0).toISOString(),
+      planned_start: "2026-08-17T16:00:00.000Z",
       notes: null,
       companies: { name: "Lewis Compliance" },
       routes: { name: "Woodstock and Town" },

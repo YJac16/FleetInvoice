@@ -1,12 +1,26 @@
-/** dd/MM/yyyy — matches Yaseen shuttle invoice PDFs */
+/** Invoices are always shown in SAST, never the device/server zone. */
+const INVOICE_TIME_ZONE = "Africa/Johannesburg";
+
+const sastParts = new Intl.DateTimeFormat("en-GB", {
+  timeZone: INVOICE_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "numeric",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function sastPart(d: Date, type: Intl.DateTimeFormatPartTypes): string {
+  return sastParts.formatToParts(d).find((p) => p.type === type)?.value ?? "";
+}
+
+/** dd/MM/yyyy (SAST) — matches Yaseen shuttle invoice PDFs */
 export function formatInvoiceDate(value: string | null | undefined): string {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  const day = String(d.getDate()).padStart(2, "0");
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const year = d.getFullYear();
-  return `${day}/${month}/${year}`;
+  return `${sastPart(d, "day")}/${sastPart(d, "month")}/${sastPart(d, "year")}`;
 }
 
 /**
@@ -55,13 +69,13 @@ export function resolveInvoicePrintDate(input: {
   return "—";
 }
 
-/** 18h00 / 12h30 — matches shuttle invoice time column */
+/** 18h00 / 12h30 (SAST) — matches shuttle invoice time column */
 export function formatInvoiceTime(value: string | null | undefined): string {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  const h = d.getHours();
-  const m = d.getMinutes();
+  const h = Number(sastPart(d, "hour"));
+  const m = Number(sastPart(d, "minute"));
   if (m === 0) return `${h}h00`;
   return `${h}h${String(m).padStart(2, "0")}`;
 }

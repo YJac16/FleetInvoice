@@ -53,6 +53,8 @@ export async function renderInvoicePdf({
     const page = await browser.newPage();
     await page.setCookie(...cookies);
     await page.emulateMediaType("print");
+    // Lambda runs in UTC; invoice times are SAST.
+    await page.emulateTimezone("Africa/Johannesburg");
 
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20_000 });
 

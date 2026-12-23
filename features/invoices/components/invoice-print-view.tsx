@@ -91,17 +91,19 @@ export function InvoicePrintBankingBlock({
   );
 }
 
-/** Contact footer (screen only). Shared with the Settings preview. */
+/** Contact footer: details are screen only, the Thank You line also prints. Shared with the Settings preview. */
 export function InvoicePrintContactBlock({
   contact,
 }: {
   contact: InvoicePrintSettings["contact"];
 }) {
   return (
-    <div className="space-y-0.5 leading-snug print:hidden">
-      {contact?.name ? <p className="font-medium">{contact.name}</p> : null}
-      {contact?.phone ? <p>{contact.phone}</p> : null}
-      {contact?.email ? <p>{contact.email}</p> : null}
+    <div className="space-y-0.5 leading-snug">
+      <div className="space-y-0.5 print:hidden">
+        {contact?.name ? <p className="font-medium">{contact.name}</p> : null}
+        {contact?.phone ? <p>{contact.phone}</p> : null}
+        {contact?.email ? <p>{contact.email}</p> : null}
+      </div>
       <p className="pt-2">Thank You</p>
     </div>
   );
