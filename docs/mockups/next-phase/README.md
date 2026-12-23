@@ -23,3 +23,17 @@ Three admin sidebar options for the full org-admin v2 menu (Overview: Dashboard;
 - **Driver bottom bar** (`nav-driver-bar.html`, 390px): same six tabs (Today, Log, Mine, Week, Fuel, Profile). The active tab gets a soft Go Blue pill behind the icon with a blue icon and label. The page shows every tab's active state. No prices, rates or amounts on the driver screen.
 
 Build notes: all three reuse the existing `Sheet` (mobile drawer), `ScrollArea`, `Tooltip` and `lucide-react` icons, and the `MAIN_NAV` / `NAV_GROUPS` data in `lib/navigation.ts` (A needs a regrouping of Trips, Staff transport and Companies; C needs a pinned-ids preference). No new dependency for any option.
+
+## Final nav (B, navy)
+
+Chosen direction: Option B (icon rail + flyout) in a navy-rail colour scheme. Open `nav-final-compare.html` to see all four states together; each state is also its own file.
+
+- **`nav-final-expanded.html`** (1440×900): 76px navy rail plus a pinned, white 232px "All pages" panel (logo + "Ops" wordmark, unpin button, filter, every group and page, Settings in the footer). The panel scrolls on its own; the active page (Trips) has a soft blue background, blue ink text and a 3px left bar. The active section (Operations) is a Go Blue rounded square on the rail.
+- **`nav-final-collapsed.html`** (1440×900): rail only, with the Operations flyout open (Trips, Staff transport, Companies) and a tooltip shown on Settings. Tooltips appear on hover and keyboard focus.
+- **`nav-final-mobile.html`** (390×844): two-pane drawer, a 72px navy rail on the left and the page list under "All pages" on the right, with Settings pinned at the bottom and a close button top right.
+- **`nav-final-driver.html`** (390×844): driver Today screen with a floating navy dock (six tabs: Today, Log, Mine, Week, Fuel, Profile; active tab is a Go Blue rounded rectangle; amber unread badge on Mine). No prices, rates or amounts on driver screens.
+- **`nav-final-compare.html`**: the four above side by side via iframes, plus design notes and colour tokens.
+
+Sections: Overview (Dashboard), People (Users, Drivers, Passengers), Fleet (Vehicles, Compliance, Fuel, Maintenance), **Operations** (Trips, Staff transport, Companies; merges Planning, Ops and Places, which fixes the thin single-item flyouts), Finance (Invoices, Rate cards, Route prices, Reports), System (Membership), Settings at the bottom. **Overview and System have one page each, so their rail buttons link straight to that page with no flyout** (the tooltip says "opens page"). Amber dots mark sections with items needing attention (Trips: 2 delayed, Maintenance: 2 overdue, Invoices: 3 unpaid).
+
+Rules baked into the mockups, for the real build: Geist only (no serif, including headings and numbers); every tap target at least 44px; focus ring is 2px, white on navy and Go Blue on white, `:focus-visible` only; transitions 150ms ease-out; no looping animation (no pulsing badges); `@media (prefers-reduced-motion: reduce)` zeroes all animation and transition durations. Colour tokens (`--go-*`) are in each file's `:root`. The rail needs about 520px of viewport height to show all buttons without scrolling. No new dependency: reuse `Sheet` for the drawer, `Tooltip`, `lucide-react` and `MAIN_NAV` in `lib/navigation.ts` (regroup Planning, Ops and Places into Operations).
