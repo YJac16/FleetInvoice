@@ -184,9 +184,8 @@ export function DriverFuelPage() {
         <CardHeader>
           <CardTitle>New fill-up</CardTitle>
           <CardDescription>
-            The office prices each fill-up from the official fuel rate; you
-            only record litres and odometer. Company is taken from the vehicle
-            when set.
+            Just record litres and odometer; the office handles the rest.
+            Company is taken from the vehicle when set.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -24,7 +24,7 @@ const read = (p: string) => readFileSync(path.join(root, p), "utf8");
 afterEach(() => cleanup());
 
 describe("DriverFuelPage shows no prices", () => {
-  it("has no unit price field and says the office prices the fill-up", () => {
+  it("has no unit price field and tells the driver the office handles the rest", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <DriverFuelPage />
@@ -36,7 +36,7 @@ describe("DriverFuelPage shows no prices", () => {
     expect(screen.queryByLabelText(/price/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Amounts are optional/)).not.toBeInTheDocument();
     // Option B (demo 00094): the office prices every fill-up; the driver never does.
-    expect(screen.getByText(/office prices each fill-up/)).toBeInTheDocument();
+    expect(screen.getByText(/the office handles the rest/)).toBeInTheDocument();
   });
 
   it("never sends a unit price to logFuelFillup", () => {
