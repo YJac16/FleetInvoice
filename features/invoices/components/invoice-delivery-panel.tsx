@@ -19,6 +19,7 @@ export function InvoiceDeliveryPanel({
   defaultToEmail,
   emailDeliveryConfigured,
   canSendEmail,
+  onDownloadPdf,
 }: {
   organisationId: string;
   invoiceId: string;
@@ -26,7 +27,10 @@ export function InvoiceDeliveryPanel({
   defaultToEmail?: string | null;
   emailDeliveryConfigured: boolean;
   canSendEmail: boolean;
+  /** Generates and downloads the invoice PDF file. */
+  onDownloadPdf: () => Promise<void>;
 }) {
+  const [downloading, setDownloading] = useState(false);
   const [to, setTo] = useState(defaultToEmail ?? "");
   const [cc, setCc] = useState("");
   const [sending, setSending] = useState(false);
@@ -62,6 +66,19 @@ export function InvoiceDeliveryPanel({
     }
   }
 
+  async function handleDownload() {
+    setDownloading(true);
+    try {
+      await onDownloadPdf();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not create the PDF"
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
     <div className="mb-6 space-y-4 print:hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -72,10 +89,11 @@ export function InvoiceDeliveryPanel({
           <Button
             variant="default"
             className="gap-2"
-            onClick={() => window.print()}
+            disabled={downloading}
+            onClick={() => void handleDownload()}
           >
             <Download className="size-4" />
-            Download / Save PDF
+            {downloading ? "Preparing PDF…" : "Download PDF"}
           </Button>
           <Button
             variant="outline"
@@ -91,7 +109,7 @@ export function InvoiceDeliveryPanel({
       <div className="rounded-xl border border-border bg-muted/20 p-4">
         <p className="text-sm font-medium">Download before you email</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Use Download / Save PDF with no email fields filled. Email is optional.
+          Use Download PDF with no email fields filled. Email is optional.
         </p>
       </div>
 

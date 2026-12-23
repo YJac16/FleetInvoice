@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import {
   resolvePrintSupplierName,
@@ -17,6 +17,7 @@ import {
   buildInvoicePdfFilename,
   invoicePdfDocumentTitle,
 } from "@/features/invoices/lib/invoice-pdf-filename";
+import { downloadInvoicePdf } from "@/features/invoices/lib/download-invoice-pdf";
 import { buildInvoicePrintRows } from "@/features/invoices/lib/invoice-print-rows";
 import {
   resolveDriverLabel,
@@ -167,6 +168,7 @@ export function InvoicePrintView({
     return () => window.clearTimeout(t);
   }, [autoPrint]);
 
+  const sheetRef = useRef<HTMLElement>(null);
   const rows = useMemo(() => buildInvoicePrintRows(lines), [lines]);
 
   const supplierName = resolvePrintSupplierName(printSettings, organisation.name);
@@ -198,6 +200,10 @@ export function InvoicePrintView({
   return (
     <div className="invoice-print-root invoice-print-flow mx-auto max-w-3xl px-4 py-6 print:max-w-none print:p-0">
       <InvoiceDeliveryPanel
+        onDownloadPdf={async () => {
+          if (!sheetRef.current) throw new Error("Invoice is not ready yet");
+          await downloadInvoicePdf(sheetRef.current, pdfFilename);
+        }}
         organisationId={organisation.id}
         invoiceId={invoice.id}
         backHref={backHref}
@@ -206,7 +212,7 @@ export function InvoicePrintView({
         canSendEmail={canSendEmail}
       />
 
-      <article className="invoice-print-sheet invoice-print-flow rounded-xl border border-border bg-background p-8 font-sans text-sm text-foreground shadow-none print:rounded-none print:border-0 print:shadow-none">
+      <article ref={sheetRef} className="invoice-print-sheet invoice-print-flow rounded-xl border border-border bg-background p-8 font-sans text-sm text-foreground shadow-none print:rounded-none print:border-0 print:shadow-none">
         <header className="grid gap-6 border-b border-black/20 pb-4 sm:grid-cols-2">
           <InvoicePrintSupplierBlock
             logoUrl={organisation.logo_url}
