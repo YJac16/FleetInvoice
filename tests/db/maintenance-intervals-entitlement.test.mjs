@@ -36,30 +36,55 @@ const asUser = (uid, b) => psql(`BEGIN; SET LOCAL ROLE authenticated; SET LOCAL 
 
 const ORG = "a0000000-0000-4000-8000-000000000001";
 const ADMIN = admin(`select user_id from public.organisation_members where organisation_id='${ORG}' and role='organisation_admin' and status='active' limit 1`);
+const OUTSIDER = admin(`select user_id from public.organisation_members where organisation_id <> '${ORG}' and role='organisation_admin' and status='active' limit 1`);
 const PLAN = "e8300000-0000-4000-8000-000000000902";
-admin(`insert into public.plans (id, code, name) values ('${PLAN}', 'mi-ent', 'Intervals entitlement plan') on conflict (id) do nothing;
-       insert into public.module_entitlements (plan_id, module_key) values ('${PLAN}', 'core') on conflict do nothing;
-       insert into public.subscriptions (organisation_id, plan_id, status) values ('${ORG}', '${PLAN}', 'active')
-       on conflict (organisation_id) do update set plan_id = excluded.plan_id, status = excluded.status;`);
 const CAT = "e8300000-0000-4000-8000-0000000009c1";
+const CAT2 = "e8300000-0000-4000-8000-0000000009c2";
 
-check("function search_path is empty (00114)",
-  admin(`select (select string_agg(c, ',') from unnest(proconfig) c where c like 'search_path=%') from pg_proc where proname='guard_maintenance_interval_same_org'`).replace(/"/g, "") === "search_path=");
+// Remember the org's own subscription so the finally block can put it back.
+const original = admin(`select coalesce((select row_to_json(s)::text from public.subscriptions s where organisation_id='${ORG}'), '')`);
+const originalSub = original ? JSON.parse(original) : null;
 
-admin(`insert into public.maintenance_categories (id, organisation_id, name) values ('${CAT}', '${ORG}', 'Intervals test') on conflict (id) do nothing;
-       insert into public.module_entitlements (plan_id, module_key) values ('${PLAN}', 'maintenance') on conflict do nothing;
-       delete from public.maintenance_intervals where organisation_id='${ORG}';`);
+try {
+  check("function search_path is empty (00114)",
+    admin(`select (select string_agg(c, ',') from unnest(proconfig) c where c like 'search_path=%') from pg_proc where proname='guard_maintenance_interval_same_org'`).replace(/"/g, "") === "search_path=");
 
-const ins = asUser(ADMIN, `insert into public.maintenance_intervals (organisation_id, category_id, interval_km) values ('${ORG}', '${CAT}', 10000);`);
-check("entitled org admin can insert", ins.ok, ins.err);
-check("entitled org admin can read", asUser(ADMIN, `select count(*) from public.maintenance_intervals;`).out === "1");
+  admin(`insert into public.plans (id, code, name) values ('${PLAN}', 'mi-ent', 'Intervals entitlement plan') on conflict (id) do nothing;
+         insert into public.module_entitlements (plan_id, module_key) values ('${PLAN}', 'core') on conflict do nothing;
+         insert into public.subscriptions (organisation_id, plan_id, status) values ('${ORG}', '${PLAN}', 'active')
+         on conflict (organisation_id) do update set plan_id = excluded.plan_id, status = excluded.status;
+         insert into public.maintenance_categories (id, organisation_id, name) values
+           ('${CAT}', '${ORG}', 'Intervals test'), ('${CAT2}', '${ORG}', 'Intervals test two') on conflict (id) do nothing;
+         insert into public.module_entitlements (plan_id, module_key) values ('${PLAN}', 'maintenance') on conflict do nothing;
+         delete from public.maintenance_intervals where organisation_id='${ORG}';`);
 
-admin(`delete from public.module_entitlements where plan_id='${PLAN}' and module_key='maintenance'`);
-check("not entitled: read returns nothing", asUser(ADMIN, `select count(*) from public.maintenance_intervals;`).out === "0");
-const upd = asUser(ADMIN, `update public.maintenance_intervals set interval_km = 5 where organisation_id='${ORG}';`);
-check("not entitled: update affects no rows", admin(`select interval_km::text from public.maintenance_intervals where organisation_id='${ORG}'`) === "10000", upd.err);
-const ins2 = asUser(ADMIN, `insert into public.maintenance_intervals (organisation_id, category_id, interval_months) values ('${ORG}', '${CAT}', 6);`);
-check("not entitled: insert denied", !ins2.ok && /row-level security|duplicate key/.test(ins2.err), ins2.err);
+  const ins = asUser(ADMIN, `insert into public.maintenance_intervals (organisation_id, category_id, interval_km) values ('${ORG}', '${CAT}', 10000);`);
+  check("entitled org admin can insert", ins.ok, ins.err);
+  check("entitled org admin can read", asUser(ADMIN, `select count(*) from public.maintenance_intervals;`).out === "1");
 
-admin(`insert into public.module_entitlements (plan_id, module_key) values ('${PLAN}', 'maintenance') on conflict do nothing; delete from public.maintenance_intervals where organisation_id='${ORG}'; delete from public.maintenance_categories where id='${CAT}';`);
+  // 00116: the helper answers only for members of the org.
+  check("maintenance_org_entitled: member of an entitled org -> true",
+    asUser(ADMIN, `select public.maintenance_org_entitled('${ORG}');`).out === "t");
+  if (OUTSIDER) {
+    check("maintenance_org_entitled: non-member cannot probe another org (00116) -> false",
+      asUser(OUTSIDER, `select public.maintenance_org_entitled('${ORG}');`).out === "f");
+  }
+
+  admin(`delete from public.module_entitlements where plan_id='${PLAN}' and module_key='maintenance'`);
+  check("not entitled: read returns nothing", asUser(ADMIN, `select count(*) from public.maintenance_intervals;`).out === "0");
+  asUser(ADMIN, `update public.maintenance_intervals set interval_km = 5 where organisation_id='${ORG}';`);
+  check("not entitled: update affects no rows", admin(`select interval_km::text from public.maintenance_intervals where organisation_id='${ORG}'`) === "10000");
+  // A different category, so a unique-key clash can never be the reason for the denial.
+  const ins2 = asUser(ADMIN, `insert into public.maintenance_intervals (organisation_id, category_id, interval_months) values ('${ORG}', '${CAT2}', 6);`);
+  check("not entitled: insert denied by RLS", !ins2.ok && /row-level security/.test(ins2.err ?? ins2.out) && !/duplicate key/.test(ins2.err ?? ins2.out), ins2.err ?? ins2.out);
+} finally {
+  admin(`delete from public.maintenance_intervals where organisation_id='${ORG}';
+         delete from public.maintenance_categories where id in ('${CAT}', '${CAT2}');
+         delete from public.subscriptions where organisation_id='${ORG}';
+         delete from public.module_entitlements where plan_id='${PLAN}';
+         delete from public.plans where id='${PLAN}';`);
+  if (originalSub) {
+    admin(`insert into public.subscriptions select * from json_populate_record(null::public.subscriptions, '${JSON.stringify(originalSub).replace(/'/g, "''")}'::json)`);
+  }
+}
 process.exit(failures ? 1 : 0);

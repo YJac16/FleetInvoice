@@ -1,14 +1,17 @@
-import { guardModulePage } from "@/lib/auth/module-guard";
+import { notFound, redirect } from "next/navigation";
+
+import { getSessionContext } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Admin Passengers (/employees, nav label "Passengers"). Not hidden.
- * Gated like the other admin screens: a role permission (passengers:view:
- * platform owner, organisation admin, manager; dispatcher and supervisor get
- * 404 first, like the finance pages) plus plan entitlement (passengers or
- * attendance, see lib/auth/module-access.ts).
- * Row access is unchanged: RLS (00109) limits who can read passenger records.
+ * Admin Passengers (/employees, nav label "Passengers"). Platform owner,
+ * organisation admin and manager only, on EVERY plan (no module requirement,
+ * so Starter keeps it). Dispatcher, supervisor and everyone else get a 404;
+ * drivers never reach this layout (the dashboard layout redirects them to
+ * their hub first).
+ * Row access is enforced again by RLS (00115).
  * The /employee and /company portals stay hidden (lib/hidden-routes.ts).
  */
 export default async function EmployeesLayout({
@@ -16,6 +19,11 @@ export default async function EmployeesLayout({
 }: {
   children: React.ReactNode;
 }) {
-  await guardModulePage(["passengers", "attendance"], undefined, "passengers:view");
+  const session = await getSessionContext();
+  if (!session) redirect("/login");
+  if (!hasPermission(session.activeRole, "employees:view", session.isPlatformOwner)) {
+    notFound();
+  }
+  if (!session.activeOrganisationId) notFound();
   return <>{children}</>;
 }

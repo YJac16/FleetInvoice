@@ -1,3 +1,4 @@
+import { listPassengerDirectory } from "@/services/employees.service";
 import { createClient } from "@/lib/supabase/client";
 import type {
   Employee,
@@ -68,6 +69,41 @@ export async function listMyTripPassengers(
   return (data as unknown as TripPassenger[]) ?? [];
 }
 
+/**
+ * Dispatchers and supervisors cannot read the employees table (00115), so the
+ * embedded employee comes back null. Fill in name and company from the narrow
+ * staff directory; contact and address details stay hidden.
+ */
+async function fillPassengerNames(
+  organisationId: string,
+  rows: TripPassenger[]
+): Promise<TripPassenger[]> {
+  if (!rows.some((r) => !(r as PassengerWithNav).employees)) return rows;
+  let directory: Awaited<ReturnType<typeof listPassengerDirectory>>;
+  try {
+    directory = await listPassengerDirectory(organisationId);
+  } catch {
+    return rows;
+  }
+  const byId = new Map(directory.map((d) => [d.id, d]));
+  return rows.map((row) => {
+    const p = row as PassengerWithNav;
+    const entry = byId.get(p.employee_id);
+    if (p.employees || !entry) return row;
+    return {
+      ...p,
+      employees: {
+        id: entry.id,
+        full_name: entry.full_name,
+        company_id: entry.company_id,
+        companies: entry.company_id
+          ? { id: entry.company_id, name: entry.company_name ?? "" }
+          : null,
+      },
+    } as unknown as TripPassenger;
+  });
+}
+
 export async function listTripPassengers(
   organisationId: string,
   tripId: string
@@ -81,7 +117,10 @@ export async function listTripPassengers(
     .neq("status", "cancelled")
     .order("requested_at", { ascending: true });
   if (error) throw error;
-  return (data as unknown as TripPassenger[]) ?? [];
+  return fillPassengerNames(
+    organisationId,
+    (data as unknown as TripPassenger[]) ?? []
+  );
 }
 
 export async function listPassengersForTrips(

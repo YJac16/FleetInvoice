@@ -20,7 +20,7 @@ import {
 import { boardingUrl } from "@/features/attendance/lib/qr";
 import { env } from "@/lib/env";
 import { issueQrToken } from "@/services/attendance.service";
-import { listEmployees } from "@/services/employees.service";
+import { listPassengerDirectory } from "@/services/employees.service";
 import { listTrips } from "@/services/trips.service";
 import { getErrorMessage } from "@/utils/errors";
 import { formatDateTime } from "@/utils/format";
@@ -75,8 +75,8 @@ export function IssueQrDialog({
   });
 
   const employeesQuery = useQuery({
-    queryKey: queryKeys.employees(organisationId),
-    queryFn: () => listEmployees(organisationId),
+    queryKey: ["passenger-directory", organisationId],
+    queryFn: () => listPassengerDirectory(organisationId),
     enabled: open,
   });
 

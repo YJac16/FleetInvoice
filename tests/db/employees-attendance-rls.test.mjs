@@ -26,6 +26,8 @@ const FILES = {
   m110: "supabase/migrations/00110_attendance_events_restrict.sql",
   rb109: "supabase/rollback-00109.sql",
   rb110: "supabase/rollback-00110.sql",
+  m115: "supabase/migrations/00115_employees_admin_manager_only.sql",
+  rb115: "supabase/rollback-00115.sql",
 };
 
 let failed = 0;
@@ -198,6 +200,14 @@ insert into public.attendance_events (id, organisation_id, trip_id, employee_id,
 on conflict (id) do nothing;
 `);
 
+// 00115 (admin/manager only) supersedes the 00109 policy. This file tests 00109
+// and 00110 as shipped, so step back to the 00109 state first; 00115 is
+// re-applied at the end and covered by tests/db/employees-admin-manager-only.test.mjs.
+{
+  const e = psqlFile(FILES.rb115);
+  check("setup: rollback-00115 restores the 00109 state", e === "", e);
+}
+
 const names = { [E1]: "E1", [E2]: "E2", [E3]: "E3", [E9]: "E9", [EV1]: "EV1", [EV2]: "EV2", [EV3]: "EV3" };
 const label = (out) =>
   out.startsWith("ERROR") ? out : out.split(",").filter(Boolean).map((x) => names[x] ?? x).sort().join(",");
@@ -320,5 +330,9 @@ check(
 );
 roleMatrix("re-applied", EXPECT_109, EXPECT_110);
 
+{
+  const e = psqlFile(FILES.m115);
+  check("teardown: 00115 re-applied", e === "", e);
+}
 console.log(failed ? "\nemployees-attendance-rls: FAILED" : "\nemployees-attendance-rls: all checks passed");
 process.exit(failed);

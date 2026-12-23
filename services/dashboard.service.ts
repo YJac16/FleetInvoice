@@ -1,3 +1,4 @@
+import { countPassengers } from "@/services/employees.service";
 import {
   countTripsPerDriver,
   sumBillsByMonth,
@@ -39,7 +40,7 @@ export async function getDashboardCounts(
     users,
   ] = await Promise.all([
     countRows("drivers", organisationId),
-    countRows("employees", organisationId),
+    countPassengers(organisationId),
     countRows("vehicles", organisationId),
     countRows("companies", organisationId),
     countRows("sites", organisationId),

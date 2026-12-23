@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { recordManualBoarding } from "@/services/attendance.service";
-import { listEmployees } from "@/services/employees.service";
+import { listPassengerDirectory } from "@/services/employees.service";
 import { listTrips } from "@/services/trips.service";
 import { getErrorMessage } from "@/utils/errors";
 import { formatDateTime } from "@/utils/format";
@@ -58,8 +58,8 @@ export function ManualBoardingDialog({
   });
 
   const employeesQuery = useQuery({
-    queryKey: queryKeys.employees(organisationId),
-    queryFn: () => listEmployees(organisationId),
+    queryKey: ["passenger-directory", organisationId],
+    queryFn: () => listPassengerDirectory(organisationId),
     enabled: open,
   });
 

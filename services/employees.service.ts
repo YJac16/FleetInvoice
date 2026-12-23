@@ -7,6 +7,7 @@ import {
   updateTenantRow,
   type ListTenantOptions,
 } from "@/services/tenant-entity.service";
+import { createClient } from "@/lib/supabase/client";
 import { writeAuditLog } from "@/services/audit.service";
 import type { Employee } from "@/types";
 
@@ -20,6 +21,37 @@ export function listEmployees(
     orderBy: "full_name",
     ...options,
   });
+}
+
+export type PassengerDirectoryEntry = {
+  id: string;
+  full_name: string;
+  company_id: string | null;
+  company_name: string | null;
+};
+
+/**
+ * Passenger names only (no phone, email or address) for the roles that run
+ * attendance and trips but may not read the employees table (00115).
+ */
+export async function listPassengerDirectory(
+  organisationId: string
+): Promise<PassengerDirectoryEntry[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("staff_passenger_directory", {
+    p_organisation_id: organisationId,
+  });
+  if (error) throw error;
+  return (data as PassengerDirectoryEntry[] | null) ?? [];
+}
+
+export async function countPassengers(organisationId: string): Promise<number> {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("staff_passenger_count", {
+    p_organisation_id: organisationId,
+  });
+  if (error) throw error;
+  return (data as number | null) ?? 0;
 }
 
 export const createEmployee = (

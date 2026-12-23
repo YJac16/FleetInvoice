@@ -10,7 +10,6 @@ export type Permission =
   | "drivers:manage"
   | "employees:view"
   | "employees:manage"
-  | "passengers:view"
   | "vehicles:view"
   | "vehicles:manage"
   | "companies:view"
@@ -59,7 +58,6 @@ export type Permission =
 const VIEW_OPS: Permission[] = [
   "dashboard:view",
   "drivers:view",
-  "employees:view",
   "vehicles:view",
   "companies:view",
   "areas:view",
@@ -79,7 +77,6 @@ const VIEW_OPS: Permission[] = [
 
 const MANAGE_OPS: Permission[] = [
   "drivers:manage",
-  "employees:manage",
   "vehicles:manage",
   "companies:manage",
   "areas:manage",
@@ -118,12 +115,12 @@ const FINANCE_MANAGE: Permission[] = [
  * step with public.maintenance_assert_writer (00074) and the 00073 RLS.
  */
 /**
- * Admin Passengers screen (/employees). Passenger records carry phone and home
- * address, so the screen is limited to platform_owner, organisation_admin and
- * manager. Dispatcher and supervisor keep employees:view for the screens that
- * embed passengers (trips, staff transport); row access stays with RLS (00109).
+ * Passengers (employees): platform_owner, organisation_admin and manager only,
+ * on every plan. Dispatcher and supervisor have neither permission; the
+ * attendance/trip screens they still run read passenger names through
+ * public.staff_passenger_directory (00115), never the table.
  */
-const PASSENGERS_ADMIN: Permission[] = ["passengers:view"];
+const PASSENGERS_ADMIN: Permission[] = ["employees:view", "employees:manage"];
 
 const MAINTENANCE_PERMS: Permission[] = ["maintenance:view", "maintenance:manage"];
 
@@ -182,7 +179,6 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   supervisor: [
     ...VIEW_OPS,
     "drivers:manage",
-    "employees:manage",
     "vehicles:manage",
     "sites:manage",
     "pickup_points:manage",

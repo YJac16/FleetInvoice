@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import { listPassengerDirectory } from "@/services/employees.service";
 import { TRIP_COLUMNS } from "@/lib/trip-columns";
 import type {
   AttendanceEvent,
@@ -92,7 +93,24 @@ export async function listAttendanceEvents(
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) throw error;
-  return (data as unknown as AttendanceEvent[]) ?? [];
+  const events = (data as unknown as AttendanceEvent[]) ?? [];
+  if (events.every((e) => e.employees)) return events;
+  // Dispatcher/supervisor cannot read employees (00115): names from the directory.
+  let directory: Awaited<ReturnType<typeof listPassengerDirectory>>;
+  try {
+    directory = await listPassengerDirectory(organisationId);
+  } catch {
+    return events;
+  }
+  const byId = new Map(directory.map((d) => [d.id, d]));
+  return events.map((event) => {
+    const entry = byId.get(event.employee_id);
+    if (event.employees || !entry) return event;
+    return {
+      ...event,
+      employees: { id: entry.id, full_name: entry.full_name, email: null },
+    } as unknown as AttendanceEvent;
+  });
 }
 
 export async function getCurrentEmployeeId(

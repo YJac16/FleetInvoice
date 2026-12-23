@@ -51,10 +51,11 @@ describe("hub and special-case guards", () => {
   it("Admin Passengers: /employees is in the sidebar (label Passengers) and guarded, not hidden", () => {
     const nav = [...MAIN_NAV, ...SECONDARY_NAV].find((i) => i.href === "/employees");
     expect(nav?.title).toBe("Passengers");
-    expect(nav?.permission).toBe("passengers:view");
+    expect(nav?.permission).toBe("employees:view");
+    expect(nav?.module).toBe("core");
     const layout = read("app/(dashboard)/employees/layout.tsx");
-    expect(layout).toContain("guardModulePage");
-    expect(layout).not.toContain("notFound()");
+    expect(layout).toContain('"employees:view"');
+    expect(layout).not.toContain("guardModulePage"); // no plan/module requirement: Starter keeps it
     expect(layout).not.toContain("guardHiddenRoute");
   });
 
@@ -80,15 +81,22 @@ describe("hub and special-case guards", () => {
   });
 });
 
-describe("passengers:view", () => {
-  it("is held by platform owner, org admin and manager only", async () => {
+describe("employees permissions (Passengers)", () => {
+  it("employees:view and employees:manage are held by platform owner, org admin and manager only", async () => {
     const { hasPermission } = await import("@/lib/permissions");
-    for (const role of ["organisation_admin", "manager"] as const) {
-      expect(hasPermission(role, "passengers:view")).toBe(true);
+    for (const perm of ["employees:view", "employees:manage"] as const) {
+      expect(hasPermission(null, perm, true)).toBe(true);
+      expect(hasPermission("organisation_admin", perm)).toBe(true);
+      expect(hasPermission("manager", perm)).toBe(true);
+      for (const role of ["dispatcher", "supervisor", "driver", "employee"] as const) {
+        expect(hasPermission(role, perm)).toBe(false);
+      }
     }
-    expect(hasPermission(null, "passengers:view", true)).toBe(true);
-    for (const role of ["dispatcher", "supervisor", "company_manager", "driver", "employee"] as const) {
-      expect(hasPermission(role, "passengers:view")).toBe(false);
-    }
+  });
+
+  it("the nav module for employees:* is core on every plan, never attendance/passengers", async () => {
+    const { moduleForPermission } = await import("@/lib/entitlements");
+    expect(moduleForPermission("employees:view")).toBe("core");
+    expect(moduleForPermission("employees:manage")).toBe("core");
   });
 });

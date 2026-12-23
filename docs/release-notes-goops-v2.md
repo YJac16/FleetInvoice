@@ -16,6 +16,7 @@ Branch `release/goops-v2` (from `demo` @ 490b8da). PR target `demo`. Nothing in 
 | `00107_fuel_slips` | Fuel slip photo (optional at the DB, private bucket), slip amount is the record, admin review RPC, checklist, price audit; weekly fuel invoice service_role only | `rollback-00107.sql` (00103/00087 bodies) |
 | `00108_period_invoice_fuel_skip_unpriced` | Period invoice skips fill-ups with no amount (no R0 line) | `rollback-00108.sql` (00101 body) |
 | `00109_employees_select_restrict` | employees SELECT: ops roles, self, scoped company manager, drivers only for their passengers | `rollback-00109.sql` (00057 policy) |
+| `00115_employees_admin_manager_only` | **Passengers are admin + manager only (Yaseen, 21:28):** employees SELECT/INSERT/UPDATE/DELETE drop dispatcher and supervisor (self, scoped company manager and assigned driver unchanged). Adds `staff_passenger_directory(org)` / `staff_passenger_count(org)` (SECURITY DEFINER, `search_path = ''`): id, name, company only, for admin/manager/dispatcher/supervisor, so Attendance and the trip passengers dialog keep showing names | `rollback-00115.sql` (00109 policy + 00002/00001 write policies) |
 | `00110_attendance_events_restrict` | attendance_events SELECT: drivers see only rows they recorded | `rollback-00110.sql` (00057 policy) |
 | `00111_invoice_sync_skip_void` | 00105 sync body + skip void weekly invoices; service_role only | `rollback-00111.sql` (00105 body) |
 | `00112_gps_ingest_geofence_switch` | `ingest_gps_points(..., p_detect_geofences default true)`; app passes false while geofences are hidden | `rollback-00112.sql` (00021 body) |
@@ -26,17 +27,26 @@ Branch `release/goops-v2` (from `demo` @ 490b8da). PR target `demo`. Nothing in 
 | `00082_delete_workshop_bill_supplier_audit` | Supplier name in the delete audit | `rollback-00082.sql` |
 | `00083_workshop_bill_final_lock` | Approved ("Final") bills are locked at the DB | `rollback-00083.sql` |
 | `00098_maintenance_intervals` | Service intervals table, **no defaults seeded** | `rollback-00098.sql` |
+| `00113_maintenance_intervals_entitlement` | `maintenance_intervals` policies also require the maintenance plan entitlement (new `maintenance_org_entitled()` helper); platform owner bypasses | `rollback-00113.sql` |
+| `00114_maintenance_interval_guard_search_path` | `guard_maintenance_interval_same_org` redefined with `search_path = ''` | `rollback-00114.sql` |
+| `00116_maintenance_org_entitled_member_gate` | `maintenance_org_entitled()` answers only for the platform owner or a member of that org (no cross-org probing); apply after 00113 | `rollback-00116.sql` (00113 body) |
 | `00088b_workshop_bills_audit` | `workshop_bills.updated_by` + audit trigger (split out of 00088) | `rollback-00088b.sql` |
 | `00076b_goops_entitlements_maintenance` | `maintenance` on Growth and Scale (not Starter) | `rollback-00076b.sql` |
 
 Deferred, not in any bootstrap: `supabase/deferred/jacobs/` (00090-00092 + org copy), `supabase/deferred/fuel-rates/` (00093-00095: superseded by the slip-amount decision, GO.md 10.8).
 
 ### Live apply order (singly, backup first)
-00099 -> 00106 -> 00076a -> 00088 -> 00097 -> 00101 -> 00107 -> 00108 -> 00109 -> 00110 -> 00111 -> 00112 -> **00073 -> 00074 -> 00075 -> 00078 -> 00082 -> 00083 -> 00098 -> 00088b -> 00076b** (Pass B: maintenance, after 00112)
+00099 -> 00106 -> 00076a -> 00088 -> 00097 -> 00101 -> 00107 -> 00108 -> 00109 -> 00110 -> 00111 -> 00112 -> 00115 -> **00073 -> 00074 -> 00075 -> 00078 -> 00082 -> 00083 -> 00098 -> 00113 -> 00114 -> 00116 -> 00088b -> 00076b** (Pass B: maintenance, after 00112; 00115 needs 00109)
 
 Maintenance keeps its original numbers (no renumbering): both the fresh numeric order and the live order above pass with 0 catalog differences after the reverse chain, on both baselines. On live, 00073-00098 sort BEFORE 00103-00106 numerically but are applied AFTER them, so **apply by hand, singly, in the order above** (do not use `supabase db push`, which refuses out-of-order files without `--include-all`). On a database that already has 00099/00106, skip both. 00088b needs 00088 and 00073; 00076b needs 00076a and the whole maintenance schema.
 
 This replaces the order in GO.md section 2 (00093/00094/00095 are deferred; 00110, 00111 and 00112 are new). Both this order (`scripts/local-db/run-release-live-shaped.sh`) and the fresh numeric order (`scripts/local-db/run-release-fresh.sh`) pass locally (step 8).
+
+### Rollback runbook (new files, reverse of the apply order)
+`rollback-00076b` -> `rollback-00088b` -> **`rollback-00116` -> `rollback-00114` -> `rollback-00113`** -> `rollback-00098` -> ... -> **`rollback-00115`** (before `rollback-00109`) -> `rollback-00112` ... Each file is a manual script, not part of the migration chain. `rollback-00116` restores the 00113 helper body; `rollback-00113` restores the 00098 role-only policies and drops the helper; `rollback-00115` restores dispatcher/supervisor access to passenger rows and drops the two staff functions.
+
+### Passengers decision (21:28): who loses what
+Dispatcher and supervisor no longer have `employees:view` / `employees:manage`: no Passengers page or nav link (404), no direct read or write of the `employees` table. Still working for them, through `staff_passenger_directory` (names and company only, no phone, email or address): the Attendance event list (passenger names), the QR-issue and manual-boarding pickers, the trip passengers dialog (names and company), and the Dashboard passenger count. The Dispatch board only counts seats and is unaffected. Not available to them any more: passenger phone, email, home address and coordinates anywhere. Drivers are unchanged (only passengers on their own assigned trips) and gain nothing.
 
 ### Deploy traps
 1. **00107 and the app are ONE window.** `log_fuel_fillup` has 12 parameters (no overload), so old app code must not run against 00107 and vice versa. The slip photo is optional at the DB (Product, 9 Dec): the driver and admin forms still send a null path and that saves (Open question 3).

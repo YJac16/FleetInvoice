@@ -99,5 +99,6 @@ export function moduleForPermission(permission: Permission): AppModule {
   if (permission.startsWith("payroll:")) return "payroll";
   if (permission.startsWith("maintenance:")) return "maintenance";
   if (permission.startsWith("reports:")) return "reports";
+  // employees:* (Passengers) is deliberately core: every plan, Starter included.
   return "core";
 }

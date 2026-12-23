@@ -61,6 +61,7 @@ LIVE_ORDER=(
   00110_attendance_events_restrict
   00111_invoice_sync_skip_void
   00112_gps_ingest_geofence_switch
+  00115_employees_admin_manager_only
   # Maintenance (restored into release 1 in Pass B). None of these is on live
   # yet, they sort before 00103-00106 numerically but are applied AFTER the
   # rest on live. Order = dependency order: schema -> RPCs -> storage -> bill
@@ -75,6 +76,7 @@ LIVE_ORDER=(
   00098_maintenance_intervals
   00113_maintenance_intervals_entitlement
   00114_maintenance_interval_guard_search_path
+  00116_maintenance_org_entitled_member_gate
   00088b_workshop_bills_audit
   00076b_goops_entitlements_maintenance
 )
