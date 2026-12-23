@@ -220,8 +220,12 @@ export function InvoicePrintView({
             await fetchInvoicePdfFile(invoice.id, pdfFilename);
           } catch (error) {
             if (!(error instanceof InvoicePdfFallbackError)) throw error;
-            toast.message("PDF service unavailable. Opening the print dialog instead.");
-            window.print();
+            // Safari can block window.print() after a long await, so hand
+            // it to a click.
+            toast.message("PDF service unavailable. Use your browser's print dialog instead.", {
+              duration: 15_000,
+              action: { label: "Print", onClick: () => window.print() },
+            });
           }
         }}
         organisationId={organisation.id}

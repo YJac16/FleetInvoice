@@ -12,34 +12,42 @@ import puppeteer, { type Browser, type CookieParam } from "puppeteer-core";
  * it is authorised exactly like the caller.
  */
 
+/**
+ * Failures seen by the headless page (page_*, vercel_auth) are render
+ * failures, not the caller's refusal: they answer 502 so the client falls back
+ * to print. Only the route's own pre-render checks answer 401/403/404.
+ */
 export type InvoicePdfErrorCode =
-  | "login"
+  | "page_login"
+  | "page_no_access"
+  | "page_not_found"
+  | "page_issuer_error"
+  | "page_load_error"
   | "vercel_auth"
-  | "no_access"
-  | "not_found"
-  | "issuer_error"
   | "busy"
   | "timeout"
   | "render_failed";
 
 const STATUS: Record<InvoicePdfErrorCode, number> = {
-  login: 401,
-  no_access: 403,
-  not_found: 404,
+  page_login: 502,
+  page_no_access: 502,
+  page_not_found: 502,
+  page_issuer_error: 502,
+  page_load_error: 502,
   vercel_auth: 502,
-  issuer_error: 502,
   render_failed: 502,
   busy: 503,
   timeout: 504,
 };
 
 const MESSAGES: Record<InvoicePdfErrorCode, string> = {
-  login: "Your session has expired. Sign in again.",
-  no_access: "You do not have access to this invoice.",
-  not_found: "This invoice could not be found.",
+  page_login: "The PDF service could not sign in to the invoice page.",
+  page_no_access: "The PDF service could not open the invoice page.",
+  page_not_found: "The PDF service could not find the invoice page.",
+  page_issuer_error: "The invoice issuer details could not be loaded.",
+  page_load_error: "The invoice page failed to load its data.",
   vercel_auth:
     "This preview deployment is protected, so the PDF cannot be generated here.",
-  issuer_error: "The invoice issuer details could not be loaded.",
   busy: "The PDF service is busy. Try again in a moment.",
   timeout: "The PDF took too long to generate.",
   render_failed: "Could not render the invoice PDF.",
@@ -59,31 +67,45 @@ export const PDF_DEADLINE_MS = 45_000;
 
 const SHEET_SELECTOR = ".invoice-print-sheet";
 
-// One Chromium at a time per function instance: concurrent launches would
-// race on the /tmp extraction and can exhaust the 2 GB Hobby memory.
-let queueTail: Promise<void> = Promise.resolve();
+// One Chromium at a time per function instance (concurrent launches race on
+// the /tmp extraction and can exhaust the 2 GB Hobby memory). At most one more
+// request may wait; anything beyond that is refused at once so the client
+// falls back to print instead of piling up.
+let active = false;
+let waiter: (() => void) | null = null;
 
-async function acquire(deadlineAt: number): Promise<() => void> {
-  const previous = queueTail;
-  let release!: () => void;
-  queueTail = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<"timeout">((resolve) => {
-    timer = setTimeout(
-      () => resolve("timeout"),
-      Math.max(0, deadlineAt - Date.now())
-    );
-  });
-  const result = await Promise.race([previous.then(() => "ok" as const), timedOut]);
-  clearTimeout(timer);
-  if (result === "timeout") {
-    // Keep the chain ordered: free our slot once the one ahead finishes.
-    void previous.then(release);
-    throw new InvoicePdfRenderError("busy");
+function releaseSlot(): void {
+  if (waiter) {
+    const next = waiter;
+    waiter = null;
+    next(); // hand the slot over; stays active
+  } else {
+    active = false;
   }
-  return release;
+}
+
+/** Exported for tests. Resolves with a release function. */
+export async function acquireRenderSlot(
+  deadlineAt: number
+): Promise<() => void> {
+  if (!active) {
+    active = true;
+    return releaseSlot;
+  }
+  if (waiter) throw new InvoicePdfRenderError("busy");
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const granted = await new Promise<boolean>((resolve) => {
+    const me = () => resolve(true);
+    waiter = me;
+    timer = setTimeout(() => {
+      if (waiter === me) waiter = null;
+      resolve(false);
+    }, Math.max(0, deadlineAt - Date.now()));
+  });
+  clearTimeout(timer);
+  if (!granted) throw new InvoicePdfRenderError("busy");
+  return releaseSlot;
 }
 
 export type RenderInvoicePdfInput = {
@@ -100,17 +122,25 @@ export type RenderedInvoicePdf = {
   title: string;
 };
 
-/** Runs in the page: which terminal state is it in? */
+/**
+ * Runs in the page: which terminal state is it in? Matches exact markers only:
+ * the sheet class, our data-invoice-print-state attribute, the /login path and
+ * Vercel's own host / sign-in title.
+ */
 function detectPageState(sheetSelector: string): string | null {
   if (document.querySelector(sheetSelector)) return "ok";
   const { hostname, pathname } = window.location;
-  if (pathname.startsWith("/login")) return "login";
-  if (hostname.endsWith("vercel.com") || /Authentication Required/i.test(document.title))
+  if (pathname === "/login" || pathname.startsWith("/login/")) return "page_login";
+  if (
+    hostname === "vercel.com" ||
+    hostname.endsWith(".vercel.com") ||
+    document.title === "Authentication Required"
+  )
     return "vercel_auth";
-  const text = document.body?.innerText ?? "";
-  if (text.includes("Could not load invoice issuer")) return "issuer_error";
-  if (/No access|No organisation/.test(text)) return "no_access";
-  if (/Not found/.test(text)) return "not_found";
+  const marker = document
+    .querySelector("[data-invoice-print-state]")
+    ?.getAttribute("data-invoice-print-state");
+  if (marker) return `page_${marker}`;
   return null;
 }
 
@@ -126,7 +156,7 @@ export async function renderInvoicePdf({
     return ms;
   };
 
-  const release = await acquire(deadlineAt);
+  const release = await acquireRenderSlot(deadlineAt);
   let browser: Browser | null = null;
   let timedOut = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -151,11 +181,12 @@ export async function renderInvoicePdf({
     await page.setRequestInterception(true);
     page.on("request", (req) => {
       const u = req.url();
-      if (u.includes("/auth/v1/token") || u.includes("/auth/v1/logout")) {
-        void req.abort("blockedbyclient");
-      } else {
-        void req.continue();
-      }
+      const settled = u.includes("/auth/v1/token") || u.includes("/auth/v1/logout")
+        ? req.abort("blockedbyclient")
+        : req.continue();
+      // A request may already be gone (page closed, deadline): never let that
+      // become an unhandled rejection.
+      settled.catch(() => undefined);
     });
     await page.setCookie(...cookies);
     await page.emulateMediaType("print");

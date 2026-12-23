@@ -91,19 +91,23 @@ export function InvoicePrintPage({
 
   if (!canView) {
     return (
-      <EmptyState
-        title="No access"
-        description="You do not have permission to view invoices."
-      />
+      <div data-invoice-print-state="no_access">
+        <EmptyState
+          title="No access"
+          description="You do not have permission to view invoices."
+        />
+      </div>
     );
   }
 
   if (!organisationId) {
     return (
-      <EmptyState
-        title="No organisation"
-        description="Select an organisation to print invoices."
-      />
+      <div data-invoice-print-state="no_access">
+        <EmptyState
+          title="No organisation"
+          description="Select an organisation to print invoices."
+        />
+      </div>
     );
   }
 
@@ -140,7 +144,7 @@ export function InvoicePrintPage({
 
   if (previewFailed) {
     return (
-      <div className="space-y-4 p-6">
+      <div className="space-y-4 p-6" data-invoice-print-state="load_error">
         <AdminLoadError
           error={invoiceQuery.error ?? orgQuery.error ?? linesQuery.error}
           onRetry={() => {
@@ -160,7 +164,7 @@ export function InvoicePrintPage({
   // that could put the wrong party's account on the invoice.
   if (driverOverrideQuery.isError) {
     return (
-      <div className="space-y-4 p-6">
+      <div className="space-y-4 p-6" data-invoice-print-state="issuer_error">
         <EmptyState
           title="Could not load invoice issuer"
           description="The driver's invoice issuer details could not be loaded, so this invoice cannot be printed. Try again, or contact an administrator."
@@ -177,7 +181,7 @@ export function InvoicePrintPage({
 
   if (!invoice || !organisation || (rejectDriverInvoice && invoice.driver_id)) {
     return (
-      <div className="space-y-4 p-6">
+      <div className="space-y-4 p-6" data-invoice-print-state="not_found">
         <EmptyState
           title="Not found"
           description="This invoice is missing or you cannot access it."
