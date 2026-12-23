@@ -114,6 +114,36 @@ export function InvoicePrintContactBlock({
   );
 }
 
+/**
+ * Fallback when the PDF service fails. window.print() runs synchronously in
+ * the click (Safari only honours it as a user gesture), after the toaster is
+ * hidden instantly so no fading toast can be captured on the printout.
+ */
+export function showPrintFallbackToast(): void {
+  const id = toast.message(
+    "PDF service unavailable. Use your browser's print dialog instead.",
+    {
+      duration: 15_000,
+      action: {
+        label: "Print",
+        onClick: () => {
+          const toaster = document.querySelector<HTMLElement>(
+            "[data-sonner-toaster]"
+          );
+          const previous = toaster?.style.display ?? "";
+          if (toaster) toaster.style.display = "none";
+          toast.dismiss(id);
+          try {
+            window.print();
+          } finally {
+            if (toaster) toaster.style.display = previous;
+          }
+        },
+      },
+    }
+  );
+}
+
 export function InvoicePrintView({
   organisation,
   company,
@@ -222,18 +252,7 @@ export function InvoicePrintView({
             if (!(error instanceof InvoicePdfFallbackError)) throw error;
             // Safari can block window.print() after a long await, so hand
             // it to a click.
-            toast.message("PDF service unavailable. Use your browser's print dialog instead.", {
-              duration: 15_000,
-              action: {
-                label: "Print",
-                onClick: () => {
-                  // Sonner dismisses after onClick; dismiss first and print on
-                  // the next frame so the toast is not captured.
-                  toast.dismiss();
-                  requestAnimationFrame(() => setTimeout(() => window.print(), 0));
-                },
-              },
-            });
+            showPrintFallbackToast();
           }
         }}
         organisationId={organisation.id}
