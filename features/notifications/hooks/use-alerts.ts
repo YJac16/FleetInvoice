@@ -21,12 +21,19 @@ import {
   COMPLIANCE_WINDOW_DAYS,
   type Alert,
 } from "@/features/notifications/lib/alerts";
+import { alertTypeOf, resolveChannels, typesForRole } from "@/features/notifications/lib/alert-types";
 import { listRecentInvoiceEvents } from "@/features/notifications/lib/queries";
 import { listComplianceRenewals, listMyCompliance } from "@/services/compliance.service";
 import {
   listMyDriverNotifications,
   markNotificationRead,
 } from "@/services/driver-notifications.service";
+import {
+  listMyPrefs,
+  listOrgDefaults,
+  listMyReads,
+  upsertMyReads,
+} from "@/services/notification-preferences.service";
 import { listMyAdminNotifications, markAdminNotificationRead } from "@/services/admin-notifications.service";
 import { listMyDriverSubmissions, listPendingDriverSubmissions } from "@/services/driver-submitted-trips.service";
 
@@ -90,11 +97,50 @@ export function useAlerts() {
     ...opts,
   });
 
-  const storageKey = profile?.id && orgId ? readStorageKey(profile.id, orgId) : null;
+  const userId = profile?.id ?? null;
+  const storageKey = userId && orgId ? readStorageKey(userId, orgId) : null;
   const [read, setRead] = useState<Set<string>>(() => new Set());
+
+  const prefs = useQuery({
+    queryKey: ["alerts", "prefs", org, userId],
+    queryFn: () => listMyPrefs(orgId!, userId!),
+    enabled: on && Boolean(userId),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const orgDefaults = useQuery({
+    queryKey: ["alerts", "org-defaults", org],
+    queryFn: () => listOrgDefaults(orgId!),
+    enabled: on,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const serverReads = useQuery({
+    queryKey: ["alerts", "reads", org, userId],
+    queryFn: () => listMyReads(orgId!, userId!),
+    enabled: on && Boolean(userId),
+    retry: false,
+    refetchInterval: 60_000,
+  });
+
+  // Local first (instant, and the fallback if the table is unavailable).
   useEffect(() => {
     setRead(storageKey ? loadRead(storageKey) : new Set());
   }, [storageKey]);
+
+  // Once the table answers: merge the local set into it (one upsert), then adopt the union.
+  const [merged, setMerged] = useState<string | null>(null);
+  useEffect(() => {
+    if (!storageKey || !orgId || !userId || !serverReads.data) return;
+    const local = loadRead(storageKey);
+    const remote = new Set(serverReads.data);
+    if (merged !== storageKey) {
+      const missing = [...local].filter((k) => !remote.has(k));
+      setMerged(storageKey);
+      if (missing.length) void upsertMyReads(orgId, userId, missing).catch(() => undefined);
+    }
+    setRead(new Set([...local, ...remote]));
+  }, [serverReads.data, storageKey, orgId, userId, merged]);
 
   const alerts = useMemo<Alert[]>(() => {
     const now = new Date();
@@ -111,8 +157,17 @@ export function useAlerts() {
       list.push(...inboxAlerts("driver", driverInbox.data).filter((a) => !/\bR\s?\d/.test(`${a.title} ${a.body}`)));
     }
     if (mySubmissions.data) list.push(...driverTripResultAlerts(mySubmissions.data, now));
-    return sortAlerts(list);
-  }, [compliance.data, server.data, pending.data, invoices.data, adminInbox.data, driverInbox.data, mySubmissions.data, isDriver]);
+    const allowed = new Set(typesForRole(activeRole, isPlatformOwner).map((t) => t.id));
+    const u = prefs.data ?? [];
+    const o = orgDefaults.data ?? [];
+    return sortAlerts(
+      list.filter((a) => {
+        const type = alertTypeOf(a);
+        if (!type) return true; // existing inbox rows are always shown
+        return allowed.has(type) && resolveChannels(type, u, o).inApp;
+      })
+    );
+  }, [prefs.data, orgDefaults.data, activeRole, isPlatformOwner, compliance.data, server.data, pending.data, invoices.data, adminInbox.data, driverInbox.data, mySubmissions.data, isDriver]);
 
   const readMutation = useMutation({
     mutationFn: async (a: Alert) => {
@@ -135,11 +190,17 @@ export function useAlerts() {
         saveRead(storageKey, next, alerts.map((a) => a.key));
         return next;
       });
+      if (orgId && userId) {
+        const keys = items.filter((a) => !a.inbox).map((a) => a.key);
+        void upsertMyReads(orgId, userId, keys)
+          .then(() => queryClient.invalidateQueries({ queryKey: ["alerts", "reads", org, userId] }))
+          .catch(() => undefined); // table unavailable: localStorage already has it
+      }
       items.forEach((a) => {
         if (a.inbox && !a.inbox.readAt) readMutation.mutate(a);
       });
     },
-    [storageKey, alerts, readMutation]
+    [storageKey, alerts, readMutation, orgId, userId, org, queryClient]
   );
 
   const unreadAlerts = alerts.filter((a) => isUnread(a, read));

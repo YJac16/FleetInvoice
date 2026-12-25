@@ -19,6 +19,7 @@ import { TextField } from "@/components/forms/form-fields";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { NotificationSection } from "@/features/notifications/components/notification-preferences";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
 import {
   getMyEmployeeRecord,
@@ -267,6 +268,8 @@ export function ProfilePage({ variant = "ops" }: ProfilePageProps) {
             </Link>
             .
           </p>
+
+          <NotificationSection mode="user" />
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
             {isFieldPortal ? (

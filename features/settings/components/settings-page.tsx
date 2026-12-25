@@ -39,6 +39,7 @@ import {
   removeOrganisationLogo,
   uploadOrganisationLogo,
 } from "@/services/org-logo.service";
+import { NotificationPreferences } from "@/features/notifications/components/notification-preferences";
 import { InvoicePrintPreview } from "@/features/settings/components/invoice-print-preview";
 import { ServiceLocationsSettings } from "@/features/settings/components/service-locations-settings";
 import { getErrorMessage } from "@/utils/errors";
@@ -81,9 +82,10 @@ const EMPTY_INVOICE_PRINT: InvoicePrintFormValues = {
 };
 
 export function SettingsPage() {
-  const { can } = useOrg();
+  const { can, activeRole, isPlatformOwner } = useOrg();
   const organisationId = useActiveOrgId();
   const canManage = can("settings:manage");
+  const isOrgAdmin = activeRole === "organisation_admin" || isPlatformOwner;
   const queryClient = useQueryClient();
   const logoInputRef = useRef<HTMLInputElement>(null);
 
@@ -324,6 +326,20 @@ export function SettingsPage() {
           </Card>
 
           <div className="grid gap-6 lg:grid-cols-[minmax(0,42rem)_minmax(0,1fr)] lg:items-start">
+          {isOrgAdmin ? (
+            <Card className="max-w-2xl">
+              <CardHeader>
+                <CardTitle className="font-sans">Notification defaults</CardTitle>
+                <CardDescription>
+                  Defaults for everyone in the organisation. People can override these on their profile.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <NotificationPreferences mode="org" />
+              </CardContent>
+            </Card>
+          ) : null}
+
           <Card className="max-w-2xl">
             <CardHeader>
               <CardTitle>Invoice print</CardTitle>
