@@ -18,7 +18,7 @@ import { OrgProvider } from "@/components/layout/org-context";
 import { PortalClock } from "@/components/layout/portal-clock";
 import { PageFadeIn } from "@/components/shared/page-fade-in";
 import { DriverThemeControl } from "@/features/driver-portal/components/driver-theme-control";
-import { NotificationBell } from "@/features/driver-portal/components/notification-bell";
+import { AlertsBell } from "@/features/notifications/components/alerts-bell";
 import { StaffTripGpsTracker } from "@/features/driver-portal/components/staff-trip-gps-tracker";
 import {
   DriverPresenceProvider,
@@ -77,7 +77,7 @@ function DriverHeader({ profile }: { profile: Profile }) {
           </div>
           <div className="ml-auto flex shrink-0 items-center">
             <DriverThemeControl variant="icon" />
-            <NotificationBell />
+            <AlertsBell tone="driver" />
             <button
               type="button"
               onClick={() => void signOut()}

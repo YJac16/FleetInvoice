@@ -3,7 +3,7 @@
 import { OrganisationSwitcher } from "@/components/layout/organisation-switcher";
 import { PortalClock } from "@/components/layout/portal-clock";
 import { UserNav } from "@/components/layout/user-nav";
-import { AdminNotificationBell } from "@/features/compliance/components/admin-notification-bell";
+import { AlertsBell } from "@/features/notifications/components/alerts-bell";
 
 export function AppHeader() {
   return (
@@ -13,7 +13,7 @@ export function AppHeader() {
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1">
         <PortalClock className="mr-1 hidden sm:inline-flex" />
-        <AdminNotificationBell />
+        <AlertsBell />
         <UserNav />
       </div>
     </header>
