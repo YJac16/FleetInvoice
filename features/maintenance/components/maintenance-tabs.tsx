@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useOptimistic } from "react";
 
+import { usePendingNavigation } from "@/components/shared/pending-navigation";
 import { CompactSelect } from "@/components/shared/compact-select";
 
 import { cn } from "@/lib/utils";
@@ -22,17 +24,25 @@ export function MaintenanceTabs({ showWorthKeeping = false }: { showWorthKeeping
   const router = useRouter();
   const tabs = showWorthKeeping ? [...TABS, WORTH_KEEPING_TAB] : TABS;
   const current = tabs.find((t) => pathname === t.href || pathname.startsWith(`${t.href}/`));
+  const { pending, run } = usePendingNavigation();
+  // Keep the chosen section visible while the next page loads.
+  const [chosen, setChosen] = useOptimistic<string | null>(null);
   return (
     <>
     <CompactSelect
       className="-mt-2 mb-6 lg:hidden"
       label="Section"
-      value={current?.href ?? ""}
+      value={chosen ?? current?.href ?? ""}
       placeholder="Choose a section"
       options={tabs.map((t) => ({ value: t.href, label: t.label }))}
-      onChange={(href) => router.push(href)}
+      onChange={(href) =>
+        run(() => {
+          setChosen(href);
+          router.push(href);
+        })
+      }
     />
-    <nav aria-label="Maintenance sections" className="-mt-2 mb-6 hidden gap-1 overflow-x-auto rounded-xl border bg-muted p-1 lg:inline-flex">
+    <nav aria-label="Maintenance sections" aria-busy={pending} className="-mt-2 mb-6 hidden gap-1 overflow-x-auto rounded-xl border bg-muted p-1 lg:inline-flex">
       {tabs.map((tab) => {
         const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
         return (
