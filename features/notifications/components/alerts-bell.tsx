@@ -153,7 +153,7 @@ export function AlertsBell({ tone = "admin" }: { tone?: "admin" | "driver" }) {
       {unread > 0 ? (
         <span
           aria-hidden
-          className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground"
+          className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-white dark:bg-[#dc2626]"
         >
           {unread > 9 ? "9+" : unread}
         </span>

@@ -28,9 +28,9 @@ import { cn } from "@/lib/utils";
  */
 
 export const RAIL_BTN =
-  "relative grid size-11 shrink-0 place-items-center rounded-lg text-[#dbe4f0] outline-none hover:bg-[#16304f] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white motion-safe:transition-colors motion-safe:duration-150 motion-reduce:transition-none";
+  "relative grid size-11 shrink-0 place-items-center rounded-lg text-[var(--rail-fg)] outline-none hover:bg-[var(--rail-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--rail-focus)] motion-safe:transition-colors motion-safe:duration-150 motion-reduce:transition-none";
 const RAIL_LIT =
-  "bg-[rgba(0,109,255,.22)] text-white before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-[3px] before:bg-[#006dff] before:content-['']";
+  "bg-[var(--rail-active-bg)] text-[var(--rail-active-fg)] before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-[3px] before:bg-[var(--rail-accent)] before:content-['']";
 
 const HEADER_CLEARANCE = 64; // keep pop-outs below the 56px top bar (and its bell)
 

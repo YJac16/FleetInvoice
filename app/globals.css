@@ -55,6 +55,18 @@
   Light surfaces by default, Deep Navy chrome in dark mode, Go Blue accent.
 */
 :root {
+  /* Nav rail: light in light mode, navy in dark mode (see .dark). */
+  --rail-bg: #ffffff;
+  --rail-fg: #0b1f3b;
+  --rail-muted: #5a6b82;
+  --rail-hover: #f1f5f9;
+  --rail-active-bg: #e6f0ff;
+  --rail-active-fg: #0050c8;
+  --rail-accent: #006dff;
+  --rail-border: #d5dde6;
+  --rail-focus: #006dff;
+  --rail-logo-fg: #0b1f3b;
+  --rail-dot: #b45309;
   --background: #e8edf2;
   --foreground: #0b1f3b;
   --card: #ffffff;
@@ -95,6 +107,17 @@
 }
 
 .dark {
+  --rail-bg: #0b1f3b;
+  --rail-fg: #dbe4f0;
+  --rail-muted: #9fb3cc;
+  --rail-hover: #16304f;
+  --rail-active-bg: rgba(0, 109, 255, 0.22);
+  --rail-active-fg: #ffffff;
+  --rail-accent: #006dff;
+  --rail-border: rgba(255, 255, 255, 0.1);
+  --rail-focus: #ffffff;
+  --rail-logo-fg: #ffffff;
+  --rail-dot: #ffb020;
   --background: #071428;
   --foreground: #e8edf2;
   --card: #0b1f3b;

@@ -16,8 +16,7 @@ import {
 import { MAIN_NAV, SECONDARY_NAV, type NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-/** One navy for the whole nav, in light and dark mode alike. */
-export const NAVY = "#0b1f3b";
+/** Nav colours come from the --rail-* tokens in globals.css (light rail, navy in dark mode). */
 
 /**
  * Same visibility checks the sidebar always used (hidden route, permission,
@@ -60,7 +59,7 @@ export function AttentionDot({ label }: { label: string }) {
     <>
       <span
         aria-hidden
-        className="absolute top-1.5 right-1.5 size-2 rounded-full bg-[#ffb020] ring-2 ring-[#0b1f3b]"
+        className="absolute top-1.5 right-1.5 size-2 rounded-full bg-[var(--rail-dot)] ring-2 ring-[var(--rail-bg)]"
       />
       <span className="sr-only">, {label}</span>
     </>
@@ -68,15 +67,15 @@ export function AttentionDot({ label }: { label: string }) {
 }
 
 const ROW_BASE =
-  "relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm outline-none motion-safe:transition-colors motion-safe:duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white";
+  "relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm outline-none motion-safe:transition-colors motion-safe:duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--rail-focus)]";
 
 /** Soft tint + 3px accent bar, never a solid fill. */
 export function rowClass(active: boolean) {
   return cn(
     ROW_BASE,
     active
-      ? "bg-[rgba(0,109,255,.22)] font-medium text-white before:absolute before:inset-y-2 before:-left-2 before:w-[3px] before:rounded-r-[3px] before:bg-[#006dff] before:content-['']"
-      : "text-[#dbe4f0] hover:bg-[#16304f]"
+      ? "bg-[var(--rail-active-bg)] font-medium text-[var(--rail-active-fg)] before:absolute before:inset-y-2 before:-left-2 before:w-[3px] before:rounded-r-[3px] before:bg-[var(--rail-accent)] before:content-['']"
+      : "text-[var(--rail-fg)] hover:bg-[var(--rail-hover)]"
   );
 }
 
@@ -132,7 +131,7 @@ export function NavGroups({
         >
           <h3
             id={`${idPrefix}-${section.id}`}
-            className="px-3 pt-3 pb-1 font-sans text-[11px] font-medium tracking-wide text-[#9fb3cc] uppercase"
+            className="px-3 pt-3 pb-1 font-sans text-[11px] font-medium tracking-wide text-[var(--rail-muted)] uppercase"
           >
             {section.label}
           </h3>

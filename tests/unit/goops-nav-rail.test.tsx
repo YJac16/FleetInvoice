@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -48,7 +50,10 @@ describe("one navy sidebar", () => {
   it("is a single navy list: icon + name rows under section labels, no filter, pins, tiles or white panel", () => {
     const { container } = render(<AppSidebar />);
     const aside = container.querySelector("aside") as HTMLElement;
-    expect(aside.style.background).toMatch(/#0b1f3b|rgb\(11, 31, 59\)/);
+    // Colours come from the --rail-* tokens: light rail in light mode, navy in dark.
+    expect(aside.style.background).toBe("");
+    expect(aside.className).toContain("bg-[var(--rail-bg)]");
+    expect(aside.className).toContain("border-[var(--rail-border)]");
     expect(screen.queryByLabelText("Filter pages")).toBeNull();
     expect(screen.queryByText("All pages")).toBeNull();
     expect(screen.queryByText("Pinned")).toBeNull();
@@ -77,7 +82,7 @@ describe("one highlight", () => {
       const cur = current(container);
       expect(cur).toHaveLength(1);
       expect(cur[0].textContent).toBe("Trips");
-      expect(cur[0].className).toContain("rgba(0,109,255,.22)");
+      expect(cur[0].className).toContain("bg-[var(--rail-active-bg)]");
       expect(cur[0].className).not.toMatch(/(^|\s)(bg-\[#006dff\]|bg-primary)/);
       unmount();
     }
@@ -234,5 +239,28 @@ describe("phone rail", () => {
     }
     const btns = [...aside.querySelectorAll("a, button")];
     for (const b of btns.filter((x) => x.className.includes("size-11"))) expect(b.className).toContain("size-11");
+  });
+});
+
+describe("rail colour tokens", () => {
+  const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+  const block = (sel: string) => css.slice(css.indexOf(sel), css.indexOf("}", css.indexOf(sel)));
+  it("light values", () => {
+    const l = block(":root {\n  /* Nav rail");
+    for (const [k, v] of Object.entries({ bg: "#ffffff", fg: "#0b1f3b", muted: "#5a6b82", hover: "#f1f5f9", "active-bg": "#e6f0ff", "active-fg": "#0050c8", accent: "#006dff", border: "#d5dde6", focus: "#006dff", "logo-fg": "#0b1f3b", dot: "#b45309" })) {
+      expect(l).toContain(`--rail-${k}: ${v};`);
+    }
+  });
+  it("dark values are exactly today's navy rail", () => {
+    const d = block(".dark {\n  --rail-bg");
+    for (const [k, v] of Object.entries({ bg: "#0b1f3b", fg: "#dbe4f0", muted: "#9fb3cc", hover: "#16304f", "active-bg": "rgba(0, 109, 255, 0.22)", "active-fg": "#ffffff", accent: "#006dff", border: "rgba(255, 255, 255, 0.1)", focus: "#ffffff", "logo-fg": "#ffffff", dot: "#ffb020" })) {
+      expect(d).toContain(`--rail-${k}: ${v};`);
+    }
+  });
+  it("phone rail and rows use the tokens", () => {
+    const { container } = render(<PhoneRail />);
+    const aside = container.querySelector("aside[data-phone-rail]") as HTMLElement;
+    expect(aside.style.background).toBe("");
+    expect(aside.className).toContain("bg-[var(--rail-bg)]");
   });
 });

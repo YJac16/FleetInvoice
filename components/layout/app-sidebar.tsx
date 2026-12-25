@@ -8,7 +8,6 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { GoOpsLogo } from "@/components/brand/goops-logo";
 import { GoOpsSymbol } from "@/components/brand/goops-symbol";
 import {
-  NAVY,
   NavGroups,
   NavRow,
   useVisibleNav,
@@ -103,9 +102,8 @@ function DesktopSidebar({ onNavigate, badges }: AppSidebarProps) {
       />
       <aside
         data-collapsed={collapsed ? "true" : undefined}
-        style={{ background: NAVY }}
         className={cn(
-          "fixed inset-y-0 left-0 z-30 flex h-dvh flex-col font-sans print:hidden",
+          "fixed inset-y-0 left-0 z-30 flex h-dvh flex-col border-r border-[var(--rail-border)] bg-[var(--rail-bg)] font-sans text-[var(--rail-fg)] print:hidden",
           "motion-safe:transition-[width] motion-safe:duration-200 motion-reduce:transition-none",
           collapsed ? "w-16" : "w-60"
         )}
@@ -121,7 +119,7 @@ function DesktopSidebar({ onNavigate, badges }: AppSidebarProps) {
               href="/dashboard"
               onClick={onNavigate}
               aria-label="GoOps dashboard"
-              className="inline-flex rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="inline-flex rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rail-focus)]"
             >
               <GoOpsSymbol size={24} />
             </Link>
@@ -169,7 +167,7 @@ function DesktopSidebar({ onNavigate, badges }: AppSidebarProps) {
 
         <div
           className={cn(
-            "flex shrink-0 flex-col gap-1 border-t border-white/10 p-2",
+            "flex shrink-0 flex-col gap-1 border-t border-[var(--rail-border)] p-2",
             collapsed && "items-center"
           )}
         >
@@ -220,15 +218,14 @@ export function PhoneRail({ onNavigate, badges: override }: AppSidebarProps) {
       <div aria-hidden data-nav-spacer="" className="w-14 shrink-0 md:hidden print:hidden" />
       <aside
         data-phone-rail=""
-        style={{ background: NAVY }}
-        className="fixed inset-y-0 left-0 z-30 flex h-dvh w-14 flex-col items-center font-sans md:hidden print:hidden"
+        className="fixed inset-y-0 left-0 z-30 flex h-dvh w-14 flex-col items-center border-r border-[var(--rail-border)] bg-[var(--rail-bg)] font-sans text-[var(--rail-fg)] md:hidden print:hidden"
       >
         <div className="grid h-14 shrink-0 place-items-center">
           <Link
             href="/dashboard"
             onClick={onNavigate}
             aria-label="GoOps dashboard"
-            className="grid size-11 place-items-center rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="grid size-11 place-items-center rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rail-focus)]"
           >
             <GoOpsSymbol size={22} />
           </Link>
@@ -240,7 +237,7 @@ export function PhoneRail({ onNavigate, badges: override }: AppSidebarProps) {
           <RailSections sections={nav.sections} active={nav.active} badges={badges} onNavigate={onNavigate} />
         </nav>
         {settings ? (
-          <div className="flex shrink-0 justify-center border-t border-white/10 p-1.5">
+          <div className="flex shrink-0 justify-center border-t border-[var(--rail-border)] p-1.5">
             <RailSettingsLink item={settings} active={nav.active} onNavigate={onNavigate} />
           </div>
         ) : null}
