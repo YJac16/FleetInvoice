@@ -49,6 +49,7 @@ import {
 import { DashboardRoleDefaults } from "@/features/dashboard/components/dashboard-role-defaults";
 import { NotificationPreferences } from "@/features/notifications/components/notification-preferences";
 import { InvoicePrintPreview } from "@/features/settings/components/invoice-print-preview";
+import { CompanyProfileCard, CurrentPlanCard, DriversCompletenessCard, VehiclesCompletenessCard } from "@/features/settings/components/org-profile-extras";
 import { ServiceLocationsSettings } from "@/features/settings/components/service-locations-settings";
 import { getErrorMessage } from "@/utils/errors";
 import { queryKeys } from "@/utils/query";
@@ -276,6 +277,8 @@ function OrganisationSettings() {
               </form>
             </CardContent>
           </Card>
+
+          <CompanyProfileCard organisationId={organisationId} slug={orgQuery.data?.slug} />
 
           <Card className="max-w-2xl">
             <CardHeader>
@@ -511,6 +514,10 @@ function OrganisationSettings() {
           </div>
 
           <ServiceLocationsSettings organisationId={organisationId} />
+
+          <CurrentPlanCard organisationId={organisationId} />
+          <DriversCompletenessCard organisationId={organisationId} />
+          <VehiclesCompletenessCard organisationId={organisationId} />
         </>
       </AdminQueryGate>
     </div>

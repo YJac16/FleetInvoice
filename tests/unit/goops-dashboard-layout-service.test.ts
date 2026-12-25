@@ -44,3 +44,19 @@ describe("dashboard layout RPCs", () => {
     expect(rpc).toHaveBeenCalledWith("dashboard_save_role_default", { p_organisation_id: "o1", p_role: "driver", p_card_order: ["driver_week_summary"] });
   });
 });
+
+describe("driver Today cards follow the saved order and never show money", async () => {
+  const { cardsToRender, cardsForRole } = await import("@/features/dashboard/lib/card-catalogue");
+  it("saved order reverses the default; unknown and money ids are dropped", () => {
+    expect(cardsToRender("driver", { order: null, source: "app_default" })).toEqual(["driver_docs_attention"]);
+    expect(cardsToRender("driver", { order: ["driver_week_summary", "driver_docs_attention"], source: "user" })).toEqual(["driver_week_summary", "driver_docs_attention"]);
+    expect(cardsToRender("driver", { order: ["invoice_totals", "driver_week_summary", "nope"] as never, source: "user" })).toEqual(["driver_week_summary"]);
+    expect(cardsForRole("driver").every((c) => !c.money)).toBe(true);
+  });
+  it("the Today page maps the ordered list, not fixed positions", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("features/driver-portal/components/driver-today-page.tsx", "utf8");
+    expect(src).toContain("driverCards.map((id)");
+    expect(src.indexOf("driverCards.map((id)")).toBeLessThan(src.indexOf("<StaffTripCard"));
+  });
+});

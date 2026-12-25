@@ -6,7 +6,7 @@ const tables: Record<string, unknown[]> = {};
 function builder(table: string) {
   const b: Record<string, unknown> = {};
   const chain = () => b;
-  for (const m of ["select", "eq", "is", "not", "contains", "limit"]) b[m] = chain;
+  for (const m of ["select", "eq", "is", "not", "contains", "limit", "or", "gte", "neq"]) b[m] = chain;
   b.insert = (row: Record<string, unknown>) => {
     inserts.push({ table, ...row });
     return Promise.resolve({ error: null });
@@ -14,7 +14,10 @@ function builder(table: string) {
   (b as { then: unknown }).then = (res: (v: unknown) => unknown) => res({ data: tables[table] ?? [], error: null });
   return b;
 }
-vi.mock("@/lib/supabase/admin", () => ({ createServiceClient: () => ({ from: builder }) }));
+vi.mock("@/lib/supabase/admin", () => ({
+  createServiceClient: () => ({ from: builder, rpc: () => Promise.resolve({ data: ["core"], error: null }) }),
+}));
+vi.mock("@/features/maintenance/lib/insights-queries", () => ({ listDue: async () => [] }));
 
 import { GET } from "@/app/api/cron/notification-digest/route";
 

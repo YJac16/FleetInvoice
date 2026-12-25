@@ -142,6 +142,24 @@ describe("My account sections", () => {
     expect(text).toMatch(/Trip with no driver/);
   });
 
+  it.each(["dispatcher", "supervisor"])("%s: full visible and hidden section set across the whole page", async (r) => {
+    role = r;
+    wrap(<SettingsPage />);
+    await screen.findByText("Notifications");
+    // Visible: exactly these sections, in order. No tab bar.
+    expect([...document.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Profile", "Password", "Notifications", "Theme", "Dashboard"]);
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    // Hidden: every Organisation, money, banking, plan and admin-only section, anywhere on the page.
+    const page = document.body.textContent ?? "";
+    for (const hidden of [
+      "Company profile", "Invoice banking", "Bank", "Notification defaults", "Dashboard defaults", "Current plan", "Slug",
+      "Drivers and vehicles", "Subscription", "VAT", "Rate card", "My documents",
+    ]) {
+      expect(page, hidden).not.toContain(hidden);
+    }
+    expect(screen.queryAllByRole("tab")).toHaveLength(0);
+  });
+
   it("manager sees maintenance and finance types; never admin-only ones", async () => {
     role = "manager";
     wrap(<ProfilePage variant="ops" embedded />);

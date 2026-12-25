@@ -9,7 +9,9 @@ import {
   planDigest,
   type DigestUser,
 } from "@/features/notifications/lib/digest";
-import type { TripAlertInput } from "@/features/notifications/lib/alerts";
+import { listDue } from "@/features/maintenance/lib/insights-queries";
+import { serviceStatus } from "@/features/maintenance/lib/service-status";
+import type { BillAlertRow, IncidentAlertRow, InvoiceAlertInput, MaintenanceAlertRow, TripAlertInput } from "@/features/notifications/lib/alerts";
 import type { ComplianceRenewalRow, ComplianceSubjectKind } from "@/services/compliance.service";
 
 /**
@@ -60,6 +62,30 @@ async function run(request: Request) {
   for (const o of (orgs ?? []) as { id: string }[]) {
     summary.organisations += 1;
     try {
+      const since7 = new Date(now.getTime() - 7 * DAY).toISOString();
+      const since60 = new Date(now.getTime() - 60 * DAY).toISOString();
+      const [bills, invoices, incidents, mods] = await Promise.all([
+        admin.from("workshop_bills").select("id, bill_date, invoice_ref, supplier:suppliers(name)").eq("organisation_id", o.id).eq("status", "draft").is("deleted_at", null).limit(20),
+        admin.from("invoices").select("id, issued_at, paid_at, period_start, period_end, companies:company_id(name)").eq("organisation_id", o.id).is("deleted_at", null).neq("status", "void").or(`issued_at.gte.${since7},paid_at.gte.${since7}`).limit(50),
+        admin.from("incidents").select("id, driver_id, reference_code, status, police_reported, police_legal_deadline_at, police_nudge_deadline_at, created_at, updated_at, vehicles:vehicle_id (registration_number)").eq("organisation_id", o.id).is("deleted_at", null).gte("created_at", since60).limit(100),
+        admin.rpc("org_entitled_modules", { p_organisation_id: o.id }),
+      ]);
+      const followupModule = ((mods.data ?? []) as unknown[]).some((m) => (typeof m === "string" ? m : (m as { module_key?: string }).module_key) === "maintenance");
+      const maintenance: MaintenanceAlertRow[] = [];
+      if (followupModule) {
+        const today0 = sastParts(now).date;
+        for (const r of await listDue(o.id, { today: today0, includeCost: false, client: admin })) {
+          const st = serviceStatus(r, today0);
+          if (st === "overdue" || st === "due_soon") maintenance.push({ key: r.key, vehicle: r.vehicle_label, part: r.category_name, status: st, dueKm: r.dueKm, dueDate: r.dueDate });
+        }
+      }
+      const billRows: BillAlertRow[] = ((bills.data ?? []) as unknown as { id: string; bill_date: string; invoice_ref: string; supplier: { name: string } | { name: string }[] | null }[]).map((b) => {
+        const s = Array.isArray(b.supplier) ? b.supplier[0] : b.supplier;
+        return { id: b.id, billDate: b.bill_date, invoiceRef: b.invoice_ref, supplier: s?.name ?? "Supplier" };
+      });
+      const invoiceRows = ((invoices.data ?? []) as unknown as (InvoiceAlertInput & { companies?: { name: string } | { name: string }[] | null })[]).map((r) => ({ ...r, companies: Array.isArray(r.companies) ? (r.companies[0] ?? null) : (r.companies ?? null) }));
+      const incidentRows = ((incidents.data ?? []) as unknown as (Omit<IncidentAlertRow, "registration"> & { driver_id: string | null; vehicles: { registration_number: string | null } | null })[]).map(({ vehicles, ...r }) => ({ ...r, registration: vehicles?.registration_number ?? null }));
+
       const [members, defaults, prefs, settings, drivers, vehicles, vdocs, assigns, trips] = await Promise.all([
         admin.from("organisation_members").select("user_id, role, profiles:user_id(email, is_platform_owner)").eq("organisation_id", o.id).eq("status", "active").is("deleted_at", null),
         admin.from("notification_org_defaults").select("alert_type, in_app, email, email_frequency").eq("organisation_id", o.id),
@@ -122,7 +148,7 @@ async function run(request: Request) {
           userId: m.user_id, email: p.email, role: m.role, isPlatformOwner: p.is_platform_owner,
           prefs: prefsBy.get(m.user_id) ?? [], settings: settingsBy.get(m.user_id) ?? null,
         };
-        const plan = planDigest(user, orgDefaults, { compliance, pendingTrips }, { driverId, vehicleIds }, now);
+        const plan = planDigest(user, orgDefaults, { compliance, pendingTrips, maintenance, bills: billRows, invoices: invoiceRows, incidents: incidentRows, followupModule }, { driverId, vehicleIds }, now);
         if (!plan.due) { summary.not_due += 1; continue; }
         if (plan.skipped) { summary.nothing_to_send += 1; continue; }
 

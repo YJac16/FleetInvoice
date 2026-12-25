@@ -1,7 +1,15 @@
 import type { ComplianceRenewalRow } from "@/services/compliance.service";
 import {
+  billAlerts,
   complianceAlerts,
+  incidentAlerts,
+  invoiceAlerts,
+  maintenanceAlerts,
   pendingTripAlerts,
+  type BillAlertRow,
+  type IncidentAlertRow,
+  type InvoiceAlertInput,
+  type MaintenanceAlertRow,
   sortAlerts,
   type Alert,
   type TripAlertInput,
@@ -31,7 +39,19 @@ export type OrgDigestData = {
   /** Every compliance row in the org (within 60 days or expired). */
   compliance: ComplianceRenewalRow[];
   pendingTrips: TripAlertInput[];
+  /** Overdue / due-soon rows from the existing forecast (estimates, no rand). Money roles only. */
+  maintenance?: MaintenanceAlertRow[];
+  /** Draft workshop bills (no amounts). Money roles only. */
+  bills?: BillAlertRow[];
+  /** Invoices issued or paid in the last 7 days (no amounts). Money roles only. */
+  invoices?: InvoiceAlertInput[];
+  /** Recent incidents (slim rows, no money or injuries). */
+  incidents?: (IncidentAlertRow & { driver_id?: string | null })[];
+  /** Does the user's plan include the follow-up tier (Growth/Scale)? */
+  followupModule?: boolean;
 };
+
+const MONEY_ROLES = ["organisation_admin", "manager"];
 
 /** Rows a given user may see: office roles all; a driver only their own papers + assigned vehicle's. */
 export function complianceFor(
@@ -69,9 +89,21 @@ export function planDigest(
   if (!key) return { due: false, reason: "not_due" };
 
   const href = user.role === "driver" ? "/driver/documents" : "/compliance";
+  const isDriver = user.role === "driver";
+  const money = !isDriver && (user.isPlatformOwner || MONEY_ROLES.includes(user.role));
+  // Drivers: only their own incidents (the cron uses the service client, so RLS is replaced by this filter).
+  const incidentRows = (data.incidents ?? []).filter((r) => !isDriver || (driver.driverId !== null && r.driver_id === driver.driverId));
   const all = sortAlerts([
     ...complianceAlerts(complianceFor(user, data.compliance, driver), href),
-    ...(user.role === "driver" ? [] : pendingTripAlerts(data.pendingTrips)),
+    ...(isDriver ? [] : pendingTripAlerts(data.pendingTrips)),
+    ...(money ? maintenanceAlerts(data.maintenance ?? []) : []),
+    ...(money ? billAlerts(data.bills ?? []) : []),
+    ...(money ? invoiceAlerts(data.invoices ?? [], now) : []),
+    ...incidentAlerts(incidentRows, {
+      now,
+      role: isDriver ? "driver" : "office",
+      canFollowup: money && Boolean(user.isPlatformOwner || data.followupModule),
+    }),
   ]);
   const alerts = filterForDigest(all, user.role, user.prefs, orgDefaults, user.isPlatformOwner);
   if (alerts.length === 0) return { due: true, key, alerts, subject: "", body: "", skipped: "nothing_to_send" };

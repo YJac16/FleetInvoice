@@ -123,8 +123,8 @@ export type DueRow = {
   cost: number | null;
 };
 
-export async function listIntervals(organisationId: string): Promise<IntervalRow[]> {
-  const supabase = await createClient();
+export async function listIntervals(organisationId: string, client?: SupabaseClient): Promise<IntervalRow[]> {
+  const supabase = client ?? (await createClient());
   const [cats, ints] = await Promise.all([
     supabase
       .from("maintenance_categories")
@@ -153,10 +153,11 @@ export async function listIntervals(organisationId: string): Promise<IntervalRow
 
 export async function listDue(
   organisationId: string,
-  opts: { today: string; includeCost: boolean }
+  opts: { today: string; includeCost: boolean; client?: SupabaseClient }
 ): Promise<DueRow[]> {
-  const supabase = await createClient();
-  const intervals = (await listIntervals(organisationId)).filter(
+  // `client` lets the log-only digest cron run the same forecast with the service client (no session there).
+  const supabase = opts.client ?? (await createClient());
+  const intervals = (await listIntervals(organisationId, supabase)).filter(
     (i) => i.interval_km != null || i.interval_months != null
   );
   if (intervals.length === 0) return [];

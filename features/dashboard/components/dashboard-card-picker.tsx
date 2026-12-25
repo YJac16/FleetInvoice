@@ -68,8 +68,9 @@ export function DashboardCardPicker({
         ) : (
           <ul className="space-y-2">
             {shown.map((id, i) => (
-              <li key={id} className="flex min-h-11 w-full items-center gap-2 rounded-lg border px-3 py-1">
-                <span className="min-w-0 flex-1 text-sm">{title(id)}</span>
+              <li key={id} className="flex min-h-11 w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-3 py-2 sm:flex-nowrap sm:py-1" data-testid="picker-row">
+                <span className="w-full min-w-0 break-words text-sm sm:w-auto sm:flex-1">{title(id)}</span>
+                <div className="ml-auto flex shrink-0 items-center gap-1" data-testid="picker-controls">
                 <Switch
                   aria-label={`Show ${title(id)}`}
                   checked
@@ -93,6 +94,7 @@ export function DashboardCardPicker({
                 >
                   <ArrowDown className="size-4" aria-hidden />
                 </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -106,8 +108,8 @@ export function DashboardCardPicker({
           </h3>
           <ul className="space-y-2">
             {hidden.map((id) => (
-              <li key={id} className="flex min-h-11 w-full items-center gap-2 rounded-lg border px-3 py-1">
-                <span className="min-w-0 flex-1 text-sm text-muted-foreground">{title(id)}</span>
+              <li key={id} className="flex min-h-11 w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-3 py-2 sm:flex-nowrap sm:py-1" data-testid="picker-row">
+                <span className="w-full min-w-0 break-words text-sm text-muted-foreground sm:w-auto sm:flex-1">{title(id)}</span>
                 <Switch
                   aria-label={`Show ${title(id)}`}
                   checked={false}

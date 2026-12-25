@@ -216,10 +216,14 @@ export function DriverTodayPage() {
         </div>
       </div>
 
-      {driverCards.includes("driver_docs_attention") ? <DriverComplianceBanner /> : null}
-      {driverCards.includes("driver_week_summary") && organisationId ? (
-        <DriverWeekSummaryCard organisationId={organisationId} />
-      ) : null}
+      {/* Cards follow the driver's saved order (00119), else the app default. Driver cards never show money. */}
+      {driverCards.map((id) =>
+        id === "driver_docs_attention" ? (
+          <DriverComplianceBanner key={id} />
+        ) : id === "driver_week_summary" && organisationId ? (
+          <DriverWeekSummaryCard key={id} organisationId={organisationId} />
+        ) : null
+      )}
 
       <div className="relative pl-4">
         <div className="absolute bottom-0 left-[5px] top-0 w-px bg-border" />
