@@ -397,32 +397,6 @@ body:has([data-demo-bar]) {
 }
 
 /*
- * Motion (<=300ms, opacity only, off under reduced motion). Skeletons fade in
- * once, then keep pulsing; a skeleton inside a PageFadeIn grid skips its own
- * fade so there is only one.
- */
-@keyframes skeleton-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-slot="skeleton"] {
-    animation: skeleton-fade-in 300ms ease-out, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  }
-  [data-skeleton-fade] [data-slot="skeleton"] {
-    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  }
-  /* One toast style: sonner's 400ms enter/exit tightened to 300ms. */
-  [data-sonner-toast] {
-    transition: transform 300ms, opacity 300ms, height 300ms, box-shadow 200ms !important;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-slot="skeleton"] { animation: none; }
-  [data-sonner-toast] { transition: none !important; animation: none !important; }
-}
-
-/*
  * GoOps light motion for admin/manager views (cards, charts). Once-only:
  * nothing loops. Card rise 250ms ease-out, stagger index capped at 3 (--go-i),
  * chart draw-in once, hover lift 150ms on pointer devices only. All of it is
@@ -482,4 +456,30 @@ body:has([data-demo-bar]) {
     transition: none !important;
     transform: none !important;
   }
+}
+
+/*
+ * Motion (<=300ms, opacity only, off under reduced motion). Skeletons fade in
+ * once, then keep pulsing; a skeleton inside a PageFadeIn grid skips its own
+ * fade so there is only one.
+ */
+@keyframes skeleton-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="skeleton"] {
+    animation: skeleton-fade-in 300ms ease-out, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  [data-skeleton-fade] [data-slot="skeleton"] {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  /* One toast style: sonner's 400ms enter/exit tightened to 300ms. */
+  [data-sonner-toast] {
+    transition: transform 300ms, opacity 300ms, height 300ms, box-shadow 200ms !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="skeleton"] { animation: none; }
+  [data-sonner-toast] { transition: none !important; animation: none !important; }
 }

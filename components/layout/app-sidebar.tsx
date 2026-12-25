@@ -91,7 +91,6 @@ function useRailCollapsed(enabled: boolean) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 
   return enabled ? ([collapsed, toggle] as const) : ([false, toggle] as const);

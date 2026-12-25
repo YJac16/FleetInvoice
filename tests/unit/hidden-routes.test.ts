@@ -114,7 +114,8 @@ describe("navigation reads the same config", () => {
   });
 
   it("sidebar and dashboard filter with isHiddenRoute", () => {
-    expect(read("components/layout/app-sidebar.tsx").match(/isHiddenRoute\(item\.href/g)).toHaveLength(2);
+    // Rail, panel and phone drawer all share useVisibleNav (one visibility filter).
+    expect(read("components/layout/nav-parts.tsx").match(/isHiddenRoute\(item\.href/g)).toHaveLength(1);
     const dash = read("features/dashboard/components/dashboard-page.tsx");
     expect(dash).toMatch(/!isHiddenRoute\(item\.href/);
     expect(dash).toMatch(/!isHiddenRoute\("\/dispatch"/);
