@@ -399,3 +399,39 @@ export async function signIncidentQuoteUrl(storagePath: string, access: Incident
   if (error) throw error;
   return data.signedUrl;
 }
+
+/* ------------------------------ driver helpers ------------------------------ */
+
+/** The signed-in user's driver record in this organisation (null for non-drivers). */
+export async function getMyDriverId(organisationId: string): Promise<string | null> {
+  const supabase = createClient();
+  const userId = await currentUserId();
+  const { data, error } = await supabase
+    .from("drivers")
+    .select("id")
+    .eq("organisation_id", organisationId)
+    .eq("profile_id", userId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as { id: string } | null)?.id ?? null;
+}
+
+/** Timeline entry (created, submitted, police_updated ...). Never carries money or injury text. */
+export async function addIncidentEvent(
+  organisationId: string,
+  incidentId: string,
+  eventType: IncidentEvent["event_type"],
+  options: { fromStatus?: IncidentStatus | null; toStatus?: IncidentStatus | null; note?: string | null } = {}
+): Promise<void> {
+  const { error } = await createClient().from("incident_events").insert({
+    organisation_id: organisationId,
+    incident_id: incidentId,
+    event_type: eventType,
+    actor_id: await currentUserId(),
+    from_status: options.fromStatus ?? null,
+    to_status: options.toStatus ?? null,
+    note: options.note ?? null,
+  });
+  if (error) throw error;
+}

@@ -11,6 +11,7 @@ import {
   ListChecks,
   LogOut,
   PenLine,
+  TriangleAlert,
 } from "lucide-react";
 
 import { GoOpsLogo } from "@/components/brand/goops-logo";
@@ -76,6 +77,14 @@ function DriverHeader({ profile }: { profile: Profile }) {
             <GoOpsLogo size="sm" href="/driver" />
           </div>
           <div className="ml-auto flex shrink-0 items-center">
+            <Link
+              href="/driver/incidents"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label="Report an accident or incident"
+              title="Accidents and incidents"
+            >
+              <TriangleAlert className="size-4" aria-hidden />
+            </Link>
             <DriverThemeControl variant="icon" />
             <AlertsBell tone="driver" />
             <button
