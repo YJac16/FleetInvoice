@@ -104,35 +104,46 @@ function DriverHeader({ profile }: { profile: Profile }) {
   );
 }
 
+/**
+ * Floating navy dock. Same six tabs and routes as before. No prices, rates or
+ * amounts anywhere in here. The Mine unread badge is intentionally absent:
+ * the shell loads no unread count for submissions.
+ */
 function DriverBottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav data-bottom-nav="" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-      <div className="mx-auto flex max-w-lg items-stretch justify-around px-1 pt-1">
-        {DRIVER_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const active =
-            "exact" in tab && tab.exact
-              ? pathname === tab.href
-              : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              className={cn(
-                "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-2 text-[11px]",
-                active
-                  ? "text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Icon className={cn("size-5", active && "stroke-[2.25px]")} />
-              <span className="truncate font-medium">{tab.label}</span>
-            </Link>
-          );
-        })}
-      </div>
+    <nav
+      data-bottom-nav=""
+      data-dock=""
+      aria-label="Driver"
+      className="fixed inset-x-2.5 bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-30 mx-auto grid h-[66px] max-w-lg grid-cols-6 gap-0.5 rounded-[22px] bg-[#0b1f3b] p-1.5 font-sans shadow-[0_12px_28px_-8px_rgba(11,31,59,.55)]"
+    >
+      {DRIVER_TABS.map((tab) => {
+        const Icon = tab.icon;
+        const active =
+          "exact" in tab && tab.exact
+            ? pathname === tab.href
+            : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+        return (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "relative flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl text-[10.5px] leading-none outline-none",
+              "motion-safe:transition-colors motion-safe:duration-150 motion-reduce:transition-none",
+              "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white",
+              active
+                ? "bg-[rgba(0,109,255,.22)] font-semibold text-white after:absolute after:bottom-[3px] after:left-1/2 after:h-[3px] after:w-[18px] after:-translate-x-1/2 after:rounded-sm after:bg-[#006dff] after:content-['']"
+                : "font-medium text-[#dbe4f0] hover:bg-[#16304f]"
+            )}
+          >
+            <Icon className="size-[22px]" aria-hidden />
+            <span className="max-w-full truncate">{tab.label}</span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }

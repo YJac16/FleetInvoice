@@ -348,6 +348,10 @@ body:has([data-bottom-nav]) {
   --demo-bar-offset: calc(0.75rem + var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
   --demo-bar-reserve-extra: 0px;
 }
+/* Driver dock floats 12px above the edge and is 66px tall. */
+body:has([data-dock]) {
+  --bottom-nav-height: calc(66px + 12px);
+}
 [data-demo-bar] {
   right: calc(0.75rem + env(safe-area-inset-right, 0px));
   bottom: var(--demo-bar-offset);
@@ -416,4 +420,66 @@ body:has([data-demo-bar]) {
 @media (prefers-reduced-motion: reduce) {
   [data-slot="skeleton"] { animation: none; }
   [data-sonner-toast] { transition: none !important; animation: none !important; }
+}
+
+/*
+ * GoOps light motion for admin/manager views (cards, charts). Once-only:
+ * nothing loops. Card rise 250ms ease-out, stagger index capped at 3 (--go-i),
+ * chart draw-in once, hover lift 150ms on pointer devices only. All of it is
+ * switched off under prefers-reduced-motion: reduce.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes go-rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes go-grow-x {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  @keyframes go-grow-y {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+  }
+  @keyframes go-pop {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: none; }
+  }
+  .go-rise {
+    animation: go-rise 250ms ease-out both;
+    animation-delay: calc(min(var(--go-i, 0), 3) * 60ms);
+  }
+  .go-grow-x {
+    transform-origin: left center;
+    animation: go-grow-x 600ms ease-out both;
+  }
+  .go-grow-y {
+    transform-origin: center bottom;
+    animation: go-grow-y 600ms ease-out both;
+  }
+  .go-pop {
+    transform-origin: center;
+    animation: go-pop 500ms ease-out both;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .go-lift {
+      transition: transform 150ms ease-out, box-shadow 150ms ease-out;
+    }
+    .go-lift:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px -10px rgb(11 31 59 / 0.35);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .go-rise,
+  .go-grow-x,
+  .go-grow-y,
+  .go-pop {
+    animation: none !important;
+  }
+  .go-lift {
+    transition: none !important;
+    transform: none !important;
+  }
 }
