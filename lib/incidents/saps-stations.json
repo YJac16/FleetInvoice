@@ -1,441 +1,5796 @@
 {
- "dataset": "seed",
- "note": "Curated seed list with approximate coordinates, NOT the full SAPS GIS v1.2.5 dataset. Replace with the full 1,158-station file (same shape).",
+ "dataset": "SAPS GIS v1.2.5 (official public SAPS station points, ArcGIS item 6394e587066e4d358f9f95707bbc02fa)",
+ "note": "All 1,158 SAPS stations nationwide, title-cased display names. No phone numbers or street addresses in the source.",
  "stations": [
   {
-   "name": "Cape Town Central",
-   "lat": -33.9275,
-   "lon": 18.433
+   "name": "Aberdeen",
+   "lat": -32.47634,
+   "lon": 24.06098
   },
   {
-   "name": "Woodstock",
-   "lat": -33.928,
-   "lon": 18.448
+   "name": "Acornhoek",
+   "lat": -24.5971,
+   "lon": 31.04835
   },
   {
-   "name": "Mowbray",
-   "lat": -33.945,
-   "lon": 18.475
+   "name": "Actonville",
+   "lat": -26.21198,
+   "lon": 28.29975
   },
   {
-   "name": "Claremont",
-   "lat": -33.983,
-   "lon": 18.465
+   "name": "Addo",
+   "lat": -33.54769,
+   "lon": 25.69029
   },
   {
-   "name": "Wynberg",
-   "lat": -34.0,
-   "lon": 18.465
+   "name": "Adelaide",
+   "lat": -32.70725,
+   "lon": 26.29255
   },
   {
-   "name": "Sea Point",
-   "lat": -33.917,
-   "lon": 18.385
+   "name": "Afsondering",
+   "lat": -30.16502,
+   "lon": 28.96145
   },
   {
-   "name": "Camps Bay",
-   "lat": -33.95,
-   "lon": 18.377
+   "name": "Aggeneys",
+   "lat": -29.24206,
+   "lon": 18.84713
   },
   {
-   "name": "Milnerton",
-   "lat": -33.87,
-   "lon": 18.5
+   "name": "Akasia",
+   "lat": -25.62571,
+   "lon": 28.09538
   },
   {
-   "name": "Table View",
-   "lat": -33.823,
-   "lon": 18.49
+   "name": "Albertinia",
+   "lat": -34.2086,
+   "lon": 21.58325
   },
   {
-   "name": "Goodwood",
-   "lat": -33.912,
-   "lon": 18.556
+   "name": "Alberton",
+   "lat": -26.26088,
+   "lon": 28.12692
   },
   {
-   "name": "Parow",
-   "lat": -33.904,
-   "lon": 18.56
-  },
-  {
-   "name": "Bellville",
-   "lat": -33.904,
-   "lon": 18.63
-  },
-  {
-   "name": "Durbanville",
-   "lat": -33.833,
-   "lon": 18.65
-  },
-  {
-   "name": "Kraaifontein",
-   "lat": -33.84,
-   "lon": 18.72
-  },
-  {
-   "name": "Athlone",
-   "lat": -33.965,
-   "lon": 18.5
-  },
-  {
-   "name": "Mitchells Plain",
-   "lat": -34.05,
-   "lon": 18.615
-  },
-  {
-   "name": "Khayelitsha",
-   "lat": -34.04,
-   "lon": 18.67
-  },
-  {
-   "name": "Muizenberg",
-   "lat": -34.108,
-   "lon": 18.47
-  },
-  {
-   "name": "Somerset West",
-   "lat": -34.078,
-   "lon": 18.842
-  },
-  {
-   "name": "Stellenbosch",
-   "lat": -33.934,
-   "lon": 18.86
-  },
-  {
-   "name": "Paarl",
-   "lat": -33.733,
-   "lon": 18.96
-  },
-  {
-   "name": "Worcester",
-   "lat": -33.645,
-   "lon": 19.445
-  },
-  {
-   "name": "Hermanus",
-   "lat": -34.42,
-   "lon": 19.235
-  },
-  {
-   "name": "George",
-   "lat": -33.963,
-   "lon": 22.46
-  },
-  {
-   "name": "Mossel Bay",
-   "lat": -34.183,
-   "lon": 22.14
-  },
-  {
-   "name": "Knysna",
-   "lat": -34.036,
-   "lon": 23.047
-  },
-  {
-   "name": "Oudtshoorn",
-   "lat": -33.59,
-   "lon": 22.2
-  },
-  {
-   "name": "Johannesburg Central",
-   "lat": -26.205,
-   "lon": 28.043
-  },
-  {
-   "name": "Hillbrow",
-   "lat": -26.192,
-   "lon": 28.048
-  },
-  {
-   "name": "Rosebank",
-   "lat": -26.145,
-   "lon": 28.043
-  },
-  {
-   "name": "Sandton",
-   "lat": -26.107,
-   "lon": 28.057
-  },
-  {
-   "name": "Bryanston",
-   "lat": -26.06,
-   "lon": 28.02
-  },
-  {
-   "name": "Randburg",
-   "lat": -26.094,
-   "lon": 28.0
-  },
-  {
-   "name": "Fourways",
-   "lat": -26.016,
-   "lon": 28.01
+   "name": "Alexander Bay",
+   "lat": -28.60706,
+   "lon": 16.49218
   },
   {
    "name": "Alexandra",
-   "lat": -26.103,
-   "lon": 28.099
+   "lat": -26.10548,
+   "lon": 28.10089
   },
   {
-   "name": "Roodepoort",
-   "lat": -26.162,
-   "lon": 27.867
+   "name": "Alexandra Road",
+   "lat": -29.61901,
+   "lon": 30.38773
   },
   {
-   "name": "Krugersdorp",
-   "lat": -26.1,
-   "lon": 27.77
+   "name": "Alexandria",
+   "lat": -33.65057,
+   "lon": 26.412
   },
   {
-   "name": "Orlando",
-   "lat": -26.24,
-   "lon": 27.91
+   "name": "Algoapark",
+   "lat": -33.90246,
+   "lon": 25.57071
   },
   {
-   "name": "Edenvale",
-   "lat": -26.14,
-   "lon": 28.15
+   "name": "Alice",
+   "lat": -32.79033,
+   "lon": 26.83583
   },
   {
-   "name": "Germiston",
-   "lat": -26.22,
-   "lon": 28.17
+   "name": "Alicedale",
+   "lat": -33.31668,
+   "lon": 26.08514
   },
   {
-   "name": "Boksburg",
-   "lat": -26.212,
-   "lon": 28.257
+   "name": "Aliwal North",
+   "lat": -30.68748,
+   "lon": 26.71103
+  },
+  {
+   "name": "Allanridge",
+   "lat": -27.75013,
+   "lon": 26.64818
+  },
+  {
+   "name": "Alldays",
+   "lat": -22.68226,
+   "lon": 29.10417
+  },
+  {
+   "name": "Amalia",
+   "lat": -27.24996,
+   "lon": 25.05068
+  },
+  {
+   "name": "Amangwe",
+   "lat": -28.94127,
+   "lon": 29.61758
+  },
+  {
+   "name": "Amanzimtoti",
+   "lat": -30.05182,
+   "lon": 30.88011
+  },
+  {
+   "name": "Amersfoort",
+   "lat": -27.00869,
+   "lon": 29.87218
+  },
+  {
+   "name": "Amsterdam",
+   "lat": -26.62306,
+   "lon": 30.66041
+  },
+  {
+   "name": "Apel",
+   "lat": -24.42233,
+   "lon": 29.78591
+  },
+  {
+   "name": "Arlington",
+   "lat": -28.02889,
+   "lon": 27.85058
+  },
+  {
+   "name": "Ashton",
+   "lat": -33.83361,
+   "lon": 20.06699
+  },
+  {
+   "name": "Assen",
+   "lat": -25.16766,
+   "lon": 27.60201
+  },
+  {
+   "name": "Atamelang",
+   "lat": -26.50534,
+   "lon": 25.37052
+  },
+  {
+   "name": "Athlone",
+   "lat": -33.96157,
+   "lon": 18.50724
+  },
+  {
+   "name": "Atlantis",
+   "lat": -33.56479,
+   "lon": 18.49318
+  },
+  {
+   "name": "Atteridgeville",
+   "lat": -25.77462,
+   "lon": 28.07173
+  },
+  {
+   "name": "Augrabies",
+   "lat": -28.66908,
+   "lon": 20.4225
+  },
+  {
+   "name": "Avondale",
+   "lat": -30.29751,
+   "lon": 28.40448
+  },
+  {
+   "name": "Babanango",
+   "lat": -28.37593,
+   "lon": 31.08263
+  },
+  {
+   "name": "Badplaas",
+   "lat": -25.95836,
+   "lon": 30.56857
+  },
+  {
+   "name": "Bainsvlei",
+   "lat": -29.06613,
+   "lon": 26.12837
+  },
+  {
+   "name": "Balfour",
+   "lat": -32.53628,
+   "lon": 26.67652
+  },
+  {
+   "name": "Balfour Tvl",
+   "lat": -26.66282,
+   "lon": 28.58695
+  },
+  {
+   "name": "Bandelierkop",
+   "lat": -23.3176,
+   "lon": 29.8039
+  },
+  {
+   "name": "Barberton",
+   "lat": -25.79074,
+   "lon": 31.05178
+  },
+  {
+   "name": "Barkly East",
+   "lat": -30.96913,
+   "lon": 27.59774
+  },
+  {
+   "name": "Barkly West",
+   "lat": -28.53715,
+   "lon": 24.52533
+  },
+  {
+   "name": "Barrydale",
+   "lat": -33.90276,
+   "lon": 20.72117
+  },
+  {
+   "name": "Batho",
+   "lat": -29.13468,
+   "lon": 26.22531
+  },
+  {
+   "name": "Bathurst",
+   "lat": -33.50484,
+   "lon": 26.83917
+  },
+  {
+   "name": "Batlharos",
+   "lat": -27.30544,
+   "lon": 23.34164
+  },
+  {
+   "name": "Baviaanskloof",
+   "lat": -33.53938,
+   "lon": 23.98058
+  },
+  {
+   "name": "Bayswater",
+   "lat": -29.08896,
+   "lon": 26.23033
+  },
+  {
+   "name": "Bayview",
+   "lat": -29.92278,
+   "lon": 30.9117
+  },
+  {
+   "name": "Beacon Bay",
+   "lat": -32.96884,
+   "lon": 27.93836
+  },
+  {
+   "name": "Beaufort West",
+   "lat": -32.34946,
+   "lon": 22.58486
+  },
+  {
+   "name": "Bedford",
+   "lat": -32.68363,
+   "lon": 26.08275
+  },
+  {
+   "name": "Bedfordview",
+   "lat": -26.1796,
+   "lon": 28.13719
+  },
+  {
+   "name": "Bedwang",
+   "lat": -25.087,
+   "lon": 27.96893
+  },
+  {
+   "name": "Bekkersdal",
+   "lat": -26.28711,
+   "lon": 27.69873
+  },
+  {
+   "name": "Bela-Bela",
+   "lat": -24.87751,
+   "lon": 28.29453
+  },
+  {
+   "name": "Belfast",
+   "lat": -25.70144,
+   "lon": 30.04588
+  },
+  {
+   "name": "Belhar",
+   "lat": -33.94692,
+   "lon": 18.64877
+  },
+  {
+   "name": "Bell",
+   "lat": -33.24744,
+   "lon": 27.35953
+  },
+  {
+   "name": "Bellair",
+   "lat": -29.88968,
+   "lon": 30.94137
+  },
+  {
+   "name": "Bellville",
+   "lat": -33.90206,
+   "lon": 18.6221
+  },
+  {
+   "name": "Bellville South",
+   "lat": -33.91541,
+   "lon": 18.64655
+  },
+  {
+   "name": "Belmont",
+   "lat": -29.41678,
+   "lon": 24.36647
   },
   {
    "name": "Benoni",
-   "lat": -26.188,
-   "lon": 28.32
-  },
-  {
-   "name": "Springs",
-   "lat": -26.25,
-   "lon": 28.4
-  },
-  {
-   "name": "Kempton Park",
-   "lat": -26.1,
-   "lon": 28.23
-  },
-  {
-   "name": "Midrand",
-   "lat": -25.999,
-   "lon": 28.126
-  },
-  {
-   "name": "Centurion",
-   "lat": -25.86,
-   "lon": 28.188
-  },
-  {
-   "name": "Pretoria Central",
-   "lat": -25.746,
-   "lon": 28.188
-  },
-  {
-   "name": "Brooklyn",
-   "lat": -25.76,
-   "lon": 28.24
-  },
-  {
-   "name": "Hatfield",
-   "lat": -25.748,
-   "lon": 28.238
-  },
-  {
-   "name": "Vereeniging",
-   "lat": -26.673,
-   "lon": 27.926
-  },
-  {
-   "name": "Durban Central",
-   "lat": -29.856,
-   "lon": 31.023
+   "lat": -26.19655,
+   "lon": 28.31337
   },
   {
    "name": "Berea",
-   "lat": -29.85,
-   "lon": 31.01
+   "lat": -29.84813,
+   "lon": 31.00409
   },
   {
-   "name": "Umhlanga",
-   "lat": -29.726,
-   "lon": 31.083
+   "name": "Bergville",
+   "lat": -28.73144,
+   "lon": 29.35523
   },
   {
-   "name": "Pinetown",
-   "lat": -29.818,
-   "lon": 30.865
+   "name": "Berlin",
+   "lat": -32.87859,
+   "lon": 27.5732
   },
   {
-   "name": "Pietermaritzburg",
-   "lat": -29.605,
-   "lon": 30.379
+   "name": "Besters",
+   "lat": -28.43673,
+   "lon": 29.64116
   },
   {
-   "name": "Richards Bay",
-   "lat": -28.783,
-   "lon": 32.038
+   "name": "Bethal",
+   "lat": -26.46098,
+   "lon": 29.46955
   },
   {
-   "name": "Newcastle",
-   "lat": -27.757,
-   "lon": 29.932
+   "name": "Bethanie",
+   "lat": -25.55175,
+   "lon": 27.60139
   },
   {
-   "name": "Ladysmith",
-   "lat": -28.56,
-   "lon": 29.78
+   "name": "Bethelsdorp",
+   "lat": -33.87062,
+   "lon": 25.51261
   },
   {
-   "name": "Port Shepstone",
-   "lat": -30.74,
-   "lon": 30.45
+   "name": "Bethlehem",
+   "lat": -28.23108,
+   "lon": 28.30889
   },
   {
-   "name": "Gqeberha Central",
-   "lat": -33.961,
-   "lon": 25.618
+   "name": "Bethulie",
+   "lat": -30.49887,
+   "lon": 25.97663
   },
   {
-   "name": "Uitenhage",
-   "lat": -33.76,
-   "lon": 25.4
+   "name": "Bhekithemba",
+   "lat": -29.97721,
+   "lon": 30.86016
   },
   {
-   "name": "Makhanda",
-   "lat": -33.31,
-   "lon": 26.53
+   "name": "Bhisho",
+   "lat": -32.85029,
+   "lon": 27.44085
   },
   {
-   "name": "East London",
-   "lat": -33.015,
-   "lon": 27.91
+   "name": "Bholo",
+   "lat": -32.3882,
+   "lon": 27.62414
   },
   {
-   "name": "Mthatha",
-   "lat": -31.589,
-   "lon": 28.784
+   "name": "Bholothwa",
+   "lat": -31.9862,
+   "lon": 27.1992
   },
   {
-   "name": "Bloemfontein Central",
-   "lat": -29.117,
-   "lon": 26.215
+   "name": "Biesiesvlei",
+   "lat": -26.37833,
+   "lon": 25.90384
   },
   {
-   "name": "Welkom",
-   "lat": -27.977,
-   "lon": 26.735
+   "name": "Bishop Lavis",
+   "lat": -33.94634,
+   "lon": 18.57224
   },
   {
-   "name": "Kroonstad",
-   "lat": -27.65,
-   "lon": 27.23
+   "name": "Bishopstowe",
+   "lat": -29.58422,
+   "lon": 30.47682
   },
   {
-   "name": "Polokwane",
-   "lat": -23.905,
-   "lon": 29.466
+   "name": "Bityi",
+   "lat": -31.80929,
+   "lon": 28.53375
   },
   {
-   "name": "Tzaneen",
-   "lat": -23.833,
-   "lon": 30.163
+   "name": "Blinkpan",
+   "lat": -26.09934,
+   "lon": 29.45108
   },
   {
-   "name": "Musina",
-   "lat": -22.35,
-   "lon": 30.04
+   "name": "Bloemhof",
+   "lat": -27.65256,
+   "lon": 25.60685
   },
   {
-   "name": "Mokopane",
-   "lat": -24.19,
-   "lon": 29.01
+   "name": "Bloemspruit",
+   "lat": -29.1395,
+   "lon": 26.27852
   },
   {
-   "name": "Thohoyandou",
-   "lat": -22.95,
-   "lon": 30.483
+   "name": "Bluewater",
+   "lat": -32.72743,
+   "lon": 27.95053
   },
   {
-   "name": "Mbombela",
-   "lat": -25.465,
-   "lon": 30.97
+   "name": "Boetsap",
+   "lat": -27.9761,
+   "lon": 24.45268
   },
   {
-   "name": "eMalahleni",
-   "lat": -25.873,
-   "lon": 29.233
+   "name": "Bohlokong",
+   "lat": -28.20881,
+   "lon": 28.33298
   },
   {
-   "name": "Secunda",
-   "lat": -26.55,
-   "lon": 29.17
+   "name": "Boipatong",
+   "lat": -26.66959,
+   "lon": 27.84344
   },
   {
-   "name": "Middelburg",
-   "lat": -25.77,
-   "lon": 29.465
+   "name": "Boitekong",
+   "lat": -25.60465,
+   "lon": 27.29704
   },
   {
-   "name": "Ermelo",
-   "lat": -26.533,
-   "lon": 29.978
+   "name": "Boithuso",
+   "lat": -29.25967,
+   "lon": 26.67399
   },
   {
-   "name": "Rustenburg",
-   "lat": -25.667,
-   "lon": 27.242
+   "name": "Boksburg",
+   "lat": -26.22025,
+   "lon": 28.23787
   },
   {
-   "name": "Mahikeng",
-   "lat": -25.865,
-   "lon": 25.64
+   "name": "Boksburg North",
+   "lat": -26.206,
+   "lon": 28.25302
   },
   {
-   "name": "Klerksdorp",
-   "lat": -26.865,
-   "lon": 26.667
+   "name": "Bolobedu",
+   "lat": -23.64412,
+   "lon": 30.22274
   },
   {
-   "name": "Potchefstroom",
-   "lat": -26.714,
-   "lon": 27.1
+   "name": "Bonnievale",
+   "lat": -33.93905,
+   "lon": 20.09825
+  },
+  {
+   "name": "Boons",
+   "lat": -25.96687,
+   "lon": 27.23671
+  },
+  {
+   "name": "Booysens",
+   "lat": -26.23361,
+   "lon": 28.02202
+  },
+  {
+   "name": "Boschkop",
+   "lat": -25.81666,
+   "lon": 28.40709
+  },
+  {
+   "name": "Boshoek",
+   "lat": -25.72593,
+   "lon": 24.28325
+  },
+  {
+   "name": "Boshof",
+   "lat": -28.54034,
+   "lon": 25.23967
+  },
+  {
+   "name": "Boston",
+   "lat": -29.68509,
+   "lon": 30.04722
+  },
+  {
+   "name": "Bothasig",
+   "lat": -33.85506,
+   "lon": 18.54346
+  },
+  {
+   "name": "Bothaville",
+   "lat": -27.38891,
+   "lon": 26.61423
+  },
+  {
+   "name": "Bothithong",
+   "lat": -27.065,
+   "lon": 23.82805
+  },
+  {
+   "name": "Botlokwa",
+   "lat": -23.49214,
+   "lon": 29.73967
+  },
+  {
+   "name": "Botshabelo",
+   "lat": -29.2362,
+   "lon": 26.71606
+  },
+  {
+   "name": "Brackendowns",
+   "lat": -26.34619,
+   "lon": 28.09636
+  },
+  {
+   "name": "Brackenfell",
+   "lat": -33.87196,
+   "lon": 18.68164
+  },
+  {
+   "name": "Brakpan",
+   "lat": -26.23481,
+   "lon": 28.36257
+  },
+  {
+   "name": "Bramley",
+   "lat": -26.12079,
+   "lon": 28.08413
+  },
+  {
+   "name": "Brandfort",
+   "lat": -28.7031,
+   "lon": 26.45913
+  },
+  {
+   "name": "Brandvlei",
+   "lat": -30.46407,
+   "lon": 20.4897
+  },
+  {
+   "name": "Bray",
+   "lat": -25.45771,
+   "lon": 23.7157
+  },
+  {
+   "name": "Bredasdorp",
+   "lat": -34.53644,
+   "lon": 20.04727
+  },
+  {
+   "name": "Breyten",
+   "lat": -26.30226,
+   "lon": 29.98664
+  },
+  {
+   "name": "Bridge Camp",
+   "lat": -32.02197,
+   "lon": 27.3588
+  },
+  {
+   "name": "Brighton Beach",
+   "lat": -29.93649,
+   "lon": 31.00619
   },
   {
    "name": "Brits",
-   "lat": -25.63,
-   "lon": 27.78
+   "lat": -25.63515,
+   "lon": 27.77918
   },
   {
-   "name": "Kimberley",
-   "lat": -28.738,
-   "lon": 24.763
+   "name": "Britstown",
+   "lat": -30.59218,
+   "lon": 23.4996
   },
   {
-   "name": "Upington",
-   "lat": -28.45,
-   "lon": 21.256
+   "name": "Brixton",
+   "lat": -26.19278,
+   "lon": 27.99355
   },
   {
-   "name": "Springbok",
-   "lat": -29.664,
-   "lon": 17.887
+   "name": "Bronkhorstspruit",
+   "lat": -25.80898,
+   "lon": 28.74566
+  },
+  {
+   "name": "Bronville",
+   "lat": -27.99683,
+   "lon": 26.81762
+  },
+  {
+   "name": "Brooklyn",
+   "lat": -25.7556,
+   "lon": 28.2377
+  },
+  {
+   "name": "Buffalo Flats",
+   "lat": -33.02401,
+   "lon": 27.86027
+  },
+  {
+   "name": "Buffelshoek",
+   "lat": -26.80295,
+   "lon": 27.39991
+  },
+  {
+   "name": "Bulgerivier",
+   "lat": -24.12651,
+   "lon": 27.69389
+  },
+  {
+   "name": "Bultfontein",
+   "lat": -28.29346,
+   "lon": 26.15286
+  },
+  {
+   "name": "Bulwer",
+   "lat": -29.8118,
+   "lon": 29.76945
+  },
+  {
+   "name": "Burgersdorp",
+   "lat": -30.99708,
+   "lon": 26.33273
+  },
+  {
+   "name": "Burgersfort",
+   "lat": -24.67925,
+   "lon": 30.32999
+  },
+  {
+   "name": "Bushbuckridge",
+   "lat": -24.8423,
+   "lon": 31.06821
+  },
+  {
+   "name": "Butterworth",
+   "lat": -32.3292,
+   "lon": 28.14217
+  },
+  {
+   "name": "Cala",
+   "lat": -31.52416,
+   "lon": 27.69644
+  },
+  {
+   "name": "Calcutta",
+   "lat": -24.98705,
+   "lon": 31.24385
+  },
+  {
+   "name": "Caledon",
+   "lat": -34.23493,
+   "lon": 19.42919
+  },
+  {
+   "name": "Calitzdorp",
+   "lat": -33.53339,
+   "lon": 21.68666
+  },
+  {
+   "name": "Calvinia",
+   "lat": -31.47331,
+   "lon": 19.77337
+  },
+  {
+   "name": "Cambridge",
+   "lat": -32.97932,
+   "lon": 27.89812
+  },
+  {
+   "name": "Campbell",
+   "lat": -28.8032,
+   "lon": 23.71662
+  },
+  {
+   "name": "Camperdown",
+   "lat": -29.72907,
+   "lon": 30.54127
+  },
+  {
+   "name": "Camps Bay",
+   "lat": -33.95604,
+   "lon": 18.37672
+  },
+  {
+   "name": "Cape Town Central",
+   "lat": -33.92774,
+   "lon": 18.4231
+  },
+  {
+   "name": "Carletonville",
+   "lat": -26.35839,
+   "lon": 27.39859
+  },
+  {
+   "name": "Carnarvon",
+   "lat": -30.96943,
+   "lon": 22.1259
+  },
+  {
+   "name": "Carolina",
+   "lat": -26.07128,
+   "lon": 30.11998
+  },
+  {
+   "name": "Cathcart",
+   "lat": -32.29579,
+   "lon": 27.1411
+  },
+  {
+   "name": "Cato Manor",
+   "lat": -29.86012,
+   "lon": 30.968
+  },
+  {
+   "name": "Cedarville",
+   "lat": -30.39106,
+   "lon": 29.04574
+  },
+  {
+   "name": "Centane",
+   "lat": -32.51021,
+   "lon": 28.3202
+  },
+  {
+   "name": "Ceres",
+   "lat": -33.36941,
+   "lon": 19.31159
+  },
+  {
+   "name": "Ceza",
+   "lat": -27.99503,
+   "lon": 31.37832
+  },
+  {
+   "name": "Chalumna",
+   "lat": -33.13694,
+   "lon": 27.53995
+  },
+  {
+   "name": "Charl Cilliers",
+   "lat": -26.65976,
+   "lon": 29.1875
+  },
+  {
+   "name": "Charlestown",
+   "lat": -27.41557,
+   "lon": 29.87355
+  },
+  {
+   "name": "Chatsworth",
+   "lat": -29.91231,
+   "lon": 30.88538
+  },
+  {
+   "name": "Chrissiesmeer",
+   "lat": -26.28052,
+   "lon": 30.21357
+  },
+  {
+   "name": "Christiana",
+   "lat": -27.90918,
+   "lon": 25.16738
+  },
+  {
+   "name": "Chungwa",
+   "lat": -32.83898,
+   "lon": 27.15612
+  },
+  {
+   "name": "Citrusdal",
+   "lat": -32.58829,
+   "lon": 19.01101
+  },
+  {
+   "name": "Clanwilliam",
+   "lat": -32.17615,
+   "lon": 18.89226
+  },
+  {
+   "name": "Claremont",
+   "lat": -33.98442,
+   "lon": 18.47286
+  },
+  {
+   "name": "Clarens",
+   "lat": -28.5154,
+   "lon": 28.41983
+  },
+  {
+   "name": "Cleveland",
+   "lat": -26.20398,
+   "lon": 28.11556
+  },
+  {
+   "name": "Clocolan",
+   "lat": -28.91602,
+   "lon": 27.56798
+  },
+  {
+   "name": "Cloetesville",
+   "lat": -33.92257,
+   "lon": 18.85526
+  },
+  {
+   "name": "Coffee Bay",
+   "lat": -31.97848,
+   "lon": 29.14881
+  },
+  {
+   "name": "Cofimvaba",
+   "lat": -32.00375,
+   "lon": 27.58411
+  },
+  {
+   "name": "Colenso",
+   "lat": -28.73492,
+   "lon": 29.82205
+  },
+  {
+   "name": "Colesberg",
+   "lat": -30.7197,
+   "lon": 25.09446
+  },
+  {
+   "name": "Coligny",
+   "lat": -26.3307,
+   "lon": 26.31738
+  },
+  {
+   "name": "Committees",
+   "lat": -33.16014,
+   "lon": 26.83654
+  },
+  {
+   "name": "Conville",
+   "lat": -33.98272,
+   "lon": 22.47327
+  },
+  {
+   "name": "Cookhouse",
+   "lat": -32.75007,
+   "lon": 25.8005
+  },
+  {
+   "name": "Cornelia",
+   "lat": -27.23861,
+   "lon": 28.85422
+  },
+  {
+   "name": "Cradock",
+   "lat": -32.1756,
+   "lon": 25.62571
+  },
+  {
+   "name": "Cramond",
+   "lat": -29.41448,
+   "lon": 30.42808
+  },
+  {
+   "name": "Creighton",
+   "lat": -30.02955,
+   "lon": 29.84284
+  },
+  {
+   "name": "Crystalpark",
+   "lat": -26.12412,
+   "lon": 28.37297
+  },
+  {
+   "name": "Cullinan",
+   "lat": -25.67528,
+   "lon": 28.52028
+  },
+  {
+   "name": "Cumberland",
+   "lat": -23.976,
+   "lon": 26.91968
+  },
+  {
+   "name": "Cyferskuil",
+   "lat": -25.0764,
+   "lon": 28.24066
+  },
+  {
+   "name": "Da Gamaskop",
+   "lat": -34.17631,
+   "lon": 22.11733
+  },
+  {
+   "name": "Daggakraal",
+   "lat": -27.10847,
+   "lon": 29.9867
+  },
+  {
+   "name": "Dalasile",
+   "lat": -31.62187,
+   "lon": 28.19333
+  },
+  {
+   "name": "Dalton",
+   "lat": -29.34421,
+   "lon": 30.63626
+  },
+  {
+   "name": "Danielskuil",
+   "lat": -28.18239,
+   "lon": 23.54306
+  },
+  {
+   "name": "Dannhauser",
+   "lat": -28.01441,
+   "lon": 30.05658
+  },
+  {
+   "name": "Darling",
+   "lat": -33.37637,
+   "lon": 18.38199
+  },
+  {
+   "name": "Davel",
+   "lat": -26.4479,
+   "lon": 29.66766
+  },
+  {
+   "name": "Daveyton",
+   "lat": -26.15328,
+   "lon": 28.4156
+  },
+  {
+   "name": "Dawn Park",
+   "lat": -26.315,
+   "lon": 28.2477
   },
   {
    "name": "De Aar",
-   "lat": -30.65,
-   "lon": 24.01
+   "lat": -30.6606,
+   "lon": 24.00504
+  },
+  {
+   "name": "De Deur",
+   "lat": -26.51511,
+   "lon": 27.91079
+  },
+  {
+   "name": "De Doorns",
+   "lat": -33.47424,
+   "lon": 19.66581
+  },
+  {
+   "name": "De Rust",
+   "lat": -33.48874,
+   "lon": 22.53451
+  },
+  {
+   "name": "Dealesville",
+   "lat": -28.67602,
+   "lon": 25.76379
+  },
+  {
+   "name": "Deben",
+   "lat": -27.5982,
+   "lon": 22.88325
+  },
+  {
+   "name": "Delareyville",
+   "lat": -26.69094,
+   "lon": 25.4567
+  },
+  {
+   "name": "Delft",
+   "lat": -33.97502,
+   "lon": 18.64209
+  },
+  {
+   "name": "Delmas",
+   "lat": -26.14512,
+   "lon": 28.68756
+  },
+  {
+   "name": "Delportshoop",
+   "lat": -28.41605,
+   "lon": 24.31019
+  },
+  {
+   "name": "Deneysville",
+   "lat": -26.88716,
+   "lon": 28.09493
+  },
+  {
+   "name": "Dennilton",
+   "lat": -25.25865,
+   "lon": 29.14743
+  },
+  {
+   "name": "Despatch",
+   "lat": -33.80317,
+   "lon": 25.47264
+  },
+  {
+   "name": "Devon",
+   "lat": -26.3563,
+   "lon": 28.78603
+  },
+  {
+   "name": "Dewetsdorp",
+   "lat": -29.58358,
+   "lon": 26.66246
+  },
+  {
+   "name": "Dientjie",
+   "lat": -24.61384,
+   "lon": 30.80467
+  },
+  {
+   "name": "Diepkloof",
+   "lat": -26.23883,
+   "lon": 27.94192
+  },
+  {
+   "name": "Dieprivier",
+   "lat": -34.03161,
+   "lon": 18.46485
+  },
+  {
+   "name": "Diepsloot",
+   "lat": -25.92322,
+   "lon": 28.02203
+  },
+  {
+   "name": "Dimbaza",
+   "lat": -32.83365,
+   "lon": 27.20597
+  },
+  {
+   "name": "Dingleton",
+   "lat": -27.78413,
+   "lon": 22.98298
+  },
+  {
+   "name": "Dirkiesdorp",
+   "lat": -27.17452,
+   "lon": 30.40569
+  },
+  {
+   "name": "Dobsonville",
+   "lat": -26.2155,
+   "lon": 27.8704
+  },
+  {
+   "name": "Donnybrook",
+   "lat": -29.92982,
+   "lon": 29.87938
+  },
+  {
+   "name": "Doornkop",
+   "lat": -26.21983,
+   "lon": 27.83239
+  },
+  {
+   "name": "Dordrecht",
+   "lat": -31.3794,
+   "lon": 27.04719
+  },
+  {
+   "name": "Doring Bay",
+   "lat": -31.81174,
+   "lon": 18.23678
+  },
+  {
+   "name": "Doringkloof",
+   "lat": -32.45969,
+   "lon": 26.51463
+  },
+  {
+   "name": "Dorset",
+   "lat": -24.06064,
+   "lon": 28.16096
+  },
+  {
+   "name": "Douglas",
+   "lat": -29.05651,
+   "lon": 23.77278
+  },
+  {
+   "name": "Douglasdale",
+   "lat": -26.0263,
+   "lon": 27.9907
+  },
+  {
+   "name": "Driekop",
+   "lat": -24.6021,
+   "lon": 30.16493
+  },
+  {
+   "name": "Dube",
+   "lat": -25.40502,
+   "lon": 28.02384
+  },
+  {
+   "name": "Dududu",
+   "lat": -30.19282,
+   "lon": 30.61743
+  },
+  {
+   "name": "Duduza",
+   "lat": -26.3754,
+   "lon": 28.4177
+  },
+  {
+   "name": "Dullstroom",
+   "lat": -25.41676,
+   "lon": 30.10594
+  },
+  {
+   "name": "Duncan Village",
+   "lat": -33.00505,
+   "lon": 27.88872
+  },
+  {
+   "name": "Dundee",
+   "lat": -28.16235,
+   "lon": 30.23368
+  },
+  {
+   "name": "Dunnottar",
+   "lat": -26.35129,
+   "lon": 28.4388
+  },
+  {
+   "name": "Durban Central",
+   "lat": -29.84229,
+   "lon": 31.02748
+  },
+  {
+   "name": "Durban North",
+   "lat": -29.77732,
+   "lon": 31.04827
+  },
+  {
+   "name": "Durbanville",
+   "lat": -33.83389,
+   "lon": 18.64929
+  },
+  {
+   "name": "Dutywa",
+   "lat": -32.10058,
+   "lon": 28.30797
+  },
+  {
+   "name": "Dwaalboom",
+   "lat": -24.72708,
+   "lon": 26.80808
+  },
+  {
+   "name": "Dysselsdorp",
+   "lat": -33.57277,
+   "lon": 22.43322
+  },
+  {
+   "name": "East London",
+   "lat": -33.02058,
+   "lon": 27.90288
+  },
+  {
+   "name": "Edenburg",
+   "lat": -29.73567,
+   "lon": 25.93462
+  },
+  {
+   "name": "Edenpark",
+   "lat": -26.3766,
+   "lon": 28.1281
+  },
+  {
+   "name": "Edenvale",
+   "lat": -26.14829,
+   "lon": 28.14885
+  },
+  {
+   "name": "Edenville",
+   "lat": -27.55535,
+   "lon": 27.67408
+  },
+  {
+   "name": "Eendekuil",
+   "lat": -32.6894,
+   "lon": 18.882
+  },
+  {
+   "name": "Eersterust",
+   "lat": -25.70602,
+   "lon": 28.3189
+  },
+  {
+   "name": "Ekangala",
+   "lat": -25.69136,
+   "lon": 28.74155
+  },
+  {
+   "name": "Ekombe",
+   "lat": -28.64461,
+   "lon": 30.8973
+  },
+  {
+   "name": "Ekulindeni",
+   "lat": -26.0496,
+   "lon": 31.01682
+  },
+  {
+   "name": "Ekuvukeni",
+   "lat": -28.4618,
+   "lon": 30.15365
+  },
+  {
+   "name": "Elands Bay",
+   "lat": -32.31333,
+   "lon": 18.34069
+  },
+  {
+   "name": "Elands Height",
+   "lat": -30.80423,
+   "lon": 28.22494
+  },
+  {
+   "name": "Elandskraal",
+   "lat": -24.71591,
+   "lon": 29.41198
+  },
+  {
+   "name": "Elandslaagte",
+   "lat": -28.40129,
+   "lon": 29.9588
+  },
+  {
+   "name": "Eldorado Park",
+   "lat": -26.29105,
+   "lon": 27.90082
+  },
+  {
+   "name": "Elliot",
+   "lat": -31.33022,
+   "lon": 27.84998
+  },
+  {
+   "name": "Elliotdale",
+   "lat": -31.96778,
+   "lon": 28.68342
+  },
+  {
+   "name": "Elsburg",
+   "lat": -26.24517,
+   "lon": 28.19877
+  },
+  {
+   "name": "Elsies River",
+   "lat": -33.92441,
+   "lon": 18.56443
+  },
+  {
+   "name": "Elukwatini",
+   "lat": -26.06088,
+   "lon": 30.78716
+  },
+  {
+   "name": "Emanguzi",
+   "lat": -26.99803,
+   "lon": 32.74348
+  },
+  {
+   "name": "Ematimatolo",
+   "lat": -29.14101,
+   "lon": 30.82659
+  },
+  {
+   "name": "Ematsheni",
+   "lat": -28.69808,
+   "lon": 29.1555
+  },
+  {
+   "name": "Embalenhle",
+   "lat": -26.54492,
+   "lon": 29.0747
+  },
+  {
+   "name": "Empangeni",
+   "lat": -28.74586,
+   "lon": 31.88623
+  },
+  {
+   "name": "Emzinoni",
+   "lat": -26.48456,
+   "lon": 29.44593
+  },
+  {
+   "name": "Ennerdale",
+   "lat": -26.40392,
+   "lon": 27.83225
+  },
+  {
+   "name": "Erasmia",
+   "lat": -25.81177,
+   "lon": 28.09258
+  },
+  {
+   "name": "Ermelo",
+   "lat": -26.52267,
+   "lon": 29.98454
+  },
+  {
+   "name": "Eshowe",
+   "lat": -28.90237,
+   "lon": 31.45689
+  },
+  {
+   "name": "Esikhaleni",
+   "lat": -28.87487,
+   "lon": 31.90505
+  },
+  {
+   "name": "Estcourt",
+   "lat": -29.00566,
+   "lon": 29.87219
+  },
+  {
+   "name": "Etwatwa",
+   "lat": -26.11999,
+   "lon": 28.4642
+  },
+  {
+   "name": "Evander",
+   "lat": -26.47065,
+   "lon": 29.10759
+  },
+  {
+   "name": "Evaton",
+   "lat": -26.54172,
+   "lon": 27.85719
+  },
+  {
+   "name": "Evatt",
+   "lat": -30.03691,
+   "lon": 29.35065
+  },
+  {
+   "name": "Excelsior",
+   "lat": -28.9382,
+   "lon": 27.06109
+  },
+  {
+   "name": "Ezakheni",
+   "lat": -28.59515,
+   "lon": 29.9278
+  },
+  {
+   "name": "Ezibayeni",
+   "lat": -27.99895,
+   "lon": 32.06748
+  },
+  {
+   "name": "Ezibeleni",
+   "lat": -31.90484,
+   "lon": 26.95282
+  },
+  {
+   "name": "Ezinqoleni",
+   "lat": -30.78476,
+   "lon": 30.12799
+  },
+  {
+   "name": "Fairland",
+   "lat": -26.14423,
+   "lon": 27.9375
+  },
+  {
+   "name": "Fauresmith",
+   "lat": -29.74649,
+   "lon": 25.31122
+  },
+  {
+   "name": "Fernie",
+   "lat": -26.41759,
+   "lon": 30.7737
+  },
+  {
+   "name": "Ficksburg",
+   "lat": -28.87051,
+   "lon": 27.87397
+  },
+  {
+   "name": "Fish Hoek",
+   "lat": -34.13289,
+   "lon": 18.43492
+  },
+  {
+   "name": "Flagstaff",
+   "lat": -31.08187,
+   "lon": 29.49472
+  },
+  {
+   "name": "Florida",
+   "lat": -26.1693,
+   "lon": 27.9051
+  },
+  {
+   "name": "Floukraal",
+   "lat": -30.99623,
+   "lon": 27.05484
+  },
+  {
+   "name": "Fochville",
+   "lat": -26.4879,
+   "lon": 27.49416
+  },
+  {
+   "name": "Folweni",
+   "lat": -29.99068,
+   "lon": 30.81185
+  },
+  {
+   "name": "Fort Beaufort",
+   "lat": -32.77701,
+   "lon": 26.63555
+  },
+  {
+   "name": "Fort Brown",
+   "lat": -33.12978,
+   "lon": 26.61773
+  },
+  {
+   "name": "Fouriesburg",
+   "lat": -28.61588,
+   "lon": 28.20841
+  },
+  {
+   "name": "Franklin",
+   "lat": -30.3176,
+   "lon": 29.45103
+  },
+  {
+   "name": "Franschhoek",
+   "lat": -33.9122,
+   "lon": 19.12143
+  },
+  {
+   "name": "Fraserburg",
+   "lat": -31.91087,
+   "lon": 21.5136
+  },
+  {
+   "name": "Ga-Rankuwa",
+   "lat": -25.59973,
+   "lon": 27.99901
+  },
+  {
+   "name": "Galeshewe",
+   "lat": -28.71051,
+   "lon": 24.74277
+  },
+  {
+   "name": "Gamalakhe",
+   "lat": -30.79981,
+   "lon": 30.34176
+  },
+  {
+   "name": "Gans Bay",
+   "lat": -34.57818,
+   "lon": 19.35139
+  },
+  {
+   "name": "Ganyesa",
+   "lat": -26.5997,
+   "lon": 24.18723
+  },
+  {
+   "name": "Gariepdam",
+   "lat": -30.5913,
+   "lon": 25.49178
+  },
+  {
+   "name": "Garies",
+   "lat": -30.56504,
+   "lon": 17.99024
+  },
+  {
+   "name": "Garsfontein",
+   "lat": -25.78853,
+   "lon": 28.2891
+  },
+  {
+   "name": "Gelvandale",
+   "lat": -33.91055,
+   "lon": 25.5503
+  },
+  {
+   "name": "Genadendal",
+   "lat": -34.04481,
+   "lon": 19.5628
+  },
+  {
+   "name": "George",
+   "lat": -33.95658,
+   "lon": 22.46031
+  },
+  {
+   "name": "Germiston",
+   "lat": -26.21722,
+   "lon": 28.16174
+  },
+  {
+   "name": "Gilead",
+   "lat": -23.48766,
+   "lon": 28.65649
+  },
+  {
+   "name": "Gingindlovu",
+   "lat": -29.02791,
+   "lon": 31.58145
+  },
+  {
+   "name": "Giyani",
+   "lat": -23.31353,
+   "lon": 30.71573
+  },
+  {
+   "name": "Glen",
+   "lat": -28.93999,
+   "lon": 26.33199
+  },
+  {
+   "name": "Glen Grey",
+   "lat": -31.75751,
+   "lon": 27.0212
+  },
+  {
+   "name": "Glencoe",
+   "lat": -28.17932,
+   "lon": 30.15452
+  },
+  {
+   "name": "Glendale",
+   "lat": -29.32763,
+   "lon": 31.11037
+  },
+  {
+   "name": "Gluckstadt",
+   "lat": -27.97561,
+   "lon": 31.0321
+  },
+  {
+   "name": "Goedemoed",
+   "lat": -30.55924,
+   "lon": 26.40335
+  },
+  {
+   "name": "Gonubie",
+   "lat": -32.9366,
+   "lon": 28.00084
+  },
+  {
+   "name": "Goodwood",
+   "lat": -33.90888,
+   "lon": 18.56195
+  },
+  {
+   "name": "Gordons Bay",
+   "lat": -34.15908,
+   "lon": 18.86941
+  },
+  {
+   "name": "Gowan Lea",
+   "lat": -30.34742,
+   "lon": 29.70266
+  },
+  {
+   "name": "Graaff-Reinet",
+   "lat": -32.25286,
+   "lon": 24.53989
+  },
+  {
+   "name": "Graafwater",
+   "lat": -32.15174,
+   "lon": 18.60647
+  },
+  {
+   "name": "Grabouw",
+   "lat": -34.15381,
+   "lon": 19.01901
+  },
+  {
+   "name": "Grahamstown",
+   "lat": -33.31163,
+   "lon": 26.53445
+  },
+  {
+   "name": "Graskop",
+   "lat": -24.93494,
+   "lon": 30.83923
+  },
+  {
+   "name": "Grassy Park",
+   "lat": -34.04863,
+   "lon": 18.49523
+  },
+  {
+   "name": "Gravelotte",
+   "lat": -23.95146,
+   "lon": 30.61256
+  },
+  {
+   "name": "Greenwood Park",
+   "lat": -29.78553,
+   "lon": 31.02431
+  },
+  {
+   "name": "Greylingstad",
+   "lat": -26.74201,
+   "lon": 28.76545
+  },
+  {
+   "name": "Greytown",
+   "lat": -29.05913,
+   "lon": 30.59429
+  },
+  {
+   "name": "Griekwastad",
+   "lat": -28.84759,
+   "lon": 23.25104
+  },
+  {
+   "name": "Groblersdal",
+   "lat": -25.16553,
+   "lon": 29.3896
+  },
+  {
+   "name": "Groblershoop",
+   "lat": -28.89311,
+   "lon": 21.98261
+  },
+  {
+   "name": "Groenvlei",
+   "lat": -27.4621,
+   "lon": 30.23121
+  },
+  {
+   "name": "Groot Brakrivier",
+   "lat": -34.05469,
+   "lon": 22.21906
+  },
+  {
+   "name": "Groot Marico",
+   "lat": -25.59968,
+   "lon": 26.41868
+  },
+  {
+   "name": "Groot-Drakenstein",
+   "lat": -33.86616,
+   "lon": 18.97776
+  },
+  {
+   "name": "Grootvlei",
+   "lat": -26.79878,
+   "lon": 28.50955
+  },
+  {
+   "name": "Gugulethu",
+   "lat": -33.97497,
+   "lon": 18.56331
+  },
+  {
+   "name": "Haenertsburg",
+   "lat": -23.94073,
+   "lon": 29.9405
+  },
+  {
+   "name": "Hamburg",
+   "lat": -33.28897,
+   "lon": 27.46711
+  },
+  {
+   "name": "Hammanskraal",
+   "lat": -25.40479,
+   "lon": 28.27506
+  },
+  {
+   "name": "Hammarsdale",
+   "lat": -29.7957,
+   "lon": 30.65611
+  },
+  {
+   "name": "Hankey",
+   "lat": -33.83223,
+   "lon": 24.88528
+  },
+  {
+   "name": "Hanover",
+   "lat": -31.06641,
+   "lon": 24.44393
+  },
+  {
+   "name": "Harare",
+   "lat": -34.05193,
+   "lon": 18.6693
+  },
+  {
+   "name": "Harburg",
+   "lat": -29.41241,
+   "lon": 30.7378
+  },
+  {
+   "name": "Harding",
+   "lat": -30.57499,
+   "lon": 29.88243
+  },
+  {
+   "name": "Harrismith",
+   "lat": -28.26961,
+   "lon": 29.12786
+  },
+  {
+   "name": "Hartbeesfontein",
+   "lat": -26.75817,
+   "lon": 26.42618
+  },
+  {
+   "name": "Hartbeespoortdam",
+   "lat": -25.72447,
+   "lon": 27.87159
+  },
+  {
+   "name": "Hartebeeskop",
+   "lat": -26.18032,
+   "lon": 30.93031
+  },
+  {
+   "name": "Hartswater",
+   "lat": -27.75361,
+   "lon": 24.80519
+  },
+  {
+   "name": "Hattingspruit",
+   "lat": -28.0792,
+   "lon": 30.124
+  },
+  {
+   "name": "Hazyview",
+   "lat": -25.04701,
+   "lon": 31.1283
+  },
+  {
+   "name": "Healdtown",
+   "lat": -32.74839,
+   "lon": 26.64999
+  },
+  {
+   "name": "Hebron",
+   "lat": -25.54938,
+   "lon": 28.01714
+  },
+  {
+   "name": "Heidedal",
+   "lat": -29.14242,
+   "lon": 26.25019
+  },
+  {
+   "name": "Heidelberg (GP)",
+   "lat": -26.49652,
+   "lon": 28.35413
+  },
+  {
+   "name": "Heidelberg(C)",
+   "lat": -34.08899,
+   "lon": 20.95543
+  },
+  {
+   "name": "Heilbron",
+   "lat": -27.28279,
+   "lon": 27.96707
+  },
+  {
+   "name": "Hekpoort",
+   "lat": -25.8961,
+   "lon": 27.61817
+  },
+  {
+   "name": "Helpmekaar",
+   "lat": -28.44667,
+   "lon": 30.41937
+  },
+  {
+   "name": "Henderson",
+   "lat": -32.3144,
+   "lon": 27.33609
+  },
+  {
+   "name": "Hendrina",
+   "lat": -26.16052,
+   "lon": 29.71433
+  },
+  {
+   "name": "Hennenman",
+   "lat": -27.97913,
+   "lon": 27.02748
+  },
+  {
+   "name": "Hercules",
+   "lat": -25.71914,
+   "lon": 28.1488
+  },
+  {
+   "name": "Hermanus",
+   "lat": -34.41859,
+   "lon": 19.23623
+  },
+  {
+   "name": "Hertzogville",
+   "lat": -28.13091,
+   "lon": 25.50616
+  },
+  {
+   "name": "Heuningspruit",
+   "lat": -27.44889,
+   "lon": 27.42303
+  },
+  {
+   "name": "Heuningvlei",
+   "lat": -26.2937,
+   "lon": 23.17961
+  },
+  {
+   "name": "Hibberdene",
+   "lat": -30.57774,
+   "lon": 30.57051
+  },
+  {
+   "name": "Highflats",
+   "lat": -30.25922,
+   "lon": 30.19238
+  },
+  {
+   "name": "Hillbrow",
+   "lat": -26.18823,
+   "lon": 28.04464
+  },
+  {
+   "name": "Hillcrest",
+   "lat": -29.78427,
+   "lon": 30.76489
+  },
+  {
+   "name": "Hilton-KZN",
+   "lat": -29.56531,
+   "lon": 30.29617
+  },
+  {
+   "name": "Himeville",
+   "lat": -29.75237,
+   "lon": 29.51173
+  },
+  {
+   "name": "Hlababomvu",
+   "lat": -31.26654,
+   "lon": 29.36261
+  },
+  {
+   "name": "Hlabisa",
+   "lat": -28.14037,
+   "lon": 31.85714
+  },
+  {
+   "name": "Hlanganani",
+   "lat": -23.30664,
+   "lon": 30.29724
+  },
+  {
+   "name": "Hlobane",
+   "lat": -27.73717,
+   "lon": 31.00971
+  },
+  {
+   "name": "Hlogotlou",
+   "lat": -25.02105,
+   "lon": 29.73837
+  },
+  {
+   "name": "Hluhluwe",
+   "lat": -28.02034,
+   "lon": 32.26855
+  },
+  {
+   "name": "Hobhouse",
+   "lat": -29.52845,
+   "lon": 27.14284
+  },
+  {
+   "name": "Hoedspruit",
+   "lat": -24.35383,
+   "lon": 30.95114
+  },
+  {
+   "name": "Hofmeyr",
+   "lat": -31.65593,
+   "lon": 25.80221
+  },
+  {
+   "name": "Hogsback",
+   "lat": -32.60057,
+   "lon": 26.93696
+  },
+  {
+   "name": "Hondeklip Bay",
+   "lat": -30.32269,
+   "lon": 17.27415
+  },
+  {
+   "name": "Honeydew",
+   "lat": -26.0732,
+   "lon": 27.9201
+  },
+  {
+   "name": "Hoopdal",
+   "lat": -24.27923,
+   "lon": 27.49232
+  },
+  {
+   "name": "Hoopstad",
+   "lat": -27.83669,
+   "lon": 25.90546
+  },
+  {
+   "name": "Hopefield",
+   "lat": -33.06525,
+   "lon": 18.34998
+  },
+  {
+   "name": "Hopetown",
+   "lat": -29.61956,
+   "lon": 24.08728
+  },
+  {
+   "name": "Hout Bay",
+   "lat": -34.03052,
+   "lon": 18.35674
+  },
+  {
+   "name": "Howick",
+   "lat": -29.4885,
+   "lon": 30.22997
+  },
+  {
+   "name": "Huhudi",
+   "lat": -26.96691,
+   "lon": 24.74053
+  },
+  {
+   "name": "Humansdorp",
+   "lat": -34.02798,
+   "lon": 24.77275
+  },
+  {
+   "name": "Humewood",
+   "lat": -33.97403,
+   "lon": 25.62617
+  },
+  {
+   "name": "Ibisi",
+   "lat": -30.40506,
+   "lon": 29.88793
+  },
+  {
+   "name": "Ida",
+   "lat": -31.40925,
+   "lon": 27.55116
+  },
+  {
+   "name": "Ikageng",
+   "lat": -26.72025,
+   "lon": 27.06247
+  },
+  {
+   "name": "Ikamvelihle",
+   "lat": -33.79741,
+   "lon": 25.60843
+  },
+  {
+   "name": "Ilinge",
+   "lat": -31.97622,
+   "lon": 27.03843
+  },
+  {
+   "name": "Impendle",
+   "lat": -29.6006,
+   "lon": 29.86545
+  },
+  {
+   "name": "Inanda",
+   "lat": -29.6968,
+   "lon": 30.93351
+  },
+  {
+   "name": "Inchanga",
+   "lat": -29.74268,
+   "lon": 30.67873
+  },
+  {
+   "name": "Indwe",
+   "lat": -31.47124,
+   "lon": 27.33555
+  },
+  {
+   "name": "Ingogo",
+   "lat": -27.57737,
+   "lon": 29.91188
+  },
+  {
+   "name": "Ingwavuma",
+   "lat": -27.13361,
+   "lon": 31.9975
+  },
+  {
+   "name": "Int Airp King Shaka",
+   "lat": -29.61844,
+   "lon": 31.10425
+  },
+  {
+   "name": "Intsikeni",
+   "lat": -30.13768,
+   "lon": 29.58809
+  },
+  {
+   "name": "Inyibiba",
+   "lat": -32.95596,
+   "lon": 27.69467
+  },
+  {
+   "name": "Ipelegeng",
+   "lat": -27.19638,
+   "lon": 25.30579
+  },
+  {
+   "name": "Isipingo",
+   "lat": -29.98666,
+   "lon": 30.92521
+  },
+  {
+   "name": "Itsoseng",
+   "lat": -26.08725,
+   "lon": 25.88043
+  },
+  {
+   "name": "Ivory Park",
+   "lat": -25.99001,
+   "lon": 28.20162
+  },
+  {
+   "name": "Ixopo",
+   "lat": -30.1548,
+   "lon": 30.06021
+  },
+  {
+   "name": "Jabulani",
+   "lat": -26.2482,
+   "lon": 27.8583
+  },
+  {
+   "name": "Jacobsdal",
+   "lat": -29.13018,
+   "lon": 24.77064
+  },
+  {
+   "name": "Jagersfontein",
+   "lat": -29.76054,
+   "lon": 25.42291
+  },
+  {
+   "name": "Jamestown",
+   "lat": -31.1205,
+   "lon": 26.81023
+  },
+  {
+   "name": "Jan Kempdorp",
+   "lat": -27.91606,
+   "lon": 24.83897
+  },
+  {
+   "name": "Jane Furse",
+   "lat": -24.765,
+   "lon": 29.85281
+  },
+  {
+   "name": "Jansenville",
+   "lat": -32.94236,
+   "lon": 24.66876
+  },
+  {
+   "name": "Jeffreys Bay",
+   "lat": -34.0553,
+   "lon": 24.92192
+  },
+  {
+   "name": "Jeppe",
+   "lat": -26.20225,
+   "lon": 28.06046
+  },
+  {
+   "name": "Jericho",
+   "lat": -25.34301,
+   "lon": 27.81452
+  },
+  {
+   "name": "Jhb Central",
+   "lat": -26.20676,
+   "lon": 28.0311
+  },
+  {
+   "name": "Joubertina",
+   "lat": -33.82652,
+   "lon": 23.85546
+  },
+  {
+   "name": "Jouberton",
+   "lat": -26.89184,
+   "lon": 26.58773
+  },
+  {
+   "name": "Joza",
+   "lat": -33.28478,
+   "lon": 26.57081
+  },
+  {
+   "name": "Jozini",
+   "lat": -27.42715,
+   "lon": 32.06406
+  },
+  {
+   "name": "Kaapmuiden",
+   "lat": -25.53614,
+   "lon": 31.34071
+  },
+  {
+   "name": "Kabega Park",
+   "lat": -33.93989,
+   "lon": 25.49849
+  },
+  {
+   "name": "Kabokweni",
+   "lat": -25.34439,
+   "lon": 31.12938
+  },
+  {
+   "name": "Kagisanong",
+   "lat": -29.18293,
+   "lon": 26.23517
+  },
+  {
+   "name": "Kagisho",
+   "lat": -28.7114,
+   "lon": 24.71971
+  },
+  {
+   "name": "Kagiso",
+   "lat": -26.16425,
+   "lon": 27.78162
+  },
+  {
+   "name": "Kakamas",
+   "lat": -28.77074,
+   "lon": 20.61854
+  },
+  {
+   "name": "Kameeldrift",
+   "lat": -25.65062,
+   "lon": 28.30718
+  },
+  {
+   "name": "Kamesh",
+   "lat": -33.75313,
+   "lon": 25.38562
+  },
+  {
+   "name": "Kamhlushwa",
+   "lat": -25.65063,
+   "lon": 31.69311
+  },
+  {
+   "name": "Kamieskroon",
+   "lat": -30.21307,
+   "lon": 17.93159
+  },
+  {
+   "name": "Kanana",
+   "lat": -26.95975,
+   "lon": 26.64038
+  },
+  {
+   "name": "Kanoneiland",
+   "lat": -28.65236,
+   "lon": 21.08695
+  },
+  {
+   "name": "Kanyamazane",
+   "lat": -25.46503,
+   "lon": 31.18394
+  },
+  {
+   "name": "Kareedouw",
+   "lat": -33.95386,
+   "lon": 24.29433
+  },
+  {
+   "name": "Kathu",
+   "lat": -27.69892,
+   "lon": 23.04492
+  },
+  {
+   "name": "Katkop",
+   "lat": -30.88541,
+   "lon": 28.51182
+  },
+  {
+   "name": "Katlehong",
+   "lat": -26.3619,
+   "lon": 28.1571
+  },
+  {
+   "name": "Katlehong North",
+   "lat": -26.3147,
+   "lon": 28.15677
+  },
+  {
+   "name": "Kei Bridge",
+   "lat": -32.50557,
+   "lon": 27.97953
+  },
+  {
+   "name": "Kei Mouth",
+   "lat": -32.6788,
+   "lon": 28.37477
+  },
+  {
+   "name": "Kei Road",
+   "lat": -32.70575,
+   "lon": 27.54653
+  },
+  {
+   "name": "Keimoes",
+   "lat": -28.70504,
+   "lon": 20.96792
+  },
+  {
+   "name": "Keiskammahoek",
+   "lat": -32.68017,
+   "lon": 27.14546
+  },
+  {
+   "name": "Kempton Park",
+   "lat": -26.10141,
+   "lon": 28.23211
+  },
+  {
+   "name": "Kenhardt",
+   "lat": -29.3466,
+   "lon": 21.15192
+  },
+  {
+   "name": "Kensington",
+   "lat": -33.90953,
+   "lon": 18.51064
+  },
+  {
+   "name": "Kenton On Sea",
+   "lat": -33.68053,
+   "lon": 26.66674
+  },
+  {
+   "name": "Kestell",
+   "lat": -28.31452,
+   "lon": 28.70516
+  },
+  {
+   "name": "Kgomotso",
+   "lat": -27.98218,
+   "lon": 24.61279
+  },
+  {
+   "name": "Khayelitsha",
+   "lat": -34.02464,
+   "lon": 18.66599
+  },
+  {
+   "name": "Khubusidrift",
+   "lat": -32.56819,
+   "lon": 27.62384
+  },
+  {
+   "name": "Khuma",
+   "lat": -26.85147,
+   "lon": 26.84686
+  },
+  {
+   "name": "Khutsong",
+   "lat": -26.34301,
+   "lon": 27.33051
+  },
+  {
+   "name": "Kidds Beach",
+   "lat": -33.14929,
+   "lon": 27.69525
+  },
+  {
+   "name": "Kimberley",
+   "lat": -28.73487,
+   "lon": 24.7632
+  },
+  {
+   "name": "King William's Town",
+   "lat": -32.87139,
+   "lon": 27.39139
+  },
+  {
+   "name": "Kingsley",
+   "lat": -27.93065,
+   "lon": 30.53045
+  },
+  {
+   "name": "Kinkelbos",
+   "lat": -33.64669,
+   "lon": 25.87827
+  },
+  {
+   "name": "Kinross",
+   "lat": -26.4154,
+   "lon": 29.08508
+  },
+  {
+   "name": "Kirkwood",
+   "lat": -33.39892,
+   "lon": 25.44409
+  },
+  {
+   "name": "Kirstenhof",
+   "lat": -34.07219,
+   "lon": 18.45524
+  },
+  {
+   "name": "Klapmuts",
+   "lat": -33.80679,
+   "lon": 18.86272
+  },
+  {
+   "name": "Klawer",
+   "lat": -31.77222,
+   "lon": 18.62512
+  },
+  {
+   "name": "Kleinbulhoek",
+   "lat": -32.16655,
+   "lon": 26.575
+  },
+  {
+   "name": "Kleinmond",
+   "lat": -34.33963,
+   "lon": 19.03232
+  },
+  {
+   "name": "Kleinsee",
+   "lat": -29.67988,
+   "lon": 17.07061
+  },
+  {
+   "name": "Kleinvlei",
+   "lat": -33.9882,
+   "lon": 18.71879
+  },
+  {
+   "name": "Klerksdorp",
+   "lat": -26.86353,
+   "lon": 26.66311
+  },
+  {
+   "name": "Klerkskraal",
+   "lat": -26.25175,
+   "lon": 27.16339
+  },
+  {
+   "name": "Klipgat",
+   "lat": -25.47304,
+   "lon": 27.98434
+  },
+  {
+   "name": "Klipplaat",
+   "lat": -33.02179,
+   "lon": 24.33284
+  },
+  {
+   "name": "Kliprivier",
+   "lat": -26.42027,
+   "lon": 28.08452
+  },
+  {
+   "name": "Kliptown",
+   "lat": -26.28229,
+   "lon": 27.88838
+  },
+  {
+   "name": "Knysna",
+   "lat": -34.03629,
+   "lon": 23.05145
+  },
+  {
+   "name": "Koffiefontein",
+   "lat": -29.40948,
+   "lon": 25.00308
+  },
+  {
+   "name": "Kokstad",
+   "lat": -30.55093,
+   "lon": 29.42536
+  },
+  {
+   "name": "Kolomane",
+   "lat": -32.42247,
+   "lon": 26.78883
+  },
+  {
+   "name": "Komaggas",
+   "lat": -29.79486,
+   "lon": 17.48749
+  },
+  {
+   "name": "Komatipoort",
+   "lat": -25.4362,
+   "lon": 31.95774
+  },
+  {
+   "name": "Komga",
+   "lat": -32.57532,
+   "lon": 27.89203
+  },
+  {
+   "name": "Kommissiepoort",
+   "lat": -29.32488,
+   "lon": 27.28657
+  },
+  {
+   "name": "Kopanong",
+   "lat": -29.18644,
+   "lon": 26.25326
+  },
+  {
+   "name": "Koppies",
+   "lat": -27.24265,
+   "lon": 27.57533
+  },
+  {
+   "name": "Koster",
+   "lat": -25.86502,
+   "lon": 26.89748
+  },
+  {
+   "name": "Kraaifontein",
+   "lat": -33.857,
+   "lon": 18.7273
+  },
+  {
+   "name": "Kranskop",
+   "lat": -28.96604,
+   "lon": 30.86405
+  },
+  {
+   "name": "Kriel",
+   "lat": -26.25064,
+   "lon": 29.26061
+  },
+  {
+   "name": "Kroonstad",
+   "lat": -27.66893,
+   "lon": 27.23468
+  },
+  {
+   "name": "Krugersdorp",
+   "lat": -26.0994,
+   "lon": 27.766
+  },
+  {
+   "name": "Kuilsrivier",
+   "lat": -33.93231,
+   "lon": 18.6825
   },
   {
    "name": "Kuruman",
-   "lat": -27.46,
-   "lon": 23.43
+   "lat": -27.45901,
+   "lon": 23.43229
+  },
+  {
+   "name": "Kuyasa",
+   "lat": -30.71908,
+   "lon": 25.10707
+  },
+  {
+   "name": "Kwa Thema",
+   "lat": -26.27889,
+   "lon": 28.39438
+  },
+  {
+   "name": "Kwaaiman",
+   "lat": -31.9192,
+   "lon": 28.97806
+  },
+  {
+   "name": "Kwadabeka",
+   "lat": -29.77619,
+   "lon": 30.89295
+  },
+  {
+   "name": "Kwadukuza",
+   "lat": -29.34719,
+   "lon": 31.2843
+  },
+  {
+   "name": "Kwadwesi",
+   "lat": -33.84109,
+   "lon": 25.52347
+  },
+  {
+   "name": "Kwaggafontein",
+   "lat": -25.30942,
+   "lon": 28.94768
+  },
+  {
+   "name": "Kwamakhutha",
+   "lat": -30.0253,
+   "lon": 30.86804
+  },
+  {
+   "name": "Kwamashu E",
+   "lat": -29.73592,
+   "lon": 31.00027
+  },
+  {
+   "name": "Kwambonambi",
+   "lat": -28.5988,
+   "lon": 32.0859
+  },
+  {
+   "name": "Kwamhlanga",
+   "lat": -25.43404,
+   "lon": 28.71577
+  },
+  {
+   "name": "Kwamsane",
+   "lat": -28.42857,
+   "lon": 32.1479
+  },
+  {
+   "name": "Kwandengane",
+   "lat": -31.05498,
+   "lon": 29.75814
+  },
+  {
+   "name": "Kwandengezi",
+   "lat": -29.85093,
+   "lon": 30.76895
+  },
+  {
+   "name": "Kwanobuhle",
+   "lat": -33.81395,
+   "lon": 25.39782
+  },
+  {
+   "name": "Kwanokuthula",
+   "lat": -34.05359,
+   "lon": 23.32062
+  },
+  {
+   "name": "Kwanonqaba",
+   "lat": -34.17612,
+   "lon": 22.09112
+  },
+  {
+   "name": "Kwazakele",
+   "lat": -33.87626,
+   "lon": 25.58308
+  },
+  {
+   "name": "Laaiplek",
+   "lat": -32.77115,
+   "lon": 18.15646
+  },
+  {
+   "name": "Ladismith",
+   "lat": -33.49487,
+   "lon": 21.2683
+  },
+  {
+   "name": "Lady Frere",
+   "lat": -31.70148,
+   "lon": 27.23649
+  },
+  {
+   "name": "Lady Grey",
+   "lat": -30.71202,
+   "lon": 27.20923
+  },
+  {
+   "name": "Ladybrand",
+   "lat": -29.19591,
+   "lon": 27.4568
+  },
+  {
+   "name": "Ladysmith",
+   "lat": -28.56124,
+   "lon": 29.77862
+  },
+  {
+   "name": "Laersdrift",
+   "lat": -25.36766,
+   "lon": 29.85622
+  },
+  {
+   "name": "Laingsburg",
+   "lat": -33.19758,
+   "lon": 20.85937
+  },
+  {
+   "name": "Lambertsbaai",
+   "lat": -32.09251,
+   "lon": 18.30541
+  },
+  {
+   "name": "Lamontville",
+   "lat": -29.94046,
+   "lon": 30.93923
+  },
+  {
+   "name": "Langa",
+   "lat": -33.94453,
+   "lon": 18.52647
+  },
+  {
+   "name": "Langebaan",
+   "lat": -33.09287,
+   "lon": 18.03349
+  },
+  {
+   "name": "Langlaagte",
+   "lat": -26.20815,
+   "lon": 27.98447
+  },
+  {
+   "name": "Lansdowne",
+   "lat": -33.99054,
+   "lon": 18.50523
+  },
+  {
+   "name": "Laudium",
+   "lat": -25.78555,
+   "lon": 28.09789
+  },
+  {
+   "name": "Leboeng",
+   "lat": -24.509,
+   "lon": 30.64776
+  },
+  {
+   "name": "Lebowakgomo",
+   "lat": -24.32098,
+   "lon": 29.48187
+  },
+  {
+   "name": "Leeu Gamka",
+   "lat": -32.77896,
+   "lon": 21.97303
+  },
+  {
+   "name": "Leeudoringstad",
+   "lat": -27.23507,
+   "lon": 26.24131
+  },
+  {
+   "name": "Lehurutshe",
+   "lat": -25.4878,
+   "lon": 25.98517
+  },
+  {
+   "name": "Lenasia",
+   "lat": -26.32228,
+   "lon": 27.82496
+  },
+  {
+   "name": "Lenasia South",
+   "lat": -26.39441,
+   "lon": 27.85891
+  },
+  {
+   "name": "Lentegeur",
+   "lat": -34.03613,
+   "lon": 18.6107
+  },
+  {
+   "name": "Lephalale",
+   "lat": -23.67856,
+   "lon": 27.73479
+  },
+  {
+   "name": "Leslie",
+   "lat": -26.36964,
+   "lon": 28.92186
+  },
+  {
+   "name": "Lethabong",
+   "lat": -25.43625,
+   "lon": 27.50895
+  },
+  {
+   "name": "Letlhabile",
+   "lat": -25.49501,
+   "lon": 27.83781
+  },
+  {
+   "name": "Letsitele",
+   "lat": -23.89402,
+   "lon": 30.39214
+  },
+  {
+   "name": "Levubu",
+   "lat": -23.09234,
+   "lon": 30.2754
+  },
+  {
+   "name": "Libode",
+   "lat": -31.53967,
+   "lon": 29.01552
+  },
+  {
+   "name": "Lichtenburg",
+   "lat": -26.15137,
+   "lon": 26.15889
+  },
+  {
+   "name": "Lime Acres",
+   "lat": -28.35892,
+   "lon": 23.52467
+  },
+  {
+   "name": "Linden",
+   "lat": -26.11922,
+   "lon": 27.9937
+  },
+  {
+   "name": "Lindley",
+   "lat": -27.88343,
+   "lon": 27.92071
+  },
+  {
+   "name": "Lingelethu-West",
+   "lat": -34.04298,
+   "lon": 18.66004
+  },
+  {
+   "name": "Loate",
+   "lat": -25.4951,
+   "lon": 28.07368
+  },
+  {
+   "name": "Loeriesfontein",
+   "lat": -30.95563,
+   "lon": 19.44893
+  },
+  {
+   "name": "Lomanyaneng",
+   "lat": -25.8949,
+   "lon": 25.65939
+  },
+  {
+   "name": "Lothair",
+   "lat": -26.39072,
+   "lon": 30.44033
+  },
+  {
+   "name": "Louwsburg",
+   "lat": -27.58069,
+   "lon": 31.28124
+  },
+  {
+   "name": "Low's Creek",
+   "lat": -25.64453,
+   "lon": 31.29337
+  },
+  {
+   "name": "Loxton",
+   "lat": -31.4772,
+   "lon": 22.34998
+  },
+  {
+   "name": "Luckhoff",
+   "lat": -29.7515,
+   "lon": 24.78995
+  },
+  {
+   "name": "Lukholweni",
+   "lat": -30.64249,
+   "lon": 28.85494
+  },
+  {
+   "name": "Lulekani",
+   "lat": -23.86649,
+   "lon": 31.08104
+  },
+  {
+   "name": "Lusikisiki",
+   "lat": -31.36889,
+   "lon": 29.57499
+  },
+  {
+   "name": "Lutzville",
+   "lat": -31.55902,
+   "lon": 18.34501
+  },
+  {
+   "name": "Lwandle",
+   "lat": -34.11561,
+   "lon": 18.86718
+  },
+  {
+   "name": "Lydenburg",
+   "lat": -25.0964,
+   "lon": 30.45298
+  },
+  {
+   "name": "Lyttelton",
+   "lat": -25.83904,
+   "lon": 28.19868
+  },
+  {
+   "name": "Maake",
+   "lat": -23.9731,
+   "lon": 30.27092
+  },
+  {
+   "name": "Maartenshoop",
+   "lat": -24.99079,
+   "lon": 30.234
+  },
+  {
+   "name": "Mabopane",
+   "lat": -25.511,
+   "lon": 28.0575
+  },
+  {
+   "name": "Macassar",
+   "lat": -34.06112,
+   "lon": 18.76276
+  },
+  {
+   "name": "Machadodorp",
+   "lat": -25.66843,
+   "lon": 30.25328
+  },
+  {
+   "name": "Macleantown",
+   "lat": -32.78686,
+   "lon": 27.74466
+  },
+  {
+   "name": "Maclear",
+   "lat": -31.06708,
+   "lon": 28.34897
+  },
+  {
+   "name": "Madadeni",
+   "lat": -27.762,
+   "lon": 30.02664
+  },
+  {
+   "name": "Madeira",
+   "lat": -31.58703,
+   "lon": 28.78971
+  },
+  {
+   "name": "Madibogo",
+   "lat": -26.42189,
+   "lon": 25.1507
+  },
+  {
+   "name": "Madikwe",
+   "lat": -25.35177,
+   "lon": 26.52447
+  },
+  {
+   "name": "Mafube",
+   "lat": -27.26838,
+   "lon": 28.50321
+  },
+  {
+   "name": "Magaliesburg",
+   "lat": -25.99744,
+   "lon": 27.53867
+  },
+  {
+   "name": "Magatle",
+   "lat": -24.45995,
+   "lon": 29.41087
+  },
+  {
+   "name": "Magudu",
+   "lat": -27.54544,
+   "lon": 31.64838
+  },
+  {
+   "name": "Mahamba",
+   "lat": -27.10484,
+   "lon": 31.0679
+  },
+  {
+   "name": "Mahikeng",
+   "lat": -25.86314,
+   "lon": 25.64055
+  },
+  {
+   "name": "Mahlabathini",
+   "lat": -28.2339,
+   "lon": 31.46908
+  },
+  {
+   "name": "Mahwelereng",
+   "lat": -24.15543,
+   "lon": 28.98329
+  },
+  {
+   "name": "Maitland",
+   "lat": -33.92367,
+   "lon": 18.48325
+  },
+  {
+   "name": "Makapanstad",
+   "lat": -25.23604,
+   "lon": 28.12209
+  },
+  {
+   "name": "Makgobistad",
+   "lat": -25.75024,
+   "lon": 25.10729
+  },
+  {
+   "name": "Makhado",
+   "lat": -23.03789,
+   "lon": 29.90773
+  },
+  {
+   "name": "Makuya",
+   "lat": -22.65248,
+   "lon": 30.82752
+  },
+  {
+   "name": "Makwane",
+   "lat": -28.53211,
+   "lon": 28.88045
+  },
+  {
+   "name": "Makwassie",
+   "lat": -27.31268,
+   "lon": 25.9933
+  },
+  {
+   "name": "Malamulele",
+   "lat": -23.00452,
+   "lon": 30.68665
+  },
+  {
+   "name": "Maleboho",
+   "lat": -22.89844,
+   "lon": 28.83183
+  },
+  {
+   "name": "Malelane",
+   "lat": -25.49436,
+   "lon": 31.51072
+  },
+  {
+   "name": "Maletswai",
+   "lat": -30.69442,
+   "lon": 26.69165
+  },
+  {
+   "name": "Malipsdrift",
+   "lat": -24.23447,
+   "lon": 29.82122
+  },
+  {
+   "name": "Malmesbury",
+   "lat": -33.45354,
+   "lon": 18.72971
+  },
+  {
+   "name": "Maluti",
+   "lat": -30.26205,
+   "lon": 28.78647
+  },
+  {
+   "name": "Malvern",
+   "lat": -29.87456,
+   "lon": 30.91017
+  },
+  {
+   "name": "Mamelodi",
+   "lat": -25.71422,
+   "lon": 28.34826
+  },
+  {
+   "name": "Mamelodi East",
+   "lat": -25.71357,
+   "lon": 28.39609
+  },
+  {
+   "name": "Mandeni",
+   "lat": -29.15479,
+   "lon": 31.41142
+  },
+  {
+   "name": "Manenberg",
+   "lat": -33.97186,
+   "lon": 18.55608
+  },
+  {
+   "name": "Mangaung",
+   "lat": -29.15674,
+   "lon": 26.24956
+  },
+  {
+   "name": "Mankweng",
+   "lat": -23.88506,
+   "lon": 29.72669
+  },
+  {
+   "name": "Maokeng",
+   "lat": -27.65223,
+   "lon": 27.20998
+  },
+  {
+   "name": "Maphumulo",
+   "lat": -29.15989,
+   "lon": 31.06624
+  },
+  {
+   "name": "Mara",
+   "lat": -23.0909,
+   "lon": 29.39279
+  },
+  {
+   "name": "Marble Hall",
+   "lat": -24.96968,
+   "lon": 29.29687
+  },
+  {
+   "name": "Mareetsane",
+   "lat": -26.20334,
+   "lon": 25.47306
+  },
+  {
+   "name": "Margate",
+   "lat": -30.86359,
+   "lon": 30.36415
+  },
+  {
+   "name": "Mariannhill",
+   "lat": -29.86286,
+   "lon": 30.8353
+  },
+  {
+   "name": "Marikana",
+   "lat": -25.70513,
+   "lon": 27.48645
+  },
+  {
+   "name": "Marquard",
+   "lat": -28.66536,
+   "lon": 27.4259
+  },
+  {
+   "name": "Marydale",
+   "lat": -29.40618,
+   "lon": 22.10618
+  },
+  {
+   "name": "Masemola",
+   "lat": -24.56753,
+   "lon": 29.66673
+  },
+  {
+   "name": "Mashashane",
+   "lat": -23.89639,
+   "lon": 29.13432
+  },
+  {
+   "name": "Masisi",
+   "lat": -22.42221,
+   "lon": 30.86261
+  },
+  {
+   "name": "Masoyi",
+   "lat": -25.16354,
+   "lon": 31.11541
+  },
+  {
+   "name": "Matatiele",
+   "lat": -30.34362,
+   "lon": 28.80508
+  },
+  {
+   "name": "Matlala",
+   "lat": -23.67413,
+   "lon": 29.0315
+  },
+  {
+   "name": "Matlelerekeng",
+   "lat": -24.98544,
+   "lon": 29.06405
+  },
+  {
+   "name": "Matsulu",
+   "lat": -25.51513,
+   "lon": 31.34609
+  },
+  {
+   "name": "Maydon Wharf",
+   "lat": -29.8783,
+   "lon": 31.00228
+  },
+  {
+   "name": "Mayflower",
+   "lat": -26.30353,
+   "lon": 30.77622
+  },
+  {
+   "name": "Mayville-KZN",
+   "lat": -29.85207,
+   "lon": 30.98406
+  },
+  {
+   "name": "Mbazwana",
+   "lat": -27.48081,
+   "lon": 32.59923
+  },
+  {
+   "name": "Mbekweni",
+   "lat": -33.67287,
+   "lon": 18.99789
+  },
+  {
+   "name": "Mbizana",
+   "lat": -30.85428,
+   "lon": 29.85939
+  },
+  {
+   "name": "Mbizeni",
+   "lat": -30.75569,
+   "lon": 28.36188
+  },
+  {
+   "name": "Mbongolwane",
+   "lat": -28.93937,
+   "lon": 31.20316
+  },
+  {
+   "name": "Mbuzini",
+   "lat": -25.82101,
+   "lon": 31.89291
+  },
+  {
+   "name": "Mcgregor",
+   "lat": -33.9463,
+   "lon": 19.82949
+  },
+  {
+   "name": "Mdantsane",
+   "lat": -32.94867,
+   "lon": 27.77583
+  },
+  {
+   "name": "Meadowlands",
+   "lat": -26.22145,
+   "lon": 27.90026
+  },
+  {
+   "name": "Mecklenburg",
+   "lat": -24.38627,
+   "lon": 30.07359
+  },
+  {
+   "name": "Mehlomnyama",
+   "lat": -30.58681,
+   "lon": 30.32273
+  },
+  {
+   "name": "Melkbosstrand",
+   "lat": -33.72733,
+   "lon": 18.4481
+  },
+  {
+   "name": "Melmoth",
+   "lat": -28.59162,
+   "lon": 31.39876
+  },
+  {
+   "name": "Meloding",
+   "lat": -28.13308,
+   "lon": 26.89475
+  },
+  {
+   "name": "Memel",
+   "lat": -27.68155,
+   "lon": 29.56703
+  },
+  {
+   "name": "Meyerton",
+   "lat": -26.55567,
+   "lon": 28.01492
+  },
+  {
+   "name": "Mfuleni",
+   "lat": -33.98106,
+   "lon": 18.68742
+  },
+  {
+   "name": "Mhala",
+   "lat": -24.72574,
+   "lon": 31.20416
+  },
+  {
+   "name": "Mhluzi",
+   "lat": -25.75075,
+   "lon": 29.4488
+  },
+  {
+   "name": "Mid Illovo",
+   "lat": -29.96608,
+   "lon": 30.51511
+  },
+  {
+   "name": "Middelburg Mpumalang",
+   "lat": -25.76254,
+   "lon": 29.45876
+  },
+  {
+   "name": "Middelburg(EC)",
+   "lat": -31.49245,
+   "lon": 25.00611
+  },
+  {
+   "name": "Middelpos",
+   "lat": -31.90632,
+   "lon": 20.232
+  },
+  {
+   "name": "Middledrift",
+   "lat": -32.81951,
+   "lon": 26.9905
+  },
+  {
+   "name": "Midrand",
+   "lat": -25.99321,
+   "lon": 28.12012
+  },
+  {
+   "name": "Milnerton",
+   "lat": -33.87562,
+   "lon": 18.50175
+  },
+  {
+   "name": "Mitchells Plain",
+   "lat": -34.04761,
+   "lon": 18.62321
+  },
+  {
+   "name": "Mkhuze",
+   "lat": -27.62258,
+   "lon": 32.03108
+  },
+  {
+   "name": "Mlungisi",
+   "lat": -31.91098,
+   "lon": 26.86526
+  },
+  {
+   "name": "Mmabatho",
+   "lat": -25.8383,
+   "lon": 25.6069
+  },
+  {
+   "name": "Mmakau",
+   "lat": -25.6174,
+   "lon": 27.94101
+  },
+  {
+   "name": "Mmametlake",
+   "lat": -25.10504,
+   "lon": 28.5431
+  },
+  {
+   "name": "Modder River",
+   "lat": -29.03196,
+   "lon": 24.62926
+  },
+  {
+   "name": "Modimolle",
+   "lat": -24.70692,
+   "lon": 28.40881
+  },
+  {
+   "name": "Modjadjiskloof",
+   "lat": -23.69563,
+   "lon": 30.14385
+  },
+  {
+   "name": "Moffatview",
+   "lat": -26.24153,
+   "lon": 28.08877
+  },
+  {
+   "name": "Mogwadi",
+   "lat": -23.36789,
+   "lon": 29.32768
+  },
+  {
+   "name": "Mogwase",
+   "lat": -25.27102,
+   "lon": 27.23673
+  },
+  {
+   "name": "Mokopane",
+   "lat": -24.18398,
+   "lon": 29.01583
+  },
+  {
+   "name": "Mokopong",
+   "lat": -25.36555,
+   "lon": 22.97807
+  },
+  {
+   "name": "Mokwakwaila",
+   "lat": -23.52211,
+   "lon": 30.42462
+  },
+  {
+   "name": "Moletlane",
+   "lat": -24.35769,
+   "lon": 29.32023
+  },
+  {
+   "name": "Molteno",
+   "lat": -31.39491,
+   "lon": 26.36142
+  },
+  {
+   "name": "Mondeor",
+   "lat": -26.27615,
+   "lon": 28.01003
+  },
+  {
+   "name": "Mondlo",
+   "lat": -27.97384,
+   "lon": 30.69569
+  },
+  {
+   "name": "Montagu",
+   "lat": -33.7846,
+   "lon": 20.12967
+  },
+  {
+   "name": "Montclair",
+   "lat": -29.91872,
+   "lon": 30.97392
+  },
+  {
+   "name": "Mooi River",
+   "lat": -29.21221,
+   "lon": 29.99216
+  },
+  {
+   "name": "Mooifontein",
+   "lat": -26.25351,
+   "lon": 25.60272
+  },
+  {
+   "name": "Mooinooi",
+   "lat": -25.75948,
+   "lon": 27.55002
+  },
+  {
+   "name": "Mooiplaas",
+   "lat": -32.7383,
+   "lon": 28.05225
+  },
+  {
+   "name": "Moorreesburg",
+   "lat": -33.15359,
+   "lon": 18.66466
+  },
+  {
+   "name": "Morebeng",
+   "lat": -23.49402,
+   "lon": 29.92797
+  },
+  {
+   "name": "Morgenzon Transvaal",
+   "lat": -26.73369,
+   "lon": 29.61297
+  },
+  {
+   "name": "Moroka",
+   "lat": -26.2681,
+   "lon": 27.8755
+  },
+  {
+   "name": "Morokweng",
+   "lat": -26.13677,
+   "lon": 23.77682
+  },
+  {
+   "name": "Mossel Bay",
+   "lat": -34.18145,
+   "lon": 22.14066
+  },
+  {
+   "name": "Motetema",
+   "lat": -25.0989,
+   "lon": 29.4644
+  },
+  {
+   "name": "Motherwell",
+   "lat": -33.79664,
+   "lon": 25.58419
+  },
+  {
+   "name": "Mothibistad",
+   "lat": -27.39776,
+   "lon": 23.49068
+  },
+  {
+   "name": "Mothotlung",
+   "lat": -25.59975,
+   "lon": 27.8873
+  },
+  {
+   "name": "Motswedi",
+   "lat": -25.27729,
+   "lon": 25.88558
+  },
+  {
+   "name": "Mount Ayliff",
+   "lat": -30.81069,
+   "lon": 29.36962
+  },
+  {
+   "name": "Mount Fletcher",
+   "lat": -30.69057,
+   "lon": 28.50988
+  },
+  {
+   "name": "Mount Frere",
+   "lat": -30.9068,
+   "lon": 28.99125
+  },
+  {
+   "name": "Mount Road",
+   "lat": -33.95494,
+   "lon": 25.59516
+  },
+  {
+   "name": "Mountain Rise",
+   "lat": -29.5818,
+   "lon": 30.40203
+  },
+  {
+   "name": "Mowbray",
+   "lat": -33.95012,
+   "lon": 18.47228
+  },
+  {
+   "name": "Moyeni",
+   "lat": -33.48006,
+   "lon": 27.13021
+  },
+  {
+   "name": "Mphephu",
+   "lat": -22.8985,
+   "lon": 30.03913
+  },
+  {
+   "name": "Mpisi",
+   "lat": -31.14658,
+   "lon": 29.93013
+  },
+  {
+   "name": "Mpophomeni",
+   "lat": -29.56264,
+   "lon": 30.18046
+  },
+  {
+   "name": "Mpumalanga Kzn",
+   "lat": -29.81428,
+   "lon": 30.63633
+  },
+  {
+   "name": "Mpungamhlophe",
+   "lat": -28.27376,
+   "lon": 31.25359
+  },
+  {
+   "name": "Mqanduli",
+   "lat": -31.81916,
+   "lon": 28.76291
+  },
+  {
+   "name": "Msinga",
+   "lat": -28.74896,
+   "lon": 30.44199
+  },
+  {
+   "name": "Msinsini",
+   "lat": -30.49355,
+   "lon": 30.5189
+  },
+  {
+   "name": "Msobomvu",
+   "lat": -32.32437,
+   "lon": 28.186
+  },
+  {
+   "name": "Mthatha",
+   "lat": -31.58173,
+   "lon": 28.77164
+  },
+  {
+   "name": "Mtontsasa",
+   "lat": -31.20766,
+   "lon": 29.7024
+  },
+  {
+   "name": "Mtubatuba",
+   "lat": -28.41957,
+   "lon": 32.18481
+  },
+  {
+   "name": "Mtunzini",
+   "lat": -28.95414,
+   "lon": 31.75453
+  },
+  {
+   "name": "Muden",
+   "lat": -28.97467,
+   "lon": 30.36748
+  },
+  {
+   "name": "Muizenberg",
+   "lat": -34.10872,
+   "lon": 18.46663
+  },
+  {
+   "name": "Muldersdrift",
+   "lat": -26.03846,
+   "lon": 27.85052
+  },
+  {
+   "name": "Murraysburg",
+   "lat": -31.96489,
+   "lon": 23.76155
+  },
+  {
+   "name": "Musina",
+   "lat": -22.34331,
+   "lon": 30.04396
+  },
+  {
+   "name": "Muswodi",
+   "lat": -22.57634,
+   "lon": 30.52712
+  },
+  {
+   "name": "Mutale",
+   "lat": -22.73445,
+   "lon": 30.52317
+  },
+  {
+   "name": "Mzamba",
+   "lat": -31.07529,
+   "lon": 30.18437
+  },
+  {
+   "name": "Nababeep",
+   "lat": -29.58775,
+   "lon": 17.7859
+  },
+  {
+   "name": "Naboomspruit",
+   "lat": -24.51843,
+   "lon": 28.71265
+  },
+  {
+   "name": "Naledi",
+   "lat": -26.2545,
+   "lon": 27.8321
+  },
+  {
+   "name": "Namahadi",
+   "lat": -28.58345,
+   "lon": 28.82841
+  },
+  {
+   "name": "Namakgale",
+   "lat": -23.933,
+   "lon": 31.02834
+  },
+  {
+   "name": "Napier",
+   "lat": -34.4756,
+   "lon": 19.89561
+  },
+  {
+   "name": "Navalsig",
+   "lat": -29.10568,
+   "lon": 26.23765
+  },
+  {
+   "name": "Ndevana",
+   "lat": -32.91955,
+   "lon": 27.48999
+  },
+  {
+   "name": "Ndumo",
+   "lat": -26.9201,
+   "lon": 32.26491
+  },
+  {
+   "name": "Ndwedwe",
+   "lat": -29.51506,
+   "lon": 30.93596
+  },
+  {
+   "name": "Nebo",
+   "lat": -24.86798,
+   "lon": 29.75343
+  },
+  {
+   "name": "Nelspruit",
+   "lat": -25.46928,
+   "lon": 30.9792
+  },
+  {
+   "name": "Nemato",
+   "lat": -33.57672,
+   "lon": 26.89275
+  },
+  {
+   "name": "New Brighton",
+   "lat": -33.90752,
+   "lon": 25.5845
+  },
+  {
+   "name": "New Hanover",
+   "lat": -29.35433,
+   "lon": 30.52769
+  },
+  {
+   "name": "Newark",
+   "lat": -29.19994,
+   "lon": 31.4125
+  },
+  {
+   "name": "Newcastle",
+   "lat": -27.76069,
+   "lon": 29.93826
+  },
+  {
+   "name": "Newlands East",
+   "lat": -29.78514,
+   "lon": 30.97478
+  },
+  {
+   "name": "Ngangelizwe",
+   "lat": -31.60532,
+   "lon": 28.79572
+  },
+  {
+   "name": "Ngcobo",
+   "lat": -31.67635,
+   "lon": 27.99961
+  },
+  {
+   "name": "Ngodwana",
+   "lat": -25.5708,
+   "lon": 30.67429
+  },
+  {
+   "name": "Ngome",
+   "lat": -27.83284,
+   "lon": 31.38986
+  },
+  {
+   "name": "Ngqamakhwe",
+   "lat": -32.20241,
+   "lon": 27.94282
+  },
+  {
+   "name": "Ngqeleni",
+   "lat": -31.67193,
+   "lon": 29.03225
+  },
+  {
+   "name": "Nhlanhleni",
+   "lat": -28.55147,
+   "lon": 30.42224
+  },
+  {
+   "name": "Niekerkshoop",
+   "lat": -29.32683,
+   "lon": 22.83759
+  },
+  {
+   "name": "Nietverdiend",
+   "lat": -25.02325,
+   "lon": 26.15879
+  },
+  {
+   "name": "Nieuwoudtville",
+   "lat": -31.37425,
+   "lon": 19.11703
+  },
+  {
+   "name": "Nigel",
+   "lat": -26.42076,
+   "lon": 28.47217
+  },
+  {
+   "name": "Nkandla",
+   "lat": -28.62028,
+   "lon": 31.09171
+  },
+  {
+   "name": "Noenieput",
+   "lat": -27.51294,
+   "lon": 20.14278
+  },
+  {
+   "name": "Nondweni",
+   "lat": -28.19908,
+   "lon": 30.80476
+  },
+  {
+   "name": "Nongoma",
+   "lat": -27.89904,
+   "lon": 31.64726
+  },
+  {
+   "name": "Norkempark",
+   "lat": -26.05456,
+   "lon": 28.22334
+  },
+  {
+   "name": "Normandien",
+   "lat": -27.98656,
+   "lon": 29.78067
+  },
+  {
+   "name": "Northam",
+   "lat": -24.9599,
+   "lon": 27.26438
+  },
+  {
+   "name": "Norvalspont",
+   "lat": -30.63228,
+   "lon": 25.45104
+  },
+  {
+   "name": "Norwood",
+   "lat": -26.1612,
+   "lon": 28.07833
+  },
+  {
+   "name": "Nottingham Road",
+   "lat": -29.35132,
+   "lon": 29.99044
+  },
+  {
+   "name": "Noupoort",
+   "lat": -31.17601,
+   "lon": 24.95116
+  },
+  {
+   "name": "Nquthu",
+   "lat": -28.21219,
+   "lon": 30.67726
+  },
+  {
+   "name": "Nsuze",
+   "lat": -29.37678,
+   "lon": 30.94349
+  },
+  {
+   "name": "Ntabamhlophe",
+   "lat": -29.10312,
+   "lon": 29.6086
+  },
+  {
+   "name": "Ntabankulu",
+   "lat": -30.95517,
+   "lon": 29.30275
+  },
+  {
+   "name": "Ntabethemba",
+   "lat": -32.03171,
+   "lon": 26.48029
+  },
+  {
+   "name": "Ntambanana",
+   "lat": -28.60502,
+   "lon": 31.74294
+  },
+  {
+   "name": "Ntuzuma",
+   "lat": -29.7344,
+   "lon": 30.95097
+  },
+  {
+   "name": "Nuwerus",
+   "lat": -31.14968,
+   "lon": 18.35712
+  },
+  {
+   "name": "Nyanga",
+   "lat": -33.98896,
+   "lon": 18.58342
+  },
+  {
+   "name": "Nyoni",
+   "lat": -29.07975,
+   "lon": 31.46301
+  },
+  {
+   "name": "Ocean View",
+   "lat": -34.14435,
+   "lon": 18.34645
+  },
+  {
+   "name": "Odendaalsrus",
+   "lat": -27.87226,
+   "lon": 26.68751
+  },
+  {
+   "name": "Ogies",
+   "lat": -26.05064,
+   "lon": 29.05272
+  },
+  {
+   "name": "Ohrigstad",
+   "lat": -24.75191,
+   "lon": 30.55652
+  },
+  {
+   "name": "Olievenhoutbosch",
+   "lat": -25.9176,
+   "lon": 28.0955
+  },
+  {
+   "name": "Olifantsfontein",
+   "lat": -25.95135,
+   "lon": 28.23211
+  },
+  {
+   "name": "Olifantshoek",
+   "lat": -27.94753,
+   "lon": 22.73744
+  },
+  {
+   "name": "Onseepkans",
+   "lat": -28.74154,
+   "lon": 19.30395
+  },
+  {
+   "name": "OR Tambo Intern Airp",
+   "lat": -26.13293,
+   "lon": 28.22985
+  },
+  {
+   "name": "Orange Farms",
+   "lat": -26.47848,
+   "lon": 27.8672
+  },
+  {
+   "name": "Oranjeville",
+   "lat": -26.98908,
+   "lon": 28.20446
+  },
+  {
+   "name": "Orkney",
+   "lat": -26.97781,
+   "lon": 26.66994
+  },
+  {
+   "name": "Orlando",
+   "lat": -26.23877,
+   "lon": 27.91915
+  },
+  {
+   "name": "Osizweni",
+   "lat": -27.79043,
+   "lon": 30.12937
+  },
+  {
+   "name": "Ottosdal",
+   "lat": -26.81203,
+   "lon": 25.99991
+  },
+  {
+   "name": "Ottoshoop",
+   "lat": -25.75138,
+   "lon": 25.96256
+  },
+  {
+   "name": "Oudtshoorn",
+   "lat": -33.58986,
+   "lon": 22.20401
+  },
+  {
+   "name": "Paarl",
+   "lat": -33.73854,
+   "lon": 18.96916
+  },
+  {
+   "name": "Paarl East",
+   "lat": -33.71148,
+   "lon": 18.99406
+  },
+  {
+   "name": "Pabalello",
+   "lat": -28.44386,
+   "lon": 21.2221
+  },
+  {
+   "name": "Pacaltsdorp",
+   "lat": -34.02196,
+   "lon": 22.45031
+  },
+  {
+   "name": "Paddock",
+   "lat": -30.7586,
+   "lon": 30.2498
+  },
+  {
+   "name": "Palmietfontein",
+   "lat": -30.42178,
+   "lon": 27.54181
+  },
+  {
+   "name": "Pampierstat",
+   "lat": -27.77091,
+   "lon": 24.69018
+  },
+  {
+   "name": "Park Road",
+   "lat": -29.11994,
+   "lon": 26.21159
+  },
+  {
+   "name": "Parkview",
+   "lat": -26.15951,
+   "lon": 28.02657
+  },
+  {
+   "name": "Parow",
+   "lat": -33.90469,
+   "lon": 18.59561
+  },
+  {
+   "name": "Parys",
+   "lat": -26.89837,
+   "lon": 27.4567
+  },
+  {
+   "name": "Patensie",
+   "lat": -33.75645,
+   "lon": 24.81577
+  },
+  {
+   "name": "Paterson",
+   "lat": -33.43978,
+   "lon": 25.96983
+  },
+  {
+   "name": "Paul Roux",
+   "lat": -28.29686,
+   "lon": 27.95304
+  },
+  {
+   "name": "Paulpietersburg",
+   "lat": -27.42332,
+   "lon": 30.81722
+  },
+  {
+   "name": "Pearston",
+   "lat": -32.58076,
+   "lon": 25.13783
+  },
+  {
+   "name": "Peddie",
+   "lat": -33.19855,
+   "lon": 27.11446
+  },
+  {
+   "name": "Pella",
+   "lat": -29.0335,
+   "lon": 19.15277
+  },
+  {
+   "name": "Perdekop",
+   "lat": -27.16835,
+   "lon": 29.62148
+  },
+  {
+   "name": "Petrus Steyn",
+   "lat": -27.64711,
+   "lon": 28.13161
+  },
+  {
+   "name": "Petrusburg",
+   "lat": -29.11293,
+   "lon": 25.41366
+  },
+  {
+   "name": "Petrusville",
+   "lat": -30.07724,
+   "lon": 24.65858
+  },
+  {
+   "name": "Phalaborwa",
+   "lat": -23.95261,
+   "lon": 31.13608
+  },
+  {
+   "name": "Philadelphia",
+   "lat": -33.66565,
+   "lon": 18.58239
+  },
+  {
+   "name": "Philippi",
+   "lat": -34.00107,
+   "lon": 18.54054
+  },
+  {
+   "name": "Philippi East",
+   "lat": -34.01031,
+   "lon": 18.60685
+  },
+  {
+   "name": "Philippolis",
+   "lat": -30.26739,
+   "lon": 25.27314
+  },
+  {
+   "name": "Philipstown",
+   "lat": -30.43415,
+   "lon": 24.47417
+  },
+  {
+   "name": "Phoenix",
+   "lat": -29.70143,
+   "lon": 31.00799
+  },
+  {
+   "name": "Phokeng",
+   "lat": -25.57313,
+   "lon": 27.16254
+  },
+  {
+   "name": "Phola",
+   "lat": -26.01096,
+   "lon": 29.03488
+  },
+  {
+   "name": "Pholile",
+   "lat": -30.46057,
+   "lon": 28.62451
+  },
+  {
+   "name": "Phumalanga",
+   "lat": -30.57749,
+   "lon": 27.57751
+  },
+  {
+   "name": "Phuthaditjhaba",
+   "lat": -28.51524,
+   "lon": 28.82656
+  },
+  {
+   "name": "Pienaar",
+   "lat": -25.43437,
+   "lon": 31.1846
+  },
+  {
+   "name": "Pienaarsrivier",
+   "lat": -25.20246,
+   "lon": 28.2964
+  },
+  {
+   "name": "Piet Plessis",
+   "lat": -26.1624,
+   "lon": 24.40795
+  },
+  {
+   "name": "Piet Retief",
+   "lat": -27.00637,
+   "lon": 30.80584
+  },
+  {
+   "name": "Pietermaritzburg",
+   "lat": -29.60476,
+   "lon": 30.37979
+  },
+  {
+   "name": "Piketberg",
+   "lat": -32.90627,
+   "lon": 18.75449
+  },
+  {
+   "name": "Pilgrim's Rest",
+   "lat": -24.90998,
+   "lon": 30.7564
+  },
+  {
+   "name": "Pinelands",
+   "lat": -33.92691,
+   "lon": 18.50137
+  },
+  {
+   "name": "Pinetown",
+   "lat": -29.81797,
+   "lon": 30.87201
+  },
+  {
+   "name": "Plessislaer",
+   "lat": -29.64513,
+   "lon": 30.33879
+  },
+  {
+   "name": "Plettenberg Bay",
+   "lat": -34.05783,
+   "lon": 23.37196
+  },
+  {
+   "name": "Plooysburg",
+   "lat": -29.02645,
+   "lon": 24.23761
+  },
+  {
+   "name": "Pofadder",
+   "lat": -29.12586,
+   "lon": 19.39496
+  },
+  {
+   "name": "Point",
+   "lat": -29.86189,
+   "lon": 31.03983
+  },
+  {
+   "name": "Polokwane",
+   "lat": -23.91312,
+   "lon": 29.45481
+  },
+  {
+   "name": "Pongola",
+   "lat": -27.37626,
+   "lon": 31.61623
+  },
+  {
+   "name": "Port Alfred",
+   "lat": -33.59043,
+   "lon": 26.88904
+  },
+  {
+   "name": "Port Edward",
+   "lat": -31.05239,
+   "lon": 30.21723
+  },
+  {
+   "name": "Port Nolloth",
+   "lat": -29.25463,
+   "lon": 16.86932
+  },
+  {
+   "name": "Port Shepstone",
+   "lat": -30.73368,
+   "lon": 30.4489
+  },
+  {
+   "name": "Port St Johns",
+   "lat": -31.62894,
+   "lon": 29.54424
+  },
+  {
+   "name": "Porterville",
+   "lat": -33.01164,
+   "lon": 18.99274
+  },
+  {
+   "name": "Postmasburg",
+   "lat": -28.33124,
+   "lon": 23.0668
+  },
+  {
+   "name": "Potchefstroom",
+   "lat": -26.71531,
+   "lon": 27.09456
+  },
+  {
+   "name": "Prestbury",
+   "lat": -29.60667,
+   "lon": 30.33822
+  },
+  {
+   "name": "Pretoria Central",
+   "lat": -25.74846,
+   "lon": 28.18472
+  },
+  {
+   "name": "Pretoria Moot",
+   "lat": -25.71295,
+   "lon": 28.21685
+  },
+  {
+   "name": "Pretoria North",
+   "lat": -25.67133,
+   "lon": 28.174
+  },
+  {
+   "name": "Pretoria West",
+   "lat": -25.74808,
+   "lon": 28.158
+  },
+  {
+   "name": "Prieska",
+   "lat": -29.6724,
+   "lon": 22.74069
+  },
+  {
+   "name": "Primrose",
+   "lat": -26.18914,
+   "lon": 28.15795
+  },
+  {
+   "name": "Prince Albert",
+   "lat": -33.21944,
+   "lon": 22.02828
+  },
+  {
+   "name": "Prince Alfred Hamlet",
+   "lat": -33.29353,
+   "lon": 19.32863
+  },
+  {
+   "name": "Protea",
+   "lat": -26.27697,
+   "lon": 27.83896
+  },
+  {
+   "name": "Pudimoe",
+   "lat": -27.4108,
+   "lon": 24.71941
+  },
+  {
+   "name": "Punzana",
+   "lat": -33.06903,
+   "lon": 27.44577
+  },
+  {
+   "name": "Putfontein",
+   "lat": -26.10332,
+   "lon": 28.41908
+  },
+  {
+   "name": "Qhasa",
+   "lat": -30.9951,
+   "lon": 29.69914
+  },
+  {
+   "name": "Queenstown",
+   "lat": -31.89704,
+   "lon": 26.87144
+  },
+  {
+   "name": "Qumbu",
+   "lat": -31.16497,
+   "lon": 28.87266
+  },
+  {
+   "name": "Rabie Ridge",
+   "lat": -26.0206,
+   "lon": 28.17065
+  },
+  {
+   "name": "Rakgoadi",
+   "lat": -24.89172,
+   "lon": 29.57592
+  },
+  {
+   "name": "Randburg",
+   "lat": -26.0765,
+   "lon": 27.997
+  },
+  {
+   "name": "Randfontein",
+   "lat": -26.18076,
+   "lon": 27.7062
+  },
+  {
+   "name": "Rankin's Pass",
+   "lat": -24.52865,
+   "lon": 27.9136
+  },
+  {
+   "name": "Ratanda",
+   "lat": -26.55351,
+   "lon": 28.32785
+  },
+  {
+   "name": "Ravensmead",
+   "lat": -33.92226,
+   "lon": 18.5973
+  },
+  {
+   "name": "Rawsonville",
+   "lat": -33.68464,
+   "lon": 19.30908
+  },
+  {
+   "name": "Reddersburg",
+   "lat": -29.65303,
+   "lon": 26.16737
+  },
+  {
+   "name": "Redelinghuys",
+   "lat": -32.47741,
+   "lon": 18.53737
+  },
+  {
+   "name": "Reigerpark",
+   "lat": -26.22976,
+   "lon": 28.22545
+  },
+  {
+   "name": "Reitz",
+   "lat": -27.79927,
+   "lon": 28.43171
+  },
+  {
+   "name": "Reivilo",
+   "lat": -27.57072,
+   "lon": 24.1833
+  },
+  {
+   "name": "Rhodes",
+   "lat": -30.79379,
+   "lon": 27.96674
+  },
+  {
+   "name": "Richards Bay",
+   "lat": -28.74824,
+   "lon": 32.05469
+  },
+  {
+   "name": "Richmond(C)",
+   "lat": -31.41508,
+   "lon": 23.94401
+  },
+  {
+   "name": "Richmond-KZN",
+   "lat": -29.87238,
+   "lon": 30.26986
+  },
+  {
+   "name": "Riebeeck East",
+   "lat": -33.20341,
+   "lon": 26.15276
+  },
+  {
+   "name": "Riebeek West",
+   "lat": -33.35093,
+   "lon": 18.8727
+  },
+  {
+   "name": "Rietbron",
+   "lat": -32.90126,
+   "lon": 23.1522
+  },
+  {
+   "name": "Rietfontein",
+   "lat": -26.74269,
+   "lon": 20.0294
+  },
+  {
+   "name": "Rietgat",
+   "lat": -25.49786,
+   "lon": 28.09001
+  },
+  {
+   "name": "Rietvlei",
+   "lat": -29.17992,
+   "lon": 30.34741
+  },
+  {
+   "name": "Ritavi",
+   "lat": -23.88811,
+   "lon": 30.28361
+  },
+  {
+   "name": "Riversdale",
+   "lat": -34.09338,
+   "lon": 21.26123
+  },
+  {
+   "name": "Riviersonderend",
+   "lat": -34.15086,
+   "lon": 19.92037
+  },
+  {
+   "name": "Roadside",
+   "lat": -27.51842,
+   "lon": 28.8493
+  },
+  {
+   "name": "Robertson",
+   "lat": -33.80517,
+   "lon": 19.87543
+  },
+  {
+   "name": "Roedtan",
+   "lat": -24.59628,
+   "lon": 29.08164
+  },
+  {
+   "name": "Rondebosch",
+   "lat": -33.96262,
+   "lon": 18.46833
+  },
+  {
+   "name": "Roodepan",
+   "lat": -28.67237,
+   "lon": 24.73012
+  },
+  {
+   "name": "Roodepoort",
+   "lat": -26.15501,
+   "lon": 27.8735
+  },
+  {
+   "name": "Rooiberg",
+   "lat": -24.77912,
+   "lon": 27.73079
+  },
+  {
+   "name": "Roossenekal",
+   "lat": -25.19819,
+   "lon": 29.92706
+  },
+  {
+   "name": "Rosebank",
+   "lat": -26.14538,
+   "lon": 28.03842
+  },
+  {
+   "name": "Rosedale",
+   "lat": -28.4542,
+   "lon": 21.20795
+  },
+  {
+   "name": "Rosendal",
+   "lat": -28.50406,
+   "lon": 27.9302
+  },
+  {
+   "name": "Rossouw",
+   "lat": -31.16777,
+   "lon": 27.27997
+  },
+  {
+   "name": "Rouxville",
+   "lat": -30.42054,
+   "lon": 26.83419
+  },
+  {
+   "name": "Rust De Winter",
+   "lat": -25.20296,
+   "lon": 28.60761
+  },
+  {
+   "name": "Rustenburg",
+   "lat": -25.66821,
+   "lon": 27.24845
+  },
+  {
+   "name": "Saamboubrug",
+   "lat": -22.56206,
+   "lon": 28.58481
+  },
+  {
+   "name": "Sabie",
+   "lat": -25.09528,
+   "lon": 30.78207
+  },
+  {
+   "name": "Sakhile",
+   "lat": -26.96305,
+   "lon": 29.22101
+  },
+  {
+   "name": "Saldanha",
+   "lat": -33.00962,
+   "lon": 17.93958
+  },
+  {
+   "name": "Samora Machel",
+   "lat": -34.01742,
+   "lon": 18.57275
+  },
+  {
+   "name": "Sandringham",
+   "lat": -26.13648,
+   "lon": 28.11834
+  },
+  {
+   "name": "Sandton",
+   "lat": -26.08026,
+   "lon": 28.0615
+  },
+  {
+   "name": "Sannieshof",
+   "lat": -26.52925,
+   "lon": 25.80644
+  },
+  {
+   "name": "Saron",
+   "lat": -33.18409,
+   "lon": 18.99944
+  },
+  {
+   "name": "Saselamani",
+   "lat": -22.83111,
+   "lon": 30.85767
+  },
+  {
+   "name": "Sasolburg",
+   "lat": -26.81351,
+   "lon": 27.82882
+  },
+  {
+   "name": "Sawoti",
+   "lat": -30.27408,
+   "lon": 30.49026
+  },
+  {
+   "name": "Scenery Park",
+   "lat": -32.99147,
+   "lon": 27.82177
+  },
+  {
+   "name": "Schoemansdal",
+   "lat": -25.68235,
+   "lon": 31.49894
+  },
+  {
+   "name": "Schweizer-Reneke",
+   "lat": -27.18943,
+   "lon": 25.33134
+  },
+  {
+   "name": "Scottburgh",
+   "lat": -30.28763,
+   "lon": 30.75576
+  },
+  {
+   "name": "Sea Point",
+   "lat": -33.90553,
+   "lon": 18.39946
+  },
+  {
+   "name": "Seafield",
+   "lat": -33.53064,
+   "lon": 27.04722
+  },
+  {
+   "name": "Sebayeng",
+   "lat": -23.78133,
+   "lon": 29.69293
+  },
+  {
+   "name": "Sebenza",
+   "lat": -26.1325,
+   "lon": 28.1819
+  },
+  {
+   "name": "Sebokeng",
+   "lat": -26.60924,
+   "lon": 27.84813
+  },
+  {
+   "name": "Secunda",
+   "lat": -26.50187,
+   "lon": 29.18622
+  },
+  {
+   "name": "Sekgosese",
+   "lat": -23.41238,
+   "lon": 30.15034
+  },
+  {
+   "name": "Sekhukhune",
+   "lat": -24.75217,
+   "lon": 30.0156
+  },
+  {
+   "name": "Selosesha",
+   "lat": -29.19424,
+   "lon": 26.81939
+  },
+  {
+   "name": "Senekal",
+   "lat": -28.3212,
+   "lon": 27.6226
+  },
+  {
+   "name": "Senwabarwana",
+   "lat": -23.28572,
+   "lon": 29.13931
+  },
+  {
+   "name": "Seshego",
+   "lat": -23.85429,
+   "lon": 29.38227
+  },
+  {
+   "name": "Setlagole",
+   "lat": -26.27157,
+   "lon": 25.11376
+  },
+  {
+   "name": "Seven Fountains",
+   "lat": -33.44057,
+   "lon": 26.3261
+  },
+  {
+   "name": "Severn",
+   "lat": -26.58681,
+   "lon": 22.85903
+  },
+  {
+   "name": "Seymour",
+   "lat": -32.55177,
+   "lon": 26.76792
+  },
+  {
+   "name": "Sharpeville",
+   "lat": -26.68133,
+   "lon": 27.87801
+  },
+  {
+   "name": "Sheepmoor",
+   "lat": -26.71503,
+   "lon": 30.29458
+  },
+  {
+   "name": "Siloam",
+   "lat": -22.89731,
+   "lon": 30.18623
+  },
+  {
+   "name": "Silverton",
+   "lat": -25.73355,
+   "lon": 28.29632
+  },
+  {
+   "name": "Simon's Town",
+   "lat": -34.19313,
+   "lon": 18.43659
+  },
+  {
+   "name": "Sinoville",
+   "lat": -25.67601,
+   "lon": 28.22617
+  },
+  {
+   "name": "Siyabuswa",
+   "lat": -25.11259,
+   "lon": 29.05024
+  },
+  {
+   "name": "Skukuza",
+   "lat": -24.99523,
+   "lon": 31.59017
+  },
+  {
+   "name": "Smithfield",
+   "lat": -30.20976,
+   "lon": 26.53167
+  },
+  {
+   "name": "Somerset East",
+   "lat": -32.7182,
+   "lon": 25.59114
+  },
+  {
+   "name": "Somerset West",
+   "lat": -34.07682,
+   "lon": 18.84466
+  },
+  {
+   "name": "Sophia Town",
+   "lat": -26.17733,
+   "lon": 27.97173
+  },
+  {
+   "name": "Soshanguve",
+   "lat": -25.5287,
+   "lon": 28.1126
+  },
+  {
+   "name": "Southport",
+   "lat": -30.66458,
+   "lon": 30.50909
+  },
+  {
+   "name": "Soutpan",
+   "lat": -28.72135,
+   "lon": 26.06093
+  },
+  {
+   "name": "Springbok",
+   "lat": -29.66587,
+   "lon": 17.88498
+  },
+  {
+   "name": "Springfontein",
+   "lat": -30.26625,
+   "lon": 25.70502
+  },
+  {
+   "name": "Springs",
+   "lat": -26.24489,
+   "lon": 28.44266
+  },
+  {
+   "name": "St Faiths",
+   "lat": -30.52934,
+   "lon": 30.20243
+  },
+  {
+   "name": "St Francis Bay",
+   "lat": -34.16691,
+   "lon": 24.82673
+  },
+  {
+   "name": "St Helena Bay",
+   "lat": -32.75816,
+   "lon": 18.02407
+  },
+  {
+   "name": "Standerton",
+   "lat": -26.94646,
+   "lon": 29.24147
+  },
+  {
+   "name": "Stanford",
+   "lat": -34.43881,
+   "lon": 19.45789
+  },
+  {
+   "name": "Steenberg",
+   "lat": -34.06542,
+   "lon": 18.47621
+  },
+  {
+   "name": "Steinkopf",
+   "lat": -29.26636,
+   "lon": 17.73565
+  },
+  {
+   "name": "Stella",
+   "lat": -26.54945,
+   "lon": 24.86213
+  },
+  {
+   "name": "Stellenbosch",
+   "lat": -33.93575,
+   "lon": 18.85592
+  },
+  {
+   "name": "Sterkspruit",
+   "lat": -30.52837,
+   "lon": 27.37134
+  },
+  {
+   "name": "Sterkstroom",
+   "lat": -31.55052,
+   "lon": 26.55598
+  },
+  {
+   "name": "Steunmekaar",
+   "lat": -29.49944,
+   "lon": 25.52628
+  },
+  {
+   "name": "Steve Vukile Tshwete",
+   "lat": -32.72903,
+   "lon": 27.46567
+  },
+  {
+   "name": "Steynsburg",
+   "lat": -31.29284,
+   "lon": 25.82328
+  },
+  {
+   "name": "Steynsrus",
+   "lat": -27.95346,
+   "lon": 27.56381
+  },
+  {
+   "name": "Steytlerville",
+   "lat": -33.32752,
+   "lon": 24.34185
+  },
+  {
+   "name": "Stilfontein",
+   "lat": -26.84451,
+   "lon": 26.7773
+  },
+  {
+   "name": "Still Bay",
+   "lat": -34.37743,
+   "lon": 21.41184
+  },
+  {
+   "name": "Storms River",
+   "lat": -33.97407,
+   "lon": 23.8889
+  },
+  {
+   "name": "Strand",
+   "lat": -34.11592,
+   "lon": 18.83286
+  },
+  {
+   "name": "Strandfontein",
+   "lat": -34.07212,
+   "lon": 18.57684
+  },
+  {
+   "name": "Struisbaai",
+   "lat": -34.80059,
+   "lon": 20.05088
+  },
+  {
+   "name": "Strydenburg",
+   "lat": -29.94306,
+   "lon": 23.67684
+  },
+  {
+   "name": "Stutterheim",
+   "lat": -32.57118,
+   "lon": 27.42741
+  },
+  {
+   "name": "Sulenkama",
+   "lat": -31.01688,
+   "lon": 28.68437
+  },
+  {
+   "name": "Sun City",
+   "lat": -25.36291,
+   "lon": 27.09869
+  },
+  {
+   "name": "Sundra",
+   "lat": -26.18637,
+   "lon": 28.55062
+  },
+  {
+   "name": "Sundumbili",
+   "lat": -29.13495,
+   "lon": 31.40266
+  },
+  {
+   "name": "Sunnyside",
+   "lat": -25.75444,
+   "lon": 28.2077
+  },
+  {
+   "name": "Sunrise",
+   "lat": -30.64993,
+   "lon": 24.02046
+  },
+  {
+   "name": "Sutherland",
+   "lat": -32.39583,
+   "lon": 20.66037
+  },
+  {
+   "name": "Suurbraak",
+   "lat": -34.0046,
+   "lon": 20.654
+  },
+  {
+   "name": "Swartberg",
+   "lat": -30.24156,
+   "lon": 29.33874
+  },
+  {
+   "name": "Swartkops",
+   "lat": -33.85136,
+   "lon": 25.60443
+  },
+  {
+   "name": "Swartruggens",
+   "lat": -25.6489,
+   "lon": 26.68895
+  },
+  {
+   "name": "Swellendam",
+   "lat": -34.02047,
+   "lon": 20.44455
+  },
+  {
+   "name": "Sydenham",
+   "lat": -29.83128,
+   "lon": 30.97629
+  },
+  {
+   "name": "Tabase",
+   "lat": -30.52585,
+   "lon": 28.31933
+  },
+  {
+   "name": "Table Bay Harbour",
+   "lat": -33.91001,
+   "lon": 18.42454
+  },
+  {
+   "name": "Table View",
+   "lat": -33.82635,
+   "lon": 18.4893
+  },
+  {
+   "name": "Tamara",
+   "lat": -32.97844,
+   "lon": 27.28339
+  },
+  {
+   "name": "Tarkastad",
+   "lat": -32.00705,
+   "lon": 26.25755
+  },
+  {
+   "name": "Tarlton",
+   "lat": -26.09221,
+   "lon": 27.66759
+  },
+  {
+   "name": "Taung",
+   "lat": -27.54507,
+   "lon": 24.77898
+  },
+  {
+   "name": "Taylors Halt",
+   "lat": -29.68305,
+   "lon": 30.19095
+  },
+  {
+   "name": "Temba",
+   "lat": -25.38881,
+   "lon": 28.26037
+  },
+  {
+   "name": "Tembisa",
+   "lat": -26.00749,
+   "lon": 28.22014
+  },
+  {
+   "name": "Tembisa South",
+   "lat": -26.02598,
+   "lon": 28.20888
+  },
+  {
+   "name": "Thaba-Nchu",
+   "lat": -29.2112,
+   "lon": 26.84379
+  },
+  {
+   "name": "Thabazimbi",
+   "lat": -24.59703,
+   "lon": 27.40775
+  },
+  {
+   "name": "Thabong",
+   "lat": -27.97483,
+   "lon": 26.78051
+  },
+  {
+   "name": "The Barrage",
+   "lat": -26.76453,
+   "lon": 27.6795
+  },
+  {
+   "name": "Thembalethu",
+   "lat": -34.00341,
+   "lon": 22.48547
+  },
+  {
+   "name": "Theunissen",
+   "lat": -28.40042,
+   "lon": 26.71208
+  },
+  {
+   "name": "Thina Falls",
+   "lat": -31.22086,
+   "lon": 29.02187
+  },
+  {
+   "name": "Thohoyandou",
+   "lat": -22.97234,
+   "lon": 30.45594
+  },
+  {
+   "name": "Thomas River",
+   "lat": -32.45155,
+   "lon": 27.25308
+  },
+  {
+   "name": "Thornhill",
+   "lat": -33.90226,
+   "lon": 25.14084
+  },
+  {
+   "name": "Thornhill Ciskei",
+   "lat": -31.98433,
+   "lon": 26.6089
+  },
+  {
+   "name": "Thornville",
+   "lat": -29.73621,
+   "lon": 30.38723
+  },
+  {
+   "name": "Tierpoort",
+   "lat": -29.44394,
+   "lon": 26.09008
+  },
+  {
+   "name": "Tinmyne",
+   "lat": -24.03597,
+   "lon": 28.77543
+  },
+  {
+   "name": "Tlhabane",
+   "lat": -25.64737,
+   "lon": 27.21433
+  },
+  {
+   "name": "Tokoza",
+   "lat": -26.32987,
+   "lon": 28.14338
+  },
+  {
+   "name": "Tolwe",
+   "lat": -22.98531,
+   "lon": 28.57513
+  },
+  {
+   "name": "Tom Burke",
+   "lat": -23.0688,
+   "lon": 27.99936
+  },
+  {
+   "name": "Tonga",
+   "lat": -25.6883,
+   "lon": 31.78474
+  },
+  {
+   "name": "Tongaat",
+   "lat": -29.5731,
+   "lon": 31.11518
+  },
+  {
+   "name": "Touws River",
+   "lat": -33.33927,
+   "lon": 20.03179
+  },
+  {
+   "name": "Town Hill",
+   "lat": -29.58544,
+   "lon": 30.35122
+  },
+  {
+   "name": "Trichardt",
+   "lat": -26.4936,
+   "lon": 29.22408
+  },
+  {
+   "name": "Trompsburg",
+   "lat": -30.03372,
+   "lon": 25.78074
+  },
+  {
+   "name": "Tsakane",
+   "lat": -26.35194,
+   "lon": 28.36975
+  },
+  {
+   "name": "Tseki",
+   "lat": -28.58429,
+   "lon": 28.77262
+  },
+  {
+   "name": "Tseseng",
+   "lat": -28.62038,
+   "lon": 28.85396
+  },
+  {
+   "name": "Tshamutumbu",
+   "lat": -22.38491,
+   "lon": 30.54586
+  },
+  {
+   "name": "Tshaulu",
+   "lat": -22.80382,
+   "lon": 30.74773
+  },
+  {
+   "name": "Tshidilamolomo",
+   "lat": -25.82608,
+   "lon": 24.67348
+  },
+  {
+   "name": "Tshilwavhusiku",
+   "lat": -23.09599,
+   "lon": 29.74204
+  },
+  {
+   "name": "Tshitale",
+   "lat": -23.35999,
+   "lon": 29.98902
+  },
+  {
+   "name": "Tsineng",
+   "lat": -27.08513,
+   "lon": 23.07619
+  },
+  {
+   "name": "Tsolo",
+   "lat": -31.31138,
+   "lon": 28.75858
+  },
+  {
+   "name": "Tsomo",
+   "lat": -32.03707,
+   "lon": 27.81802
+  },
+  {
+   "name": "Tubatse",
+   "lat": -24.58143,
+   "lon": 30.32297
+  },
+  {
+   "name": "Tuinplaas",
+   "lat": -24.90246,
+   "lon": 28.73605
+  },
+  {
+   "name": "Tulbagh",
+   "lat": -33.28503,
+   "lon": 19.14052
+  },
+  {
+   "name": "Tumahole",
+   "lat": -26.92008,
+   "lon": 27.48537
+  },
+  {
+   "name": "Tweefontein",
+   "lat": -25.39223,
+   "lon": 28.8087
+  },
+  {
+   "name": "Tweeling",
+   "lat": -27.5544,
+   "lon": 28.51549
+  },
+  {
+   "name": "Tweespruit",
+   "lat": -29.18634,
+   "lon": 27.02513
+  },
+  {
+   "name": "Tyefu",
+   "lat": -33.12668,
+   "lon": 26.90461
+  },
+  {
+   "name": "Tylden",
+   "lat": -32.11508,
+   "lon": 27.0706
+  },
+  {
+   "name": "Tzaneen",
+   "lat": -23.82788,
+   "lon": 30.16194
+  },
+  {
+   "name": "Ugie",
+   "lat": -31.19953,
+   "lon": 28.2349
+  },
+  {
+   "name": "Uitenhage",
+   "lat": -33.76565,
+   "lon": 25.40085
+  },
+  {
+   "name": "Ulundi",
+   "lat": -28.2959,
+   "lon": 31.42827
+  },
+  {
+   "name": "Umbilo",
+   "lat": -29.87218,
+   "lon": 30.99136
+  },
+  {
+   "name": "Umbumbulu",
+   "lat": -29.99128,
+   "lon": 30.70896
+  },
+  {
+   "name": "Umhlali",
+   "lat": -29.46864,
+   "lon": 31.21969
+  },
+  {
+   "name": "Umkomaas",
+   "lat": -30.20719,
+   "lon": 30.79157
+  },
+  {
+   "name": "Umlazi",
+   "lat": -29.96252,
+   "lon": 30.92848
+  },
+  {
+   "name": "Umsunduzi",
+   "lat": -29.6644,
+   "lon": 30.63848
+  },
+  {
+   "name": "Umzimkhulu",
+   "lat": -30.26423,
+   "lon": 29.93638
+  },
+  {
+   "name": "Umzinto",
+   "lat": -30.30925,
+   "lon": 30.67228
+  },
+  {
+   "name": "Uniondale",
+   "lat": -33.6573,
+   "lon": 23.12582
+  },
+  {
+   "name": "Upington",
+   "lat": -28.45019,
+   "lon": 21.25989
+  },
+  {
+   "name": "Upper Tugela",
+   "lat": -28.81018,
+   "lon": 29.15404
+  },
+  {
+   "name": "Utrecht",
+   "lat": -27.65619,
+   "lon": 30.31941
+  },
+  {
+   "name": "Vaal Marina",
+   "lat": -26.87308,
+   "lon": 28.23124
+  },
+  {
+   "name": "Vaalbank",
+   "lat": -25.15941,
+   "lon": 28.85709
+  },
+  {
+   "name": "Vaalwater",
+   "lat": -24.2936,
+   "lon": 28.11371
+  },
+  {
+   "name": "Val",
+   "lat": -26.79825,
+   "lon": 28.94027
+  },
+  {
+   "name": "Van Reenen",
+   "lat": -28.37872,
+   "lon": 29.38561
+  },
+  {
+   "name": "Van Stadensrus",
+   "lat": -29.9874,
+   "lon": 27.01634
+  },
+  {
+   "name": "Van Zylsrus",
+   "lat": -26.87679,
+   "lon": 22.05007
+  },
+  {
+   "name": "Vanderbijlpark",
+   "lat": -26.69897,
+   "lon": 27.83306
+  },
+  {
+   "name": "Vanderkloof",
+   "lat": -29.99861,
+   "lon": 24.74164
+  },
+  {
+   "name": "Vanrhynsdorp",
+   "lat": -31.6083,
+   "lon": 18.74001
+  },
+  {
+   "name": "Vanwyksvlei",
+   "lat": -30.35067,
+   "lon": 21.82435
+  },
+  {
+   "name": "Ventersburg",
+   "lat": -28.08577,
+   "lon": 27.13605
+  },
+  {
+   "name": "Ventersdorp",
+   "lat": -26.31736,
+   "lon": 26.82122
+  },
+  {
+   "name": "Venterstad",
+   "lat": -30.77378,
+   "lon": 25.80117
+  },
+  {
+   "name": "Vereeniging",
+   "lat": -26.67931,
+   "lon": 27.92999
+  },
+  {
+   "name": "Verena",
+   "lat": -25.48245,
+   "lon": 29.02751
+  },
+  {
+   "name": "Verkeerdevlei",
+   "lat": -28.83224,
+   "lon": 26.77901
+  },
+  {
+   "name": "Verkykerskop",
+   "lat": -27.91964,
+   "lon": 29.28102
+  },
+  {
+   "name": "Verulam",
+   "lat": -29.64474,
+   "lon": 31.04136
+  },
+  {
+   "name": "Vhulaudzi",
+   "lat": -22.95847,
+   "lon": 30.1905
+  },
+  {
+   "name": "Victoria West",
+   "lat": -31.40416,
+   "lon": 23.11399
+  },
+  {
+   "name": "Vierfontein",
+   "lat": -27.08004,
+   "lon": 26.75187
+  },
+  {
+   "name": "Viljoensdrif",
+   "lat": -26.72698,
+   "lon": 27.92026
+  },
+  {
+   "name": "Viljoenskroon",
+   "lat": -27.20688,
+   "lon": 26.94658
+  },
+  {
+   "name": "Villa Nora",
+   "lat": -23.52831,
+   "lon": 28.12587
+  },
+  {
+   "name": "Villieria",
+   "lat": -25.7182,
+   "lon": 28.24544
+  },
+  {
+   "name": "Villiers",
+   "lat": -27.02611,
+   "lon": 28.59953
+  },
+  {
+   "name": "Villiersdorp",
+   "lat": -33.99243,
+   "lon": 19.28734
+  },
+  {
+   "name": "Vioolsdrif",
+   "lat": -28.76911,
+   "lon": 17.62354
+  },
+  {
+   "name": "Virginia",
+   "lat": -28.10392,
+   "lon": 26.87201
+  },
+  {
+   "name": "Volksrust",
+   "lat": -27.374,
+   "lon": 29.88684
+  },
+  {
+   "name": "Vorstershoop",
+   "lat": -25.83738,
+   "lon": 23.02448
+  },
+  {
+   "name": "Vosburg",
+   "lat": -30.57359,
+   "lon": 22.8814
+  },
+  {
+   "name": "Vosloorus",
+   "lat": -26.3423,
+   "lon": 28.211
+  },
+  {
+   "name": "Vosman",
+   "lat": -25.86707,
+   "lon": 29.12743
+  },
+  {
+   "name": "Vrede",
+   "lat": -27.42321,
+   "lon": 29.16897
+  },
+  {
+   "name": "Vredefort",
+   "lat": -27.00656,
+   "lon": 27.36753
+  },
+  {
+   "name": "Vredenburg",
+   "lat": -32.90673,
+   "lon": 18.00228
+  },
+  {
+   "name": "Vredendal",
+   "lat": -31.66088,
+   "lon": 18.51031
+  },
+  {
+   "name": "Vryburg",
+   "lat": -26.95942,
+   "lon": 24.72628
+  },
+  {
+   "name": "Vryheid",
+   "lat": -27.76738,
+   "lon": 30.79561
+  },
+  {
+   "name": "Vulindlela",
+   "lat": -32.92197,
+   "lon": 27.71242
+  },
+  {
+   "name": "Vuwani",
+   "lat": -23.12982,
+   "lon": 30.4208
+  },
+  {
+   "name": "Wakkerstroom",
+   "lat": -27.35712,
+   "lon": 30.1484
+  },
+  {
+   "name": "Walmer",
+   "lat": -33.97903,
+   "lon": 25.58483
+  },
+  {
+   "name": "Wanda",
+   "lat": -29.60004,
+   "lon": 24.43268
+  },
+  {
+   "name": "Warden",
+   "lat": -27.85385,
+   "lon": 28.96409
+  },
+  {
+   "name": "Warrenton",
+   "lat": -28.11489,
+   "lon": 24.84885
+  },
+  {
+   "name": "Wartburg",
+   "lat": -29.4337,
+   "lon": 30.5768
+  },
+  {
+   "name": "Wasbank",
+   "lat": -28.31341,
+   "lon": 30.10001
+  },
+  {
+   "name": "Waterpoort",
+   "lat": -22.90039,
+   "lon": 29.62656
+  },
+  {
+   "name": "Waterval",
+   "lat": -23.16397,
+   "lon": 30.07076
+  },
+  {
+   "name": "Waterval Boven",
+   "lat": -25.64433,
+   "lon": 30.32545
+  },
+  {
+   "name": "Wedela",
+   "lat": -26.4567,
+   "lon": 27.383
+  },
+  {
+   "name": "Weenen",
+   "lat": -28.85307,
+   "lon": 30.08461
+  },
+  {
+   "name": "Welbekend",
+   "lat": -25.96476,
+   "lon": 28.46994
+  },
+  {
+   "name": "Welkom",
+   "lat": -27.97365,
+   "lon": 26.73691
+  },
+  {
+   "name": "Wellington",
+   "lat": -33.64022,
+   "lon": 19.00515
+  },
+  {
+   "name": "Wembezi",
+   "lat": -29.04502,
+   "lon": 29.78917
+  },
+  {
+   "name": "Wentworth",
+   "lat": -29.94177,
+   "lon": 30.98088
+  },
+  {
+   "name": "Wepener",
+   "lat": -29.73115,
+   "lon": 27.037
+  },
+  {
+   "name": "Wesselsbron",
+   "lat": -27.85679,
+   "lon": 26.36327
+  },
+  {
+   "name": "Westenburg",
+   "lat": -23.90444,
+   "lon": 29.43012
+  },
+  {
+   "name": "Westonaria",
+   "lat": -26.323,
+   "lon": 27.65058
+  },
+  {
+   "name": "Westville",
+   "lat": -29.82968,
+   "lon": 30.93246
+  },
+  {
+   "name": "Whittlesea",
+   "lat": -32.17097,
+   "lon": 26.82443
+  },
+  {
+   "name": "Wierdabrug",
+   "lat": -25.82374,
+   "lon": 28.15524
+  },
+  {
+   "name": "Williston",
+   "lat": -31.3428,
+   "lon": 20.91551
+  },
+  {
+   "name": "Willowmore",
+   "lat": -33.29543,
+   "lon": 23.48728
+  },
+  {
+   "name": "Willowvale",
+   "lat": -32.267,
+   "lon": 28.50661
+  },
+  {
+   "name": "Winburg",
+   "lat": -28.52163,
+   "lon": 27.0096
+  },
+  {
+   "name": "Windsorton",
+   "lat": -28.32664,
+   "lon": 24.71082
+  },
+  {
+   "name": "Winterton",
+   "lat": -28.81443,
+   "lon": 29.54016
+  },
+  {
+   "name": "Witbank",
+   "lat": -25.88794,
+   "lon": 29.23129
+  },
+  {
+   "name": "Witdraai",
+   "lat": -26.95574,
+   "lon": 20.7058
+  },
+  {
+   "name": "Witpoort",
+   "lat": -23.33168,
+   "lon": 28.00687
+  },
+  {
+   "name": "Witrivier",
+   "lat": -25.3283,
+   "lon": 31.0179
+  },
+  {
+   "name": "Wolmaransstad",
+   "lat": -27.20175,
+   "lon": 25.98018
+  },
+  {
+   "name": "Wolseley",
+   "lat": -33.4144,
+   "lon": 19.20104
+  },
+  {
+   "name": "Wolwefontein",
+   "lat": -33.29291,
+   "lon": 24.82834
+  },
+  {
+   "name": "Wonderboompoort",
+   "lat": -25.70428,
+   "lon": 28.18587
+  },
+  {
+   "name": "Woodstock",
+   "lat": -33.92897,
+   "lon": 18.44814
+  },
+  {
+   "name": "Worcester",
+   "lat": -33.64546,
+   "lon": 19.44373
+  },
+  {
+   "name": "Wrenchville",
+   "lat": -27.45275,
+   "lon": 23.46428
+  },
+  {
+   "name": "Wynberg",
+   "lat": -34.00399,
+   "lon": 18.46505
+  },
+  {
+   "name": "Yeoville",
+   "lat": -26.1829,
+   "lon": 28.06281
+  },
+  {
+   "name": "Zaaiplaas",
+   "lat": -25.16257,
+   "lon": 29.76174
+  },
+  {
+   "name": "Zamdela",
+   "lat": -26.84416,
+   "lon": 27.85671
+  },
+  {
+   "name": "Zamuxolo",
+   "lat": -30.59053,
+   "lon": 28.26695
+  },
+  {
+   "name": "Zastron",
+   "lat": -30.30455,
+   "lon": 27.08167
+  },
+  {
+   "name": "Zebediela",
+   "lat": -24.29829,
+   "lon": 29.24406
+  },
+  {
+   "name": "Zeerust",
+   "lat": -25.53974,
+   "lon": 26.07897
+  },
+  {
+   "name": "Zele",
+   "lat": -32.77056,
+   "lon": 27.37591
+  },
+  {
+   "name": "Zonkizizwe",
+   "lat": -26.40597,
+   "lon": 28.17933
+  },
+  {
+   "name": "Zwelitsha",
+   "lat": -32.91425,
+   "lon": 27.42121
   }
  ]
 }

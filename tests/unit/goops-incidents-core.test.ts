@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { incidentAccess } from "@/lib/incidents/access";
 import { computePoliceDeadlines, formatSastDateTime, isSaPublicHoliday, saEasterSunday } from "@/lib/incidents/deadline";
-import { enrichStations, findNearestSapsStations, haversineKm } from "@/lib/incidents/saps-stations";
+import { enrichStations, findNearestSapsStations, haversineKm, SAPS_DATASET } from "@/lib/incidents/saps-stations";
+import sapsData from "@/lib/incidents/saps-stations.json";
+
+const SAPS_STATION_COUNT = sapsData.stations.length;
 import {
   BASIC_INCIDENT_STATUSES,
   DAMAGE_AREAS,
@@ -105,8 +108,18 @@ describe("nearest SAPS stations", () => {
   });
   it("ranks Johannesburg stations for Johannesburg CBD", () => {
     const r = findNearestSapsStations(-26.2041, 28.0473);
-    expect(r[0].name).toBe("Johannesburg Central");
+    expect(r.map((s) => s.name)).toEqual(["Jeppe", "Jhb Central", "Hillbrow"]);
     expect(r.every((s) => s.distanceKm < 15)).toBe(true);
+  });
+  it("bundles the full SAPS GIS v1.2.5 list and matches the plan benchmark", () => {
+    expect(SAPS_DATASET).toContain("1.2.5");
+    expect(SAPS_STATION_COUNT).toBe(1158);
+    const names = (lat: number, lon: number) => findNearestSapsStations(lat, lon).map((s) => s.name);
+    expect(names(-33.9249, 18.4241)).toEqual(["Cape Town Central", "Table Bay Harbour", "Woodstock"]);
+    expect(names(-33.9715, 18.6021)).toEqual(["Nyanga", "Gugulethu", "Delft"]);
+    expect(names(-33.8943, 18.6294)).toEqual(["Bellville", "Bellville South", "Parow"]);
+    expect(names(-26.1076, 28.0567)).toEqual(["Sandton", "Bramley", "Alexandra"]);
+    expect(names(-26.1367, 28.2411)).toEqual(["OR Tambo Intern Airp", "Kempton Park", "Sebenza"]);
   });
   it("rounds to 0.1 km and haversine is sane", () => {
     expect(haversineKm(-33.9249, 18.4241, -26.2041, 28.0473)).toBeGreaterThan(1200);

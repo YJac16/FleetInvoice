@@ -5,7 +5,7 @@ export type SapsStationRecord = { name: string; lat: number; lon: number };
 
 const STATIONS = data.stations as SapsStationRecord[];
 
-/** Which dataset is bundled: "seed" until the full SAPS GIS list replaces it. */
+/** Which dataset is bundled: the full official SAPS GIS v1.2.5 station list. */
 export const SAPS_DATASET = data.dataset as string;
 
 const EARTH_KM = 6371.0088;
