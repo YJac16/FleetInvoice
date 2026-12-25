@@ -31,7 +31,7 @@ export function AppShell({
       isPlatformOwner={isPlatformOwner}
     >
       <div className="invoice-print-flow flex min-h-screen bg-background">
-        <div className="hidden min-h-screen shrink-0 self-stretch bg-sidebar md:flex md:flex-col print:hidden">
+        <div className="hidden shrink-0 self-stretch md:flex print:hidden">
           <AppSidebar rail />
         </div>
         <div className="invoice-print-flow flex min-w-0 flex-1 flex-col">

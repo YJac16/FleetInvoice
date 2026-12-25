@@ -31,7 +31,11 @@ export function AppHeader() {
               </Button>
             }
           />
-          <SheetContent side="left" className="w-72 bg-sidebar p-0">
+          <SheetContent
+            side="left"
+            showCloseButton={false}
+            className="gap-0 p-0 data-[side=left]:w-[min(20rem,calc(100vw-1rem))]"
+          >
             <SheetHeader className="sr-only">
               <SheetTitle>Navigation</SheetTitle>
             </SheetHeader>
