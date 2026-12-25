@@ -44,6 +44,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Lets env(safe-area-inset-*) report the notch/home-indicator insets (rail, header, dock).
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#0B1F3B" },
     { media: "(prefers-color-scheme: dark)", color: "#0B1F3B" },

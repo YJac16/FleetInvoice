@@ -226,7 +226,7 @@ describe("phone rail", () => {
   it("is always-visible slim rail (56px), no hamburger drawer; sections open pop-outs; Settings at the bottom", () => {
     const { container } = render(<PhoneRail />);
     const aside = container.querySelector("aside") as HTMLElement;
-    expect(aside.className).toContain("w-14");
+    expect(aside.className).toContain("w-[var(--phone-rail-total)]");
     expect(aside.className).toContain("md:hidden");
     expect(screen.queryByRole("button", { name: /open menu/i })).toBeNull();
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeTruthy();
@@ -262,5 +262,20 @@ describe("rail colour tokens", () => {
     const aside = container.querySelector("aside[data-phone-rail]") as HTMLElement;
     expect(aside.style.background).toBe("");
     expect(aside.className).toContain("bg-[var(--rail-bg)]");
+  });
+});
+
+describe("phone rail width token", () => {
+  it("the rail and its spacer share --phone-rail-total, defined once from --phone-rail-w", () => {
+    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+    expect(css).toContain("--phone-rail-w: 3.5rem;");
+    expect(css).toContain("--phone-rail-total: calc(var(--phone-rail-w) + env(safe-area-inset-left, 0px));");
+    const { container } = render(<PhoneRail />);
+    const rail = container.querySelector("aside[data-phone-rail]") as HTMLElement;
+    const spacer = container.querySelector("[data-nav-spacer]") as HTMLElement;
+    expect(rail.className).toContain("w-[var(--phone-rail-total)]");
+    expect(spacer.className).toContain("w-[var(--phone-rail-total)]");
+    // Above the sticky header (z-30) so the header can never paint over the rail.
+    expect(rail.className).toContain("z-40");
   });
 });

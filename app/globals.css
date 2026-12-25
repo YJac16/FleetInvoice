@@ -67,6 +67,9 @@
   --rail-focus: #006dff;
   --rail-logo-fg: #0b1f3b;
   --rail-dot: #b45309;
+  /* Phone rail width: the rail and its in-flow spacer both use this, so they cannot drift apart. */
+  --phone-rail-w: 3.5rem;
+  --phone-rail-total: calc(var(--phone-rail-w) + env(safe-area-inset-left, 0px));
   --background: #e8edf2;
   --foreground: #0b1f3b;
   --card: #ffffff;
@@ -383,13 +386,13 @@ body:has([data-demo-bar]) {
 }
 
 /*
- * Phones (<=640px): a fixed pill covers labels and status pills mid-scroll, so
- * the bar sits in normal flow at the end of the page instead (nothing is ever
- * overlapped). With a tab bar, the page is padded by the tab bar height so the
+ * A fixed bar covers labels, switches and status pills mid-scroll (bottom right
+ * at 1440 sits over right-aligned toggles), so at every width the bar sits in
+ * normal flow at the end of the page instead (nothing is ever overlapped). With a tab bar, the page is padded by the tab bar height so the
  * bar is not hidden behind it. The inline body padding set by the panel is
  * overridden here because the bar no longer floats.
  */
-@media (max-width: 640px) {
+@media all {
   [data-demo-bar] {
     position: static !important;
     display: flex;

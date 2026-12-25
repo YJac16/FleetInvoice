@@ -215,10 +215,10 @@ export function PhoneRail({ onNavigate, badges: override }: AppSidebarProps) {
   const settings = nav.settings[0];
   return (
     <>
-      <div aria-hidden data-nav-spacer="" className="w-14 shrink-0 md:hidden print:hidden" />
+      <div aria-hidden data-nav-spacer="" className="w-[var(--phone-rail-total)] shrink-0 md:hidden print:hidden" />
       <aside
         data-phone-rail=""
-        className="fixed inset-y-0 left-0 z-30 flex h-dvh w-14 flex-col items-center border-r border-[var(--rail-border)] bg-[var(--rail-bg)] font-sans text-[var(--rail-fg)] md:hidden print:hidden"
+        className="fixed inset-y-0 left-0 z-40 box-border flex h-dvh w-[var(--phone-rail-total)] flex-col items-center pl-[env(safe-area-inset-left,0px)] border-r border-[var(--rail-border)] bg-[var(--rail-bg)] font-sans text-[var(--rail-fg)] md:hidden print:hidden"
       >
         <div className="grid h-14 shrink-0 place-items-center">
           <Link

@@ -34,7 +34,8 @@ export function AppShell({
       isPlatformOwner={isPlatformOwner}
     >
       <NavBadgesProvider>
-      <div className="invoice-print-flow flex min-h-screen bg-background">
+      {/* overflow-x-clip: nothing wider than the screen can scroll the page sideways and slide the header under the fixed rail. */}
+      <div className="invoice-print-flow flex min-h-screen overflow-x-clip bg-background">
         <PhoneRail />
         <div className="hidden shrink-0 self-stretch md:flex print:hidden">
           <AppSidebar />
