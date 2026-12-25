@@ -32,6 +32,9 @@ import {
   canStartStaffTrip,
   staffTripActionLabel,
 } from "@/features/driver-portal/lib/staff-transitions";
+import { DriverWeekSummaryCard } from "@/features/dashboard/components/extra-cards";
+import { useDashboardLayout } from "@/features/dashboard/hooks/use-dashboard-layout";
+import { cardsToRender } from "@/features/dashboard/lib/card-catalogue";
 import { DriverComplianceBanner } from "@/features/driver-portal/components/driver-documents-page";
 import { StaffTripStatusTimeline } from "@/features/trips/components/staff-trip-status-timeline";
 import {
@@ -56,6 +59,8 @@ import { cn } from "@/lib/utils";
 export function DriverTodayPage() {
   const { can } = useOrg();
   const organisationId = useActiveOrgId();
+  const { role: layoutRole, layout } = useDashboardLayout();
+  const driverCards = cardsToRender(layoutRole, layout);
   const queryClient = useQueryClient();
   const canSelf = can("trips:self");
   const sastDayKey = useSastDayKey();
@@ -209,7 +214,10 @@ export function DriverTodayPage() {
         </div>
       </div>
 
-      <DriverComplianceBanner />
+      {driverCards.includes("driver_docs_attention") ? <DriverComplianceBanner /> : null}
+      {driverCards.includes("driver_week_summary") && organisationId ? (
+        <DriverWeekSummaryCard organisationId={organisationId} />
+      ) : null}
 
       <div className="relative pl-4">
         <div className="absolute bottom-0 left-[5px] top-0 w-px bg-border" />

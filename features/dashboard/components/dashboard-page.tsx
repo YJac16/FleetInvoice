@@ -46,6 +46,14 @@ import {
 import { MaintenanceDueCard } from "@/features/dashboard/components/maintenance-due-card";
 import type { MaintenanceDueCardData } from "@/features/dashboard/lib/maintenance-card";
 import { DashboardSummaryCards } from "@/features/dashboard/components/dashboard-summary";
+import { useDashboardLayout } from "@/features/dashboard/hooks/use-dashboard-layout";
+import { isCardAvailable } from "@/features/dashboard/lib/card-availability";
+import { cardsToRender, type CardId } from "@/features/dashboard/lib/card-catalogue";
+import {
+  ComplianceExpiriesCard,
+  FuelCostCard,
+  FuelLitresCard,
+} from "@/features/dashboard/components/extra-cards";
 import { queryKeys } from "@/utils/query";
 
 const BROWSE_GROUP_ORDER: NavGroupId[] = [
@@ -70,6 +78,7 @@ export function DashboardPage({
   const { range, setPreset, setCustomRange } = useDateRangeFilter("this_week");
   const rangeHref = usePreservedRangeHref();
   const queryClient = useQueryClient();
+  const { role: layoutRole, layout } = useDashboardLayout();
 
   // Share the overdue count with the nav badge (no extra query).
   useEffect(() => {
@@ -195,6 +204,197 @@ export function DashboardPage({
     }))
     .filter((group) => group.items.length > 0);
 
+  const opsGrid = (o: NonNullable<typeof ops>) => (
+  <div className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+    <StatCard
+      compact
+      title="In progress"
+      value={o.today_in_progress}
+      icon={Bus}
+      href={can("trips:view") ? rangeHref("/trips") : undefined}
+    />
+    <StatCard
+      compact
+      title="Assigned"
+      value={o.today_assigned}
+      href={can("trips:view") ? rangeHref("/trips") : undefined}
+    />
+    <StatCard
+      compact
+      title="Planned"
+      value={o.today_planned}
+      href={can("trips:view") ? rangeHref("/trips") : undefined}
+    />
+    <StatCard
+      compact
+      title="Completed"
+      value={o.today_completed}
+      href={can("trips:view") ? rangeHref("/trips") : undefined}
+    />
+    <StatCard
+      compact
+      className="col-span-2 xl:col-span-1"
+      title={NO_DRIVER_LABEL}
+      value={o.unassigned}
+      description="Need a driver"
+      icon={Radar}
+      href={
+        can("dispatch:view") && !isHiddenRoute("/dispatch", { isPlatformOwner })
+          ? rangeHref("/dispatch")
+          : can("trips:view")
+            ? rangeHref("/trips")
+            : undefined
+      }
+    />
+  </div>
+  );
+  const orgGrid = () => (
+  <div className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <StatCard
+      compact
+      title="Drivers"
+      value={counts?.drivers ?? 0}
+      icon={CircleUser}
+      href={can("drivers:view") ? "/drivers" : undefined}
+    />
+    <StatCard
+      compact
+      title="Vehicles"
+      value={counts?.vehicles ?? 0}
+      icon={Car}
+      href={can("vehicles:view") ? "/vehicles" : undefined}
+    />
+    <StatCard
+      compact
+      title="Companies"
+      value={counts?.companies ?? 0}
+      icon={Building2}
+      href={can("companies:view") ? "/companies" : undefined}
+    />
+  </div>
+  );
+
+  if (layout.order !== null) {
+    const ctx = { can, canModule };
+    const order = cardsToRender(layoutRole, layout).filter((id) => isCardAvailable(id, ctx));
+    const sd = summaryQuery.data;
+    const rangeLabel = formatRangeLabel(range);
+    const wide = new Set<string>(["ops_counts", "org_counts", "maintenance_due", "compliance_expiries", "trips_by_status"]);
+    const node = (id: CardId): React.ReactNode => {
+      switch (id) {
+        case "unpaid_invoices":
+          return sd?.invoices && sd.invoices.count > 0 ? (
+            <DashboardSummaryCards summary={{ ...sd, vehiclesDue: null }} />
+          ) : null;
+        case "vehicle_papers":
+          return sd?.vehiclesDue ? <DashboardSummaryCards summary={{ ...sd, invoices: null }} /> : null;
+        case "driver_trips":
+          return sd?.driverTrips ? <DriverTripsChart drivers={sd.driverTrips} /> : null;
+        case "invoice_totals":
+          return sd?.invoiceStatusTotals ? <InvoiceTotalsChart totals={sd.invoiceStatusTotals} /> : null;
+        case "workshop_costs":
+          return sd?.maintenanceCosts && summaryAccess.maintenanceCosts ? (
+            <MaintenanceCostsChart months={sd.maintenanceCosts} />
+          ) : null;
+        case "maintenance_due":
+          return maintenanceDue ? <MaintenanceDueCard data={maintenanceDue} /> : null;
+        case "ops_counts":
+          return ops ? (
+            <div>
+              <h2 className="mb-3 font-heading text-lg">Operations · {rangeLabel}</h2>
+              {opsGrid(ops)}
+            </div>
+          ) : showOpsSkeleton ? (
+            <CardGridSkeleton cards={5} />
+          ) : null;
+        case "trips_by_status":
+          return ops ? <TripsByStatusChart ops={ops} rangeLabel={rangeLabel} /> : null;
+        case "org_counts":
+          return counts ? (
+            <div>
+              <h2 className="mb-3 font-heading text-lg">Organisation</h2>
+              {orgGrid()}
+            </div>
+          ) : showCountsSkeleton ? (
+            <CardGridSkeleton cards={3} />
+          ) : null;
+        case "compliance_expiries":
+          return <ComplianceExpiriesCard organisationId={organisationId} />;
+        case "fuel_litres":
+          return <FuelLitresCard organisationId={organisationId} from={range.from} toExclusive={range.toExclusive} rangeLabel={rangeLabel} />;
+        case "fuel_cost":
+          return <FuelCostCard organisationId={organisationId} from={range.from} toExclusive={range.toExclusive} rangeLabel={rangeLabel} />;
+        default:
+          return null;
+      }
+    };
+    const needsRange = order.some((id) => ["ops_counts", "trips_by_status", "fuel_litres", "fuel_cost"].includes(id));
+    return (
+      <div className="space-y-8" data-testid="dashboard-custom">
+        <PageHeader
+          title={firstName ? `Morning, ${firstName}` : "Dashboard"}
+          description="Overview of your organisation operations."
+        />
+        {needsRange ? (
+          <DateRangeFilter
+            range={range}
+            onPresetChange={setPreset}
+            onCustomChange={setCustomRange}
+            updating={opsRefreshing}
+          />
+        ) : null}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {order.map((id) => {
+            const n = node(id);
+            return n ? (
+              <div key={id} data-card={id} className={wide.has(id) ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+                {n}
+              </div>
+            ) : null;
+          })}
+        </div>
+        {order.length === 0 ? (
+          <EmptyState title="No cards shown" description="Choose cards in Settings > My account > Dashboard." />
+        ) : null}
+        {quickLinks.length ? (
+          <CompactSelect
+            className="lg:hidden"
+            label="Jump to"
+            value=""
+            placeholder="Choose a page"
+            options={quickLinks.map((l) => ({ value: l.href, label: l.label }))}
+            onChange={(href) => router.push(href)}
+          />
+        ) : null}
+        {browseGroups.length ? (
+          <details className="group space-y-6 md:hidden">
+            <summary className="cursor-pointer list-none font-heading text-lg">All modules</summary>
+            {browseGroups.map((group) => (
+              <div key={group.id}>
+                <h3 className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.label}</h3>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={rangeHref(item.href)}
+                        className="flex items-center gap-3 rounded-xl border border-border/80 bg-card px-3 py-3 text-sm transition-colors hover:bg-muted/40"
+                      >
+                        <Icon className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="font-medium">{item.title}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </details>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
       <PageHeader
@@ -271,48 +471,7 @@ export function DashboardPage({
           <h2 className="mb-3 font-heading text-lg">
             Operations · {formatRangeLabel(range)}
           </h2>
-          <div className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
-            <StatCard
-              compact
-              title="In progress"
-              value={ops.today_in_progress}
-              icon={Bus}
-              href={can("trips:view") ? rangeHref("/trips") : undefined}
-            />
-            <StatCard
-              compact
-              title="Assigned"
-              value={ops.today_assigned}
-              href={can("trips:view") ? rangeHref("/trips") : undefined}
-            />
-            <StatCard
-              compact
-              title="Planned"
-              value={ops.today_planned}
-              href={can("trips:view") ? rangeHref("/trips") : undefined}
-            />
-            <StatCard
-              compact
-              title="Completed"
-              value={ops.today_completed}
-              href={can("trips:view") ? rangeHref("/trips") : undefined}
-            />
-            <StatCard
-              compact
-              className="col-span-2 xl:col-span-1"
-              title={NO_DRIVER_LABEL}
-              value={ops.unassigned}
-              description="Need a driver"
-              icon={Radar}
-              href={
-                can("dispatch:view") && !isHiddenRoute("/dispatch", { isPlatformOwner })
-                  ? rangeHref("/dispatch")
-                  : can("trips:view")
-                    ? rangeHref("/trips")
-                    : undefined
-              }
-            />
-          </div>
+          {opsGrid(ops)}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <TripsByStatusChart ops={ops} rangeLabel={formatRangeLabel(range)} />
           </div>
@@ -338,29 +497,7 @@ export function DashboardPage({
         <RangeQueryBody query={countsQuery}>
         <div>
           <h2 className="mb-3 font-heading text-lg">Organisation</h2>
-          <div className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <StatCard
-              compact
-              title="Drivers"
-              value={counts?.drivers ?? 0}
-              icon={CircleUser}
-              href={can("drivers:view") ? "/drivers" : undefined}
-            />
-            <StatCard
-              compact
-              title="Vehicles"
-              value={counts?.vehicles ?? 0}
-              icon={Car}
-              href={can("vehicles:view") ? "/vehicles" : undefined}
-            />
-            <StatCard
-              compact
-              title="Companies"
-              value={counts?.companies ?? 0}
-              icon={Building2}
-              href={can("companies:view") ? "/companies" : undefined}
-            />
-          </div>
+          {orgGrid()}
         </div>
         </RangeQueryBody>
       </AdminQueryGate>

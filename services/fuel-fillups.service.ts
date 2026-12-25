@@ -61,7 +61,7 @@ const EMPTY_AMOUNTS: Omit<FuelAmountRow, "id"> = {
  * (RLS + 00086 column grants still apply); 42501 there means no amounts.
  * A missing amount stays null: it is never shown or totalled as R0.
  */
-async function loadFuelFillupAmounts(
+export async function loadFuelFillupAmounts(
   organisationId: string
 ): Promise<FuelAmountRow[]> {
   const supabase = createClient();
@@ -236,4 +236,50 @@ export async function listUnpricedFuelFillups(
   });
   if (error) throw error;
   return (data ?? []) as UnpricedFuelFillup[];
+}
+
+/** Dashboard fuel cards (litres for everyone; cost only for finance roles, via the amounts RPC). */
+export type FuelRangeSummary = {
+  fillups: number;
+  litres: number;
+  /** Rand total of priced fill-ups in the range; null unless amounts were requested. */
+  cost: number | null;
+  /** Fill-ups in the range with no price yet (never counted as R0). */
+  unpriced: number;
+};
+
+/**
+ * Fuel fill-ups whose date falls in [from, toExclusive) (SAST dates).
+ * Litres only come from the safe columns. Amounts are requested only for
+ * finance roles (the RPC returns nothing for anyone else).
+ */
+export async function getFuelRangeSummary(
+  organisationId: string,
+  from: string,
+  toExclusive: string,
+  includeCost: boolean
+): Promise<FuelRangeSummary> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("id, litres") // safe columns only
+    .eq("organisation_id", organisationId)
+    .is("deleted_at", null)
+    .gte("filled_at", `${from}T00:00:00+02:00`)
+    .lt("filled_at", `${toExclusive}T00:00:00+02:00`);
+  if (error) throw error;
+  const rows = (data ?? []) as Array<{ id: string; litres: number | string | null }>;
+  const litres = rows.reduce((s, r) => s + (Number(r.litres) || 0), 0);
+  if (!includeCost) return { fillups: rows.length, litres, cost: null, unpriced: 0 };
+
+  const amounts = await loadFuelFillupAmounts(organisationId);
+  const byId = new Map(amounts.map((a) => [a.id, a.total_amount]));
+  let cost = 0;
+  let unpriced = 0;
+  for (const r of rows) {
+    const t = byId.get(r.id);
+    if (t === null || t === undefined) unpriced += 1;
+    else cost += Number(t) || 0;
+  }
+  return { fillups: rows.length, litres, cost, unpriced };
 }

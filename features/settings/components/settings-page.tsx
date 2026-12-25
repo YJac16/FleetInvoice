@@ -46,6 +46,7 @@ import {
   removeOrganisationLogo,
   uploadOrganisationLogo,
 } from "@/services/org-logo.service";
+import { DashboardRoleDefaults } from "@/features/dashboard/components/dashboard-role-defaults";
 import { NotificationPreferences } from "@/features/notifications/components/notification-preferences";
 import { InvoicePrintPreview } from "@/features/settings/components/invoice-print-preview";
 import { ServiceLocationsSettings } from "@/features/settings/components/service-locations-settings";
@@ -355,6 +356,20 @@ function OrganisationSettings() {
               </CardHeader>
               <CardContent>
                 <NotificationPreferences mode="org" />
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {isOrgAdmin ? (
+            <Card className="max-w-2xl">
+              <CardHeader>
+                <CardTitle className="font-sans">Dashboard defaults</CardTitle>
+                <CardDescription>
+                  Choose which cards each role sees first. People can still customise their own dashboard.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <DashboardRoleDefaults />
               </CardContent>
             </Card>
           ) : null}

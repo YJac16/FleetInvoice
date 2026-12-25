@@ -48,6 +48,17 @@ vi.mock("@/services/notification-preferences.service", () => ({
   saveOrgDefault: vi.fn(),
   setOrgDefaultFrequency: vi.fn(),
 }));
+vi.mock("@/services/dashboard-layout.service", async () => {
+  const cat = await import("@/features/dashboard/lib/card-catalogue");
+  return {
+    getMyDashboardLayout: vi.fn(async () => cat.APP_DEFAULT_LAYOUT),
+    saveMyDashboardLayout: vi.fn(),
+    resetMyDashboardLayout: vi.fn(),
+    getRoleDefault: vi.fn(async () => null),
+    saveRoleDefault: vi.fn(),
+    resetRoleDefault: vi.fn(),
+  };
+});
 vi.mock("@/features/settings/components/invoice-print-preview", () => ({ InvoicePrintPreview: () => null }));
 vi.mock("@/features/settings/components/service-locations-settings", () => ({ ServiceLocationsSettings: () => null }));
 vi.mock("@/services/organisations.service", () => ({
@@ -108,7 +119,7 @@ describe("My account sections", () => {
       const { container } = wrap(<ProfilePage variant="ops" embedded />);
       await screen.findByText("Notifications");
       const headings = [...container.querySelectorAll("h2")].map((h) => h.textContent);
-      expect(headings).toEqual(["Profile", "Password", "Notifications", "Theme"]);
+      expect(headings).toEqual(["Profile", "Password", "Notifications", "Theme", "Dashboard"]);
       expect(screen.getByRole("link", { name: "Change password" }).getAttribute("href")).toBe("/forgot-password");
       expect(screen.getByRole("group", { name: "Theme" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
@@ -125,7 +136,8 @@ describe("My account sections", () => {
     role = r;
     wrap(<ProfilePage variant="ops" embedded />);
     await screen.findByText("Notifications");
-    const text = document.body.textContent ?? "";
+    const all = document.body.textContent ?? "";
+    const text = all.slice(all.indexOf("Notifications"), all.lastIndexOf("Theme"));
     expect(text).not.toMatch(/invoice|fuel|maintenance|workshop|rate card|subscription|invitation|member deactivated|email delivery/i);
     expect(text).toMatch(/Trip with no driver/);
   });
@@ -145,7 +157,7 @@ describe("Driver settings", () => {
     const { container } = wrap(<ProfilePage variant="driver" />);
     await screen.findByText("Notifications");
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Profile", "Password", "Notifications", "Theme", "My documents"]);
+    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Profile", "Password", "Notifications", "Theme", "Dashboard", "My documents"]);
     expect(screen.getByRole("link", { name: "Open my documents" }).getAttribute("href")).toBe("/driver/documents");
     expect(screen.getByRole("group", { name: "Theme" })).toBeTruthy();
 
