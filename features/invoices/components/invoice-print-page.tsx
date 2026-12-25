@@ -17,6 +17,8 @@ import {
   listInvoiceLinesWithTrips,
 } from "@/services/invoices.service";
 import { getOrganisationWithBanking } from "@/services/organisations.service";
+import { getOrgInvoiceTaxRow } from "@/services/org-company.service";
+import { draftTaxPreview } from "@/features/invoices/lib/invoice-tax";
 import { queryKeys } from "@/utils/query";
 
 export function InvoicePrintPage({
@@ -79,6 +81,17 @@ export function InvoicePrintPage({
         : ["driver-invoice-print-override", "none"],
     queryFn: () => getDriverInvoicePrintOverride(organisationId!, driverId!),
     enabled: Boolean(organisationId && driverId) && canView,
+    retry: false,
+  });
+
+  // Supplier VAT number (tax invoices) and the live setting (draft preview only). Not fetched for
+  // invoices that print as today. Admin and manager only (RLS); anyone else gets null.
+  const wantsTax =
+    invoiceQuery.data?.vat_enabled === true || invoiceQuery.data?.status === "draft";
+  const taxQuery = useQuery({
+    queryKey: ["org-invoice-tax", organisationId],
+    queryFn: () => getOrgInvoiceTaxRow(organisationId!),
+    enabled: Boolean(organisationId) && canView && wantsTax,
     retry: false,
   });
 
@@ -211,6 +224,17 @@ export function InvoicePrintPage({
       emailDeliveryConfigured={emailDeliveryConfigured}
       canSendEmail={canSendEmail}
       omitDriverAndVehicle={omitDriverAndVehicle}
+      tax={
+        wantsTax
+          ? {
+              supplierVatNumber: taxQuery.data?.company_vat_number ?? null,
+              draftPreview:
+                taxQuery.data?.invoice_vat_enabled && invoice.status === "draft"
+                  ? draftTaxPreview(invoice.total, Number(taxQuery.data.invoice_vat_rate))
+                  : null,
+            }
+          : undefined
+      }
     />
   );
 }

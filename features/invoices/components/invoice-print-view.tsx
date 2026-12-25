@@ -23,6 +23,12 @@ import {
   fetchInvoicePdfFile,
   InvoicePdfFallbackError,
 } from "@/features/invoices/lib/fetch-invoice-pdf";
+import {
+  formatVatRate,
+  invoiceTaxSplit,
+  printedInvoiceNumber,
+  type InvoiceTaxSplit,
+} from "@/features/invoices/lib/invoice-tax";
 import { buildInvoicePrintRows } from "@/features/invoices/lib/invoice-print-rows";
 import {
   resolveDriverLabel,
@@ -156,6 +162,7 @@ export function InvoicePrintView({
   emailDeliveryConfigured = false,
   canSendEmail = false,
   omitDriverAndVehicle = false,
+  tax,
 }: {
   organisation: Pick<Organisation, "id" | "name" | "logo_url" | "settings">;
   company: Company | null;
@@ -169,6 +176,12 @@ export function InvoicePrintView({
   emailDeliveryConfigured?: boolean;
   canSendEmail?: boolean;
   omitDriverAndVehicle?: boolean;
+  /**
+   * Supplier VAT number (org_settings.company_vat_number) for a tax invoice, and a
+   * draft-only preview rate from the current setting. The split itself comes only
+   * from the invoice's issue snapshot.
+   */
+  tax?: { supplierVatNumber?: string | null; draftPreview?: InvoiceTaxSplit | null };
 }) {
   const tripEmbeds = useMemo(
     () =>
@@ -232,6 +245,11 @@ export function InvoicePrintView({
     invoice.period_start,
     invoice.period_end
   );
+  const taxSplit = invoiceTaxSplit(invoice);
+  const draftSplit = !taxSplit && invoice.status === "draft" ? tax?.draftPreview ?? null : null;
+  const shownSplit = taxSplit ?? draftSplit;
+  const invoiceNumber = printedInvoiceNumber(invoice);
+  const supplierVatNumber = tax?.supplierVatNumber?.trim();
   const companyName = company?.name ?? invoice.companies?.name ?? "—";
   const companyAddress = company?.address?.trim();
   const companyPhone = company?.contact_phone?.trim();
@@ -271,6 +289,17 @@ export function InvoicePrintView({
             supplier={supplier}
           />
           <div className="space-y-1 sm:text-right">
+            {taxSplit ? <p className="text-lg font-semibold">Tax Invoice</p> : null}
+            {invoiceNumber ? (
+              <p>
+                <span className="font-medium">Invoice No:</span> {invoiceNumber}
+              </p>
+            ) : null}
+            {taxSplit && supplierVatNumber ? (
+              <p>
+                <span className="font-medium">VAT No:</span> {supplierVatNumber}
+              </p>
+            ) : null}
             <p>
               <span className="font-medium">Date:</span> {invoiceDate}
             </p>
@@ -369,7 +398,26 @@ export function InvoicePrintView({
         </table>
 
         <footer className="mt-4 space-y-6">
-          <div className="flex justify-end border-t border-black/20 pt-3">
+          <div
+            className={
+              shownSplit
+                ? "flex flex-col items-end gap-1 border-t border-black/20 pt-3"
+                : "flex justify-end border-t border-black/20 pt-3"
+            }
+          >
+            {shownSplit ? (
+              <div className="space-y-0.5 text-sm tabular-nums" data-invoice-vat={taxSplit ? "snapshot" : "draft-preview"}>
+                {draftSplit ? <p className="text-right text-xs text-muted-foreground">VAT preview (draft, not stored)</p> : null}
+                <p className="flex justify-end gap-6">
+                  <span>Subtotal (excl. VAT)</span>
+                  <span>{formatZarAmount(shownSplit.subtotalExVat)}</span>
+                </p>
+                <p className="flex justify-end gap-6">
+                  <span>VAT {formatVatRate(shownSplit.rate)}%</span>
+                  <span>{formatZarAmount(shownSplit.vatAmount)}</span>
+                </p>
+              </div>
+            ) : null}
             <p className="text-base font-semibold">
               Total:{" "}
               <span className="ml-6 tabular-nums">

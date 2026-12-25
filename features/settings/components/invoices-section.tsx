@@ -14,6 +14,7 @@ import { BusyButton } from "@/components/ui/busy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { CollapsibleCard } from "@/features/settings/components/org-profile-extras";
 import { InvoicePrintPreview } from "@/features/settings/components/invoice-print-preview";
@@ -41,7 +42,7 @@ import {
   type BankValues,
 } from "@/features/settings/lib/invoices-section";
 import { OWNER_LABELS, OWNER_TAGS, type OwnerTag } from "@/lib/owner-tag";
-import { getOrgInvoiceTextRow, patchOrgCompany } from "@/services/org-company.service";
+import { getOrgInvoiceLocksRow, getOrgInvoiceTextRow, patchOrgCompany } from "@/services/org-company.service";
 import { removeOrganisationLogo, uploadOrganisationLogo } from "@/services/org-logo.service";
 import { updateInvoiceBanking, updateInvoicePrint } from "@/services/organisations.service";
 import type { Organisation } from "@/types";
@@ -299,18 +300,51 @@ function FooterAndTerms({ organisationId, canEdit }: { organisationId: string; c
   );
 }
 
-function LockedRow({ label, value }: { label: string; value: string }) {
+const DAYS = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** Display-only locked control: a disabled switch and the reason. Never wired to a save. */
+function LockedRow({ label, value, on }: { label: string; value: string; on?: boolean }) {
+  const id = `locked-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 px-3 py-3" data-testid={id}>
       <div className="min-w-0">
-        <dt className="text-sm font-medium">{label}</dt>
+        <dt id={`${id}-label`} className="text-sm font-medium">{label}</dt>
         <dd className="text-sm text-muted-foreground">{value}</dd>
       </div>
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
-        <Lock className="size-3" aria-hidden />
-        Locked until signed off
-      </span>
+      <div className="flex items-center gap-3">
+        {on === undefined ? null : <Switch checked={on} disabled aria-labelledby={`${id}-label`} />}
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
+          <Lock className="size-3" aria-hidden />
+          Locked until signed off
+        </span>
+      </div>
     </div>
+  );
+}
+
+/** Numbering, VAT and week start. Shown as stored, locked, not editable here. Only the platform owner can change them in the database. */
+function LockedControls({ organisationId }: { organisationId: string }) {
+  const q = useQuery({ queryKey: ["org-invoice-locks", organisationId], queryFn: () => getOrgInvoiceLocksRow(organisationId), retry: false });
+  const r = q.data ?? {};
+  const numbering = r.invoice_numbering_enabled === true;
+  const vat = r.invoice_vat_enabled === true;
+  const rate = typeof r.invoice_vat_rate === "number" ? r.invoice_vat_rate : 15;
+  const week = typeof r.week_starts_on === "number" ? r.week_starts_on : 1;
+  const cutoff = typeof r.pay_run_cutoff_dow === "number" ? DAYS[r.pay_run_cutoff_dow] : "Not set";
+  return (
+    <Sub
+      testId="invoice-locked"
+      title="Numbering, VAT and week start"
+      description="Prepared but not active. They stay as they are until signed off. New invoices only: issued, paid and void invoices are never changed."
+    >
+      <dl className="grid gap-3 sm:grid-cols-2">
+        <LockedRow label="Invoice numbering" value={numbering ? "On" : "Off"} on={numbering} />
+        <LockedRow label="VAT" value={`${vat ? "On" : "Off"} (${Number(rate)}%, VAT-inclusive)`} on={vat} />
+        <LockedRow label="Week starts on" value={DAYS[week] ?? "Monday"} />
+        <LockedRow label="Pay run cut-off day" value={cutoff} />
+      </dl>
+      <p className="text-xs text-muted-foreground">Week start and pay run cut-off are not used for invoice or payroll periods yet.</p>
+    </Sub>
   );
 }
 
@@ -439,12 +473,7 @@ export function InvoicesSection({ organisation, organisationId, canEdit }: { org
 
       <div className="space-y-6 border-t pt-4">
         <FooterAndTerms organisationId={organisationId} canEdit={canEdit} />
-        <Sub testId="invoice-locked" title="Numbering and VAT" description="Not active. These stay as they are until they are signed off.">
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <LockedRow label="Invoice numbering" value="Off" />
-            <LockedRow label="VAT" value="Off (15%, VAT-inclusive)" />
-          </dl>
-        </Sub>
+        <LockedControls organisationId={organisationId} />
       </div>
     </CollapsibleCard>
   );

@@ -60,3 +60,25 @@ export async function getOrgInvoiceTextRow(organisationId: string): Promise<Reco
   if (error) throw error;
   return (data as Record<string, unknown> | null) ?? null;
 }
+
+/** Supplier VAT number plus the live VAT setting, for a draft preview only. Admin and manager can read (RLS); others get null. */
+export async function getOrgInvoiceTaxRow(organisationId: string): Promise<{ company_vat_number: string | null; invoice_vat_enabled: boolean; invoice_vat_rate: number } | null> {
+  const { data, error } = await createClient()
+    .from("org_settings")
+    .select("company_vat_number, invoice_vat_enabled, invoice_vat_rate")
+    .eq("organisation_id", organisationId)
+    .maybeSingle();
+  if (error) return null;
+  return (data as { company_vat_number: string | null; invoice_vat_enabled: boolean; invoice_vat_rate: number } | null) ?? null;
+}
+
+/** Locked switches in Settings (display only): numbering, VAT, week start, pay-run cut-off. */
+export async function getOrgInvoiceLocksRow(organisationId: string): Promise<Record<string, unknown> | null> {
+  const { data, error } = await createClient()
+    .from("org_settings")
+    .select("invoice_numbering_enabled, invoice_vat_enabled, invoice_vat_rate, invoice_vat_inclusive, week_starts_on, pay_run_cutoff_dow")
+    .eq("organisation_id", organisationId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as Record<string, unknown> | null) ?? null;
+}

@@ -28,6 +28,7 @@ vi.mock("@/services/organisations.service", () => ({
 }));
 const patchOrgCompany = vi.fn<(id: string, patch: Record<string, unknown>) => Promise<void>>(async () => {});
 vi.mock("@/services/org-company.service", () => ({
+  getOrgInvoiceLocksRow: vi.fn(async () => ({ invoice_numbering_enabled: false, invoice_vat_enabled: false, invoice_vat_rate: 15, invoice_vat_inclusive: true, week_starts_on: 1, pay_run_cutoff_dow: null })),
   getOrgInvoiceTextRow: vi.fn(async () => ({ invoice_footer_text: "Thanks", invoice_payment_terms_days: 30, invoice_payment_terms_text: "Net 30" })),
   patchOrgCompany: (id: string, patch: Record<string, unknown>) => patchOrgCompany(id, patch),
 }));
@@ -150,13 +151,22 @@ describe("InvoicesSection", () => {
     for (const c of patchOrgCompany.mock.calls) expect(Object.keys(c[1]).join()).not.toMatch(/numbering|vat|prefix|next_number/);
   });
 
-  it("shows numbering and VAT read-only and locked", () => {
+  it("shows numbering, VAT and week start locked, disabled and unwired", async () => {
     wrap();
     const locked = screen.getByTestId("invoice-locked");
-    expect(within(locked).getAllByText("Locked until signed off")).toHaveLength(2);
-    expect(within(locked).getByText("Off (15%, VAT-inclusive)")).toBeTruthy();
+    await waitFor(() => expect(within(locked).getByText("Off (15%, VAT-inclusive)")).toBeTruthy());
+    expect(within(locked).getAllByText("Locked until signed off")).toHaveLength(4);
+    expect(within(locked).getByText("Monday")).toBeTruthy();
+    const switches = within(locked).getAllByRole("switch");
+    expect(switches).toHaveLength(2);
+    for (const sw of switches) {
+      expect(sw.getAttribute("aria-checked")).toBe("false");
+      expect(sw.hasAttribute("disabled") || sw.getAttribute("aria-disabled") === "true" || sw.hasAttribute("data-disabled")).toBe(true);
+      fireEvent.click(sw);
+    }
     expect(within(locked).queryAllByRole("textbox")).toHaveLength(0);
     expect(within(locked).queryAllByRole("button")).toHaveLength(0);
+    expect(patchOrgCompany).not.toHaveBeenCalled();
   });
 
   it("without edit rights every save is disabled", () => {

@@ -379,6 +379,13 @@ export type Invoice = {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  /** Issue snapshot (00118). NULL = issued before 00118 or still a draft; prints as before. */
+  invoice_number?: string | null;
+  vat_enabled?: boolean | null;
+  vat_rate?: number | null;
+  vat_inclusive?: boolean | null;
+  vat_amount?: number | null;
+  total_incl_vat?: number | null;
   companies?: Pick<Company, "id" | "name"> | null;
   drivers?: (Pick<Driver, "id" | "full_name"> & { owner_tag?: OwnerTag | null }) | null;
 };
