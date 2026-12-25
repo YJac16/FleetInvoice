@@ -3,6 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
+import { useOrg } from "@/components/layout/org-context";
+import { canSeeFuelIncomeFlag, fuelIncomeFlag } from "@/features/settings/lib/insights-branding";
+import { getFuelIncomeThreshold, getInvoiceIncome } from "@/services/org-extras.service";
 import { ChartCard } from "@/features/dashboard/components/dashboard-visuals";
 import { mondayOfWeek } from "@/features/driver-portal/lib/dates";
 import { formatZarAmount } from "@/lib/money";
@@ -103,6 +106,40 @@ export function FuelLitresCard({ organisationId, from, toExclusive, rangeLabel }
   );
 }
 
+/**
+ * Fuel-vs-income flag (N8). Renders nothing unless the org turned it on, set a threshold, and the
+ * viewer is admin, manager or platform owner. The threshold read is empty for any other role.
+ */
+function FuelIncomeFlagNote({ organisationId, from, toExclusive, cost }: { organisationId: string; from: string; toExclusive: string; cost: number }) {
+  const { activeRole, isPlatformOwner } = useOrg();
+  const allowed = canSeeFuelIncomeFlag(activeRole, isPlatformOwner);
+  const threshold = useQuery({
+    queryKey: ["fuel-income-threshold", organisationId],
+    queryFn: () => getFuelIncomeThreshold(organisationId),
+    enabled: allowed,
+    retry: false,
+  });
+  const pct = allowed ? (threshold.data ?? null) : null;
+  const income = useQuery({
+    queryKey: ["fuel-income", organisationId, from, toExclusive],
+    queryFn: () => getInvoiceIncome(organisationId, from, toExclusive),
+    enabled: allowed && pct !== null,
+    retry: false,
+  });
+  if (pct === null) return null;
+  const r = fuelIncomeFlag({ cost, income: income.data ?? null, thresholdPct: pct });
+  if (!r) return null;
+  return (
+    <p
+      className={`mt-2 rounded-md px-2 py-1 text-xs font-medium tabular-nums ${r.over ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}
+      data-testid="fuel-income-flag"
+      role={r.over ? "status" : undefined}
+    >
+      {r.over ? `High: fuel is ${r.ratioPct}% of income (flag above ${pct}%)` : `Fuel is ${r.ratioPct}% of income (flag above ${pct}%)`}
+    </p>
+  );
+}
+
 export function FuelCostCard({ organisationId, from, toExclusive, rangeLabel }: { organisationId: string; from: string; toExclusive: string; rangeLabel: string }) {
   const q = useQuery({
     queryKey: ["dashboard-fuel", organisationId, from, toExclusive, true],
@@ -124,6 +161,9 @@ export function FuelCostCard({ organisationId, from, toExclusive, rangeLabel }: 
           </p>
         </Link>
       )}
+      {d && d.fillups > 0 && d.cost !== null ? (
+        <FuelIncomeFlagNote organisationId={organisationId} from={from} toExclusive={toExclusive} cost={d.cost} />
+      ) : null}
     </ChartCard>
   );
 }

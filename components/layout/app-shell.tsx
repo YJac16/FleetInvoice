@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar, PhoneRail } from "@/components/layout/app-sidebar";
 import { NavBadgesProvider } from "@/components/layout/nav-badges";
 import { OrgProvider } from "@/components/layout/org-context";
+import { BrandAccentApplier } from "@/features/settings/components/brand-accent-applier";
 import { LandingRedirect, PreferencesApplier } from "@/features/settings/components/preferences-applier";
 import { PageFadeIn } from "@/components/shared/page-fade-in";
 import type { MembershipWithOrg, Profile } from "@/types";
@@ -36,6 +37,7 @@ export function AppShell({
     >
       <NavBadgesProvider>
       <PreferencesApplier />
+      <BrandAccentApplier />
       <LandingRedirect />
       {/* overflow-x-clip: nothing wider than the screen can scroll the page sideways and slide the header under the fixed rail. */}
       <div className="invoice-print-flow flex min-h-screen overflow-x-clip bg-background">

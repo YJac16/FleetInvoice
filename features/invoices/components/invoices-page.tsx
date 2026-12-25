@@ -16,6 +16,8 @@ import { toast } from "sonner";
 
 import { AdminQueryGate } from "@/components/admin/admin-loading";
 import { BusyButton } from "@/components/ui/busy-button";
+import { CsvExportButton } from "@/features/settings/components/csv-export-button";
+import { invoicesCsv } from "@/features/settings/lib/insights-branding";
 import { useOrg } from "@/components/layout/org-context";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { SelectField, TextField } from "@/components/forms/form-fields";
@@ -708,6 +710,25 @@ export function InvoicesPage({
                   <Button onClick={() => setOpen(true)}>Generate period</Button>
                 </div>
               ) : null}
+              <CsvExportButton
+                organisationId={organisationId}
+                filename="invoices"
+                build={() =>
+                  invoicesCsv(
+                    filteredInvoices.map((i) => ({
+                      invoice_number: i.invoice_number ?? null,
+                      company: i.companies?.name ?? i.trip_company ?? "",
+                      driver: i.drivers?.full_name ?? "",
+                      period_start: i.period_start,
+                      period_end: i.period_end,
+                      status: i.status,
+                      currency: i.currency,
+                      subtotal: Number(i.subtotal),
+                      total: Number(i.total),
+                    }))
+                  )
+                }
+              />
               <InvoiceSortToggle value={sortOrder} onChange={setSortOrder} />
             </div>
           ) : null

@@ -11,7 +11,7 @@ import type { ComplianceMissingRow } from "@/services/compliance.service";
  * settings_patch_org_settings. No pricing, banking or rate tables are touched.
  */
 
-type FlagKey = "feature_required_driver_docs" | "feature_custom_fields";
+type FlagKey = "feature_required_driver_docs" | "feature_custom_fields" | "feature_csv_export";
 
 /** True only when the org flag is on. A role that cannot read org_settings reads as off. */
 export async function readOrgFlag(organisationId: string, key: FlagKey): Promise<boolean> {
@@ -253,4 +253,66 @@ export async function addServiceType(organisationId: string, name: string, sortO
 export async function updateServiceType(organisationId: string, id: string, patch: { active?: boolean }): Promise<void> {
   const { error } = await createClient().from("maintenance_service_types").update(patch).eq("id", id).eq("organisation_id", organisationId);
   if (error) throw error;
+}
+
+/* ---------- N8 / N9 / N10: insights, branding, CSV ---------- */
+
+export type InsightsState = {
+  fuelFlagOn: boolean;
+  fuelPct: number | null;
+  accentFlagOn: boolean;
+  accent: string | null;
+  csvOn: boolean;
+};
+
+/** Settings card read (admin and manager can read org_settings by RLS). */
+export async function getInsightsState(organisationId: string): Promise<InsightsState> {
+  const { data, error } = await createClient()
+    .from("org_settings")
+    .select("feature_fuel_income_flag, fuel_income_flag_pct, feature_brand_accent, brand_accent_color, feature_csv_export")
+    .eq("organisation_id", organisationId)
+    .maybeSingle();
+  if (error) throw error;
+  const r = (data ?? {}) as Record<string, unknown>;
+  return {
+    fuelFlagOn: r.feature_fuel_income_flag === true,
+    fuelPct: r.fuel_income_flag_pct === null || r.fuel_income_flag_pct === undefined ? null : Number(r.fuel_income_flag_pct),
+    accentFlagOn: r.feature_brand_accent === true,
+    accent: typeof r.brand_accent_color === "string" ? r.brand_accent_color : null,
+    csvOn: r.feature_csv_export === true,
+  };
+}
+
+/** Threshold for the fuel card, or null when off, unset or unreadable (non-finance roles read nothing). */
+export async function getFuelIncomeThreshold(organisationId: string): Promise<number | null> {
+  try {
+    const s = await getInsightsState(organisationId);
+    return s.fuelFlagOn ? s.fuelPct : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Brand accent only when its flag is on and a colour is saved. */
+export async function getBrandAccent(organisationId: string): Promise<string | null> {
+  try {
+    const s = await getInsightsState(organisationId);
+    return s.accentFlagOn && s.accent ? s.accent : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Income for the period: issued and paid invoices whose period lies inside [from, toExclusive). Finance roles only (RLS). */
+export async function getInvoiceIncome(organisationId: string, from: string, toExclusive: string): Promise<number | null> {
+  const { data, error } = await createClient()
+    .from("invoices")
+    .select("total")
+    .eq("organisation_id", organisationId)
+    .in("status", ["issued", "paid"])
+    .is("deleted_at", null)
+    .gte("period_start", from)
+    .lt("period_end", toExclusive);
+  if (error) return null;
+  return ((data ?? []) as { total: number | string | null }[]).reduce((sum, r) => sum + (Number(r.total) || 0), 0);
 }

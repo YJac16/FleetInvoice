@@ -22,6 +22,8 @@ import {
 } from "@/hooks/use-list-query-skeleton";
 import { RangeQueryBody } from "@/components/shared/range-query-body";
 import { useTripsListQuery } from "@/hooks/use-trips-list-query";
+import { CsvExportButton } from "@/features/settings/components/csv-export-button";
+import { tripsCsv } from "@/features/settings/lib/insights-branding";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { AssignStaffTripDialog } from "@/features/trips/components/assign-staff-trip-dialog";
@@ -277,6 +279,22 @@ export function TripsPage() {
                 <Plus className="size-4" />
                 Generate trips
               </Button>
+              <CsvExportButton
+                organisationId={organisationId}
+                filename="trips"
+                build={() =>
+                  tripsCsv(
+                    rows.map((t) => ({
+                      route: tripRouteLabel(t),
+                      planned_start: t.planned_start,
+                      planned_end: t.planned_end,
+                      area: tripAreaLabel(t),
+                      driver: t.trip_assignments?.find((a) => !a.released_at)?.drivers?.full_name ?? "",
+                      status: t.status,
+                    }))
+                  )
+                }
+              />
             </div>
           ) : null
         }

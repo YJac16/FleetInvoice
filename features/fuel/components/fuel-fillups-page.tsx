@@ -13,6 +13,8 @@ import { BusyButton } from "@/components/ui/busy-button";
 import { useOrg } from "@/components/layout/org-context";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
+import { CsvExportButton } from "@/features/settings/components/csv-export-button";
+import { fuelCsv } from "@/features/settings/lib/insights-branding";
 import { PageHeader } from "@/components/shared/page-header";
 import { SelectField, TextField, TextAreaField } from "@/components/forms/form-fields";
 import { Badge } from "@/components/ui/badge";
@@ -288,7 +290,28 @@ export function FuelFillupsPage({
         description={description}
         actions={
           canManage && organisationId ? (
-            <Button onClick={() => setOpen(true)}>Log fill-up</Button>
+            <>
+              <CsvExportButton
+                organisationId={organisationId}
+                filename="fuel"
+                build={() =>
+                  fuelCsv(
+                    fills.map((f) => ({
+                      filled_at: f.filled_at,
+                      vehicle: f.vehicles?.name ?? f.vehicle_id.slice(0, 8),
+                      litres: Number(f.litres),
+                      odometer_km: Number(f.odometer_km),
+                      station_name: f.station_name,
+                      fuel_type: f.fuel_type ?? null,
+                      total_amount: f.total_amount == null ? null : Number(f.total_amount),
+                      currency: f.currency,
+                    })),
+                    canViewFuelCost
+                  )
+                }
+              />
+              <Button onClick={() => setOpen(true)}>Log fill-up</Button>
+            </>
           ) : null
         }
       />
