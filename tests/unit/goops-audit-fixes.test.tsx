@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
+import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 import { IsoDateInput } from "@/components/shared/sast-date-input";
@@ -57,7 +58,6 @@ describe("no developer text, no native date inputs left in features", () => {
     }
   });
   it("no raw type=\"date\" Input outside TextField delegates", () => {
-    const { execSync } = require("node:child_process") as typeof import("node:child_process");
     const out = execSync(`grep -rn '<Input[^>]*type="date"' features app || true`).toString();
     expect(out.trim()).toBe("");
   });
