@@ -124,18 +124,18 @@ export function invoicePrintSettingsToOrganisationSettings(
   const existingPrint = isRecord(existingSettings.invoice_print)
     ? existingSettings.invoice_print
     : {};
-  const invoicePrint: Record<string, unknown> = {
-    // Per-owner issuer blocks are edited in the "Prints as" card; keep them.
-    ...(isRecord(existingPrint.owners) ? { owners: existingPrint.owners } : {}),
-    ...(Object.keys(banking).length > 0 ? { banking } : {}),
-    ...(Object.keys(contact).length > 0 ? { contact } : {}),
-    ...(trimOrUndefined(values.vehicle_reg)
-      ? { vehicle_reg: values.vehicle_reg.trim() }
-      : {}),
-    ...(trimOrUndefined(values.driver_label)
-      ? { driver_label: values.driver_label.trim() }
-      : {}),
-  };
+  // Full invoice_print object: keep every existing key (owners and anything else),
+  // then replace the ones this form edits. Banking is set aside here and split out
+  // by invoicePrintSavePayload (it is saved only through settings_update_invoice_banking).
+  const invoicePrint: Record<string, unknown> = { ...existingPrint };
+  delete invoicePrint.banking;
+  delete invoicePrint.contact;
+  delete invoicePrint.vehicle_reg;
+  delete invoicePrint.driver_label;
+  if (Object.keys(banking).length > 0) invoicePrint.banking = banking;
+  if (Object.keys(contact).length > 0) invoicePrint.contact = contact;
+  if (trimOrUndefined(values.vehicle_reg)) invoicePrint.vehicle_reg = values.vehicle_reg.trim();
+  if (trimOrUndefined(values.driver_label)) invoicePrint.driver_label = values.driver_label.trim();
 
   if (Object.keys(supplier).length > 0) {
     next.invoice = {

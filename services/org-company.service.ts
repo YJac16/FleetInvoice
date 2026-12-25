@@ -49,3 +49,14 @@ export async function getOrgThresholdRow(organisationId: string): Promise<{ remi
   if (error) throw error;
   return (data as { reminder_lead_days: number; maintenance_due_soon_days: number } | null) ?? null;
 }
+
+/** Invoice footer and payment terms (org_settings; admin and manager can read, RLS). Never reads banking, numbering or pricing. */
+export async function getOrgInvoiceTextRow(organisationId: string): Promise<Record<string, unknown> | null> {
+  const { data, error } = await createClient()
+    .from("org_settings")
+    .select("invoice_footer_text, invoice_payment_terms_days, invoice_payment_terms_text")
+    .eq("organisation_id", organisationId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as Record<string, unknown> | null) ?? null;
+}
