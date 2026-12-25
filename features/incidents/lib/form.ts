@@ -394,3 +394,27 @@ export function deadlineView(
   if (d.isOverdue) return { tone: "overdue", label: `Police report overdue by ${span}`, legalLabel, nudgeLabel, rule: d.ruleLabel, hoursRemaining: d.hoursRemaining };
   return { tone: d.isDueSoon ? "soon" : "ok", label: `Police report due in ${span}`, legalLabel, nudgeLabel, rule: d.ruleLabel, hoursRemaining: d.hoursRemaining };
 }
+
+type TripLike = { id: string; status: string; planned_start: string; trip_assignments?: Array<{ vehicle_id: string | null; released_at: string | null }> | null };
+
+/** Staff trips are en_route_*; other trips are in_progress. */
+const ACTIVE_TRIP_STATUSES = ["in_progress", "en_route_pickup", "en_route_company"];
+
+const activeVehicle = (t: TripLike | null | undefined) => t?.trip_assignments?.find((a) => !a.released_at && a.vehicle_id)?.vehicle_id ?? "";
+
+/**
+ * Trips for the incident form. In-progress trip first (link the trip and its vehicle). Failing that,
+ * the driver's next trip TODAY (SAST): its vehicle may pre-fill, but the trip is not linked.
+ */
+export function pickIncidentTrip(trips: TripLike[], todayIso: string, now: Date = new Date()) {
+  const inProgress = trips.find((t) => ACTIVE_TRIP_STATUSES.includes(t.status)) ?? null;
+  const today = trips
+    .filter((t) => isoToSastParts(t.planned_start).date === todayIso && t.status !== "completed" && t.status !== "cancelled" && !ACTIVE_TRIP_STATUSES.includes(t.status))
+    .sort((a, b) => a.planned_start.localeCompare(b.planned_start));
+  const upcoming = today.find((t) => new Date(t.planned_start).getTime() >= now.getTime()) ?? today[0] ?? null;
+  return {
+    activeTripId: inProgress?.id ?? "",
+    activeVehicleId: activeVehicle(inProgress),
+    nextTripVehicleId: activeVehicle(upcoming),
+  };
+}

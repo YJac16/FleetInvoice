@@ -61,7 +61,7 @@ export function DriverIncidentsPage() {
     enabled: Boolean(organisationId),
   });
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="driver-incident-page min-w-0 space-y-4">
       <h1 className="text-lg font-semibold">Accidents and incidents</h1>
       <Link href="/driver/incidents/new" className={cn(buttonVariants(), "min-h-12 w-full text-base")}>
         <Plus className="mr-2 size-4" aria-hidden />

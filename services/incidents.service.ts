@@ -435,3 +435,37 @@ export async function addIncidentEvent(
   });
   if (error) throw error;
 }
+
+/* ------------------- follow-up: workshop and supplier lookups ------------------- */
+// Read through the same follow-up guard: dispatcher, supervisor, driver and Starter orgs never run these.
+
+export type IncidentSupplierOption = { id: string; name: string };
+
+export async function listIncidentSuppliers(organisationId: string, access: IncidentAccess): Promise<IncidentSupplierOption[]> {
+  requireFollowup(access);
+  const { data, error } = await createClient()
+    .from("suppliers")
+    .select("id, name")
+    .eq("organisation_id", organisationId)
+    .eq("active", true)
+    .is("deleted_at", null)
+    .order("name", { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as IncidentSupplierOption[];
+}
+
+export type IncidentWorkshopBillOption = { id: string; invoice_ref: string; bill_date: string; total_incl: number; supplier_id: string };
+
+export async function listVehicleWorkshopBills(organisationId: string, vehicleId: string, access: IncidentAccess): Promise<IncidentWorkshopBillOption[]> {
+  requireFollowup(access);
+  const { data, error } = await createClient()
+    .from("workshop_bills")
+    .select("id, invoice_ref, bill_date, total_incl, supplier_id")
+    .eq("organisation_id", organisationId)
+    .eq("vehicle_id", vehicleId)
+    .is("deleted_at", null)
+    .order("bill_date", { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return ((data ?? []) as Array<IncidentWorkshopBillOption & { total_incl: number | string }>).map((b) => ({ ...b, total_incl: Number(b.total_incl) }));
+}

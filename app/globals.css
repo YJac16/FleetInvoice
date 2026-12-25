@@ -295,6 +295,14 @@
   .driver-tab-clearance {
     padding-bottom: calc(66px + 12px + 2.5rem + env(safe-area-inset-bottom, 0px));
   }
+  /* The page itself scrolls (html), so anchors, focus and scrollIntoView stop above the dock too. */
+  html:has(.driver-tab-clearance) {
+    scroll-padding-bottom: calc(66px + 12px + 1rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* Driver incident pages: content ends one full dock height (plus safe area) above the bottom edge. */
+  .driver-incident-page {
+    padding-bottom: calc(66px + 12px + 1rem + env(safe-area-inset-bottom, 0px));
+  }
   /* Focused or tapped fields scroll clear of the floating dock, not just the page end. */
   .driver-tab-clearance :is(input, select, textarea, button, a, summary, [tabindex]) {
     scroll-margin-bottom: calc(66px + 12px + 1.5rem + env(safe-area-inset-bottom, 0px));

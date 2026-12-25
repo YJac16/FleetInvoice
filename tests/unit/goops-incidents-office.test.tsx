@@ -220,20 +220,21 @@ describe("detail page and POPIA s26", () => {
     expect(screen.getByLabelText("Add note")).toBeInTheDocument();
   });
 
-  it("follow-up tab only with followup access, and shows the damage grid colours", async () => {
+  it("follow-up tab: admin/manager only (upgrade card on Starter), never dispatcher or supervisor; damage grid shows", async () => {
     state.modules = ["core"];
     wrap(<IncidentDetailPage incidentId="i1" />);
     await screen.findByText("INC-2026-0001");
-    expect(screen.queryByRole("tab", { name: "Follow-up" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Follow-up" })).toBeInTheDocument();
     expect(screen.getByTestId("damage-grid").children).toHaveLength(9);
-    cleanup();
-    state.modules = ["core", "maintenance"];
-    wrap(<IncidentDetailPage incidentId="i1" />);
-    await screen.findByText("INC-2026-0001");
-    fireEvent.click(screen.getByRole("tab", { name: "Follow-up" }));
-    expect(screen.getByTestId("followup-slot")).toBeInTheDocument();
-    // money is not fetched in this chunk
-    expect(svc.getIncidentDetail.mock.calls.at(-1)![2].followup).toBe(false);
+    for (const role of ["dispatcher", "supervisor"]) {
+      cleanup();
+      state.role = role;
+      wrap(<IncidentDetailPage incidentId="i1" />);
+      await screen.findByText("INC-2026-0001");
+      expect(screen.queryByRole("tab", { name: "Follow-up" }), role).toBeNull();
+    }
+    // detail never loads money itself: the follow-up panel does, behind its own gates
+    expect(svc.getIncidentDetail.mock.calls.every((c) => c[2].followup === false)).toBe(true);
   });
 });
 

@@ -30,7 +30,7 @@ export function DriverIncidentDetail({ incidentId }: { incidentId: string }) {
 
   if (isDriverEditable(i)) {
     return (
-      <div className="min-w-0 space-y-4">
+      <div className="driver-incident-page min-w-0 space-y-4">
         <h1 className="text-lg font-semibold">Update report</h1>
         <DriverIncidentForm incidentId={incidentId} />
       </div>
@@ -39,7 +39,7 @@ export function DriverIncidentDetail({ incidentId }: { incidentId: string }) {
 
   const view = deadlineView({ occurredAt: i.occurred_at, anyInjuryOrFatality: i.any_injury || i.any_fatality, reportedAtScene: false, policeReported: i.police_reported });
   return (
-    <div className="min-w-0 space-y-4" data-testid="incident-readonly">
+    <div className="driver-incident-page min-w-0 space-y-4" data-testid="incident-readonly">
       <h1 className="text-lg font-semibold">{i.reference_code}</h1>
       <p className="rounded-lg border bg-muted/40 p-3 text-sm">This report is locked. Contact your office to change it.</p>
       <IncidentDeadlineBanner view={view} policeReported={i.police_reported} />

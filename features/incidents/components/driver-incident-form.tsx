@@ -34,7 +34,9 @@ import {
   passengerToInput,
   PERSON_ROLE_LABELS,
   PHOTO_TAG_LABELS,
+  sastNowParts,
   sastToIso,
+  pickIncidentTrip,
   applyStation,
   validateForSubmit,
   validateInjury,
@@ -136,8 +138,8 @@ export function DriverIncidentForm({ incidentId, listPath = "/driver/incidents" 
   });
   const tripsQuery = useQuery({
     queryKey: ["incident-trips", organisationId],
-    queryFn: () =>
-      listMyStaffTrips(organisationId!, dayjs().subtract(1, "day").format("YYYY-MM-DD"), dayjs().add(2, "day").format("YYYY-MM-DD")),
+    // SAST today, plus the next day so an in-progress trip that started yesterday evening still shows.
+    queryFn: () => listMyStaffTrips(organisationId!, dayjs(sastNowParts().date).subtract(1, "day").format("YYYY-MM-DD"), dayjs(sastNowParts().date).add(1, "day").format("YYYY-MM-DD")),
     enabled: Boolean(organisationId) && Boolean(driverId),
   });
 
@@ -163,25 +165,21 @@ export function DriverIncidentForm({ incidentId, listPath = "/driver/incidents" 
   useEffect(() => {
     if (!editing && assignedVehicleId) setForm((f) => (f.vehicle_id ? f : { ...f, vehicle_id: assignedVehicleId }));
   }, [assignedVehicleId, editing]);
-  // The in-progress trip (else today's next trip) and the vehicle it is assigned to.
-  const currentTrip = useMemo(() => {
-    const trips = tripsQuery.data ?? [];
-    return trips.find((t) => t.status === "in_progress") ?? null;
-  }, [tripsQuery.data]);
-  const activeTripId = currentTrip?.id ?? "";
-  const tripVehicleId = useMemo(
-    () => currentTrip?.trip_assignments?.find((a) => !a.released_at && a.vehicle_id)?.vehicle_id ?? "",
-    [currentTrip]
-  );
+  // Vehicle priority: in-progress trip, then the standing assignment, then the next trip TODAY (SAST).
+  const todayIso = sastNowParts().date;
+  const pick = useMemo(() => pickIncidentTrip(tripsQuery.data ?? [], todayIso), [tripsQuery.data, todayIso]);
   useEffect(() => {
     if (editing) return;
     setForm((f) => ({
       ...f,
-      trip_id: f.trip_id || activeTripId,
-      // trip vehicle wins over the standing assignment, but never over a vehicle the driver picked
-      vehicle_id: vehiclePicked ? f.vehicle_id : tripVehicleId || f.vehicle_id,
+      trip_id: f.trip_id || pick.activeTripId,
+      vehicle_id: vehiclePicked ? f.vehicle_id : pick.activeVehicleId || f.vehicle_id,
     }));
-  }, [activeTripId, tripVehicleId, editing, vehiclePicked]);
+  }, [pick.activeTripId, pick.activeVehicleId, editing, vehiclePicked]);
+  useEffect(() => {
+    if (editing || assignedVehicleId || !pick.nextTripVehicleId) return;
+    setForm((f) => (f.vehicle_id ? f : { ...f, vehicle_id: pick.nextTripVehicleId }));
+  }, [pick.nextTripVehicleId, assignedVehicleId, editing]);
 
   const occurredIso = /^\d{4}-\d{2}-\d{2}$/.test(form.date) && /^\d{2}:\d{2}$/.test(form.time) ? sastToIso(form.date, form.time) : null;
   const view = occurredIso
@@ -288,7 +286,7 @@ export function DriverIncidentForm({ incidentId, listPath = "/driver/incidents" 
 
   return (
     <form
-      className="min-w-0 space-y-4 pb-4"
+      className="driver-incident-page min-w-0 space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate(true);

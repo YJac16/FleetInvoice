@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { useOrg } from "@/components/layout/org-context";
 import { DrivePill, PolicePill, StatusPill } from "@/features/incidents/components/incident-badges";
-import { IncidentFollowupSlot } from "@/features/incidents/components/followup-slot";
+import { IncidentFollowupPanel } from "@/features/incidents/components/incident-followup-panel";
 import {
   InjuriesPanel,
   InjuryFlagNote,
@@ -76,7 +76,7 @@ export function IncidentDetailPage({ incidentId }: { incidentId: string }) {
     { id: "photos", label: "Photos" },
     ...(caps.injuries ? [{ id: "injuries" as const, label: "Injuries" }] : []),
     { id: "timeline", label: "Timeline" },
-    ...(access.followup ? [{ id: "followup" as const, label: "Follow-up" }] : []),
+    ...(caps.lock ? [{ id: "followup" as const, label: "Follow-up" }] : []),
   ];
 
   return (
@@ -140,7 +140,7 @@ export function IncidentDetailPage({ incidentId }: { incidentId: string }) {
         {tab === "photos" ? <PhotosPanel ctx={ctx} photos={d.photos} /> : null}
         {tab === "injuries" && caps.injuries ? <InjuriesPanel ctx={ctx} access={access} injuries={d.injuries ?? []} /> : null}
         {tab === "timeline" ? <TimelinePanel ctx={ctx} events={d.events} /> : null}
-        {tab === "followup" && access.followup ? <IncidentFollowupSlot detail={d} /> : null}
+        {tab === "followup" && caps.lock ? <IncidentFollowupPanel incident={i} /> : null}
       </div>
     </div>
   );
