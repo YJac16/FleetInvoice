@@ -17,6 +17,7 @@ import {
 import { GoOpsLogo } from "@/components/brand/goops-logo";
 import { OrgProvider } from "@/components/layout/org-context";
 import { PortalClock } from "@/components/layout/portal-clock";
+import { PreferencesApplier } from "@/features/settings/components/preferences-applier";
 import { PageFadeIn } from "@/components/shared/page-fade-in";
 import { DriverThemeControl } from "@/features/driver-portal/components/driver-theme-control";
 import { AlertsBell } from "@/features/notifications/components/alerts-bell";
@@ -180,6 +181,7 @@ export function DriverShell({
       initialOrganisationId={activeOrganisationId}
       isPlatformOwner={isPlatformOwner}
     >
+      <PreferencesApplier />
       <div className="driver-portal flex min-h-screen min-w-0 flex-col overflow-x-clip bg-background text-foreground [color-scheme:light] dark:[color-scheme:dark]">
         <DriverPresenceProvider>
           <DriverHeader profile={profile} />

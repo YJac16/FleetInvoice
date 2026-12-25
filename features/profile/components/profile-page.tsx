@@ -11,6 +11,8 @@ import { z } from "zod";
 
 import { AdminLoading } from "@/components/admin/admin-loading";
 import { BusyButton } from "@/components/ui/busy-button";
+import { DisplaySection } from "@/features/settings/components/display-section";
+import { TwoStepLogin } from "@/features/settings/components/two-step-login";
 import { DriverThemeControl } from "@/features/driver-portal/components/driver-theme-control";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { PageHeader } from "@/components/shared/page-header";
@@ -286,15 +288,21 @@ export function ProfilePage({ variant = "ops", embedded = false }: ProfilePagePr
             </p>
           </section>
 
+          {showDashboardSlot ? <TwoStepLogin /> : null}
+
           {/* Only roles with alert types of their own see this (office roles, drivers). */}
           <NotificationSection mode="user" />
 
-          <section aria-labelledby="settings-theme-h" className="space-y-2 border-t pt-4">
-            <h2 id="settings-theme-h" className="font-sans text-base font-semibold">
-              Theme
-            </h2>
-            <DriverThemeControl />
-          </section>
+          {showDashboardSlot ? (
+            <DisplaySection audience={variant === "driver" ? "driver" : "office"} />
+          ) : (
+            <section aria-labelledby="settings-theme-h" className="space-y-2 border-t pt-4">
+              <h2 id="settings-theme-h" className="font-sans text-base font-semibold">
+                Theme
+              </h2>
+              <DriverThemeControl />
+            </section>
+          )}
 
           {showDashboardSlot ? (
             <DashboardSettingsSlot audience={variant === "driver" ? "driver" : "office"} />

@@ -23,6 +23,7 @@ vi.mock("@/components/layout/org-context", () => ({
   useOrg: () => ({
     can: (p: string) => hasPermission(role as never, p as never, owner),
     canModule: () => true,
+    entitledModules: "all",
     activeRole: role,
     isPlatformOwner: owner,
     activeOrganisationId: "o1",
@@ -37,6 +38,8 @@ vi.mock("@/services/profile.service", () => ({
   updateProfile: vi.fn(),
   uploadAvatar: vi.fn(),
 }));
+vi.mock("@/services/user-preferences.service", () => ({ getMyPreferences: vi.fn(async () => ({ theme: null, table_density: "comfortable", default_landing_path: null })), saveMyPreferences: vi.fn() }));
+vi.mock("@/services/mfa.service", () => ({ listTotpFactors: vi.fn(async () => []), startTotpEnrolment: vi.fn(), verifyTotpCode: vi.fn(), removeTotpFactor: vi.fn() }));
 vi.mock("@/services/auth.service", () => ({ signOut: vi.fn() }));
 vi.mock("@/services/notification-preferences.service", () => ({
   listMyPrefs: vi.fn(async () => []),
@@ -119,11 +122,11 @@ describe("My account sections", () => {
       const { container } = wrap(<ProfilePage variant="ops" embedded />);
       await screen.findByText("Notifications");
       const headings = [...container.querySelectorAll("h2")].map((h) => h.textContent);
-      expect(headings).toEqual(["Profile", "Password", "Notifications", "Theme", "Dashboard"]);
+      expect(headings).toEqual(["Profile", "Password", "Two-step login", "Notifications", "Display", "Dashboard"]);
       expect(screen.getByRole("link", { name: "Change password" }).getAttribute("href")).toBe("/forgot-password");
       expect(screen.getByRole("group", { name: "Theme" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
-      const theme = container.querySelector("#settings-theme-h")!;
+      const theme = container.querySelector("#settings-display-h")!;
       const slot = container.querySelector("[data-slot='dashboard-settings']")!;
       const signOut = screen.getByRole("button", { name: "Sign out" });
       expect(slot).toBeTruthy();
@@ -147,7 +150,7 @@ describe("My account sections", () => {
     wrap(<SettingsPage />);
     await screen.findByText("Notifications");
     // Visible: exactly these sections, in order. No tab bar.
-    expect([...document.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Profile", "Password", "Notifications", "Theme", "Dashboard"]);
+    expect([...document.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Profile", "Password", "Two-step login", "Notifications", "Display", "Dashboard"]);
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
     // Hidden: every Organisation, money, banking, plan and admin-only section, anywhere on the page.
     const page = document.body.textContent ?? "";
@@ -175,7 +178,7 @@ describe("Driver settings", () => {
     const { container } = wrap(<ProfilePage variant="driver" />);
     await screen.findByText("Notifications");
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Profile", "Password", "Notifications", "Theme", "Dashboard", "My documents"]);
+    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Profile", "Password", "Two-step login", "Notifications", "Display", "Dashboard", "My documents"]);
     expect(screen.getByRole("link", { name: "Open my documents" }).getAttribute("href")).toBe("/driver/documents");
     expect(screen.getByRole("group", { name: "Theme" })).toBeTruthy();
 

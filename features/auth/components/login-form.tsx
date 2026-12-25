@@ -16,7 +16,9 @@ import {
   loginSchema,
   type LoginValues,
 } from "@/features/auth/schemas/auth";
-import { signInWithPassword } from "@/services/auth.service";
+import { signInWithPassword, signOut } from "@/services/auth.service";
+import { pendingSignInFactor, verifyTotpCode } from "@/services/mfa.service";
+import { Input } from "@/components/ui/input";
 import { getAuthErrorMessage } from "@/utils/errors";
 import { isSupabaseConfigured } from "@/lib/env";
 import { sanitizeAppRedirectPath } from "@/lib/auth/safe-redirect";
@@ -27,6 +29,40 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const [submitting, setSubmitting] = useState(false);
   const [keepSignedIn, setKeepSignedIn] = useState(true);
+  // Set only for people who turned two-step login on; everyone else never sees the code step.
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+
+  function finishSignIn() {
+    toast.success("Signed in");
+    const redirect = sanitizeAppRedirectPath(searchParams.get("redirect"), "/hub");
+    router.replace(redirect);
+    router.refresh();
+  }
+
+  async function onVerifyCode(e: React.FormEvent) {
+    e.preventDefault();
+    if (!mfaFactorId) return;
+    setSubmitting(true);
+    try {
+      await verifyTotpCode(mfaFactorId, mfaCode);
+      finishSignIn();
+    } catch (error) {
+      toast.error(getAuthErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function onCancelCode() {
+    setMfaFactorId(null);
+    setMfaCode("");
+    try {
+      await signOut();
+    } catch {
+      // already signed out
+    }
+  }
 
   useEffect(() => {
     setKeepSignedIn(readKeepSignedInPreference());
@@ -46,13 +82,12 @@ export function LoginForm() {
     setSubmitting(true);
     try {
       await signInWithPassword(values.email, values.password, keepSignedIn);
-      toast.success("Signed in");
-      const redirect = sanitizeAppRedirectPath(
-        searchParams.get("redirect"),
-        "/hub"
-      );
-      router.replace(redirect);
-      router.refresh();
+      const factorId = await pendingSignInFactor().catch(() => null);
+      if (factorId) {
+        setMfaFactorId(factorId);
+        return;
+      }
+      finishSignIn();
     } catch (error) {
       toast.error(getAuthErrorMessage(error));
     } finally {
@@ -86,6 +121,19 @@ export function LoginForm() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {mfaFactorId ? (
+            <form className="space-y-4" onSubmit={onVerifyCode} data-testid="login-code-step">
+              <p className="text-sm text-muted-foreground">Enter the 6-digit code from your authenticator app.</p>
+              <div className="space-y-1.5">
+                <Label htmlFor="login-totp" className="text-sm">6-digit code</Label>
+                <Input id="login-totp" className="min-h-11 font-mono tracking-widest" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))} />
+              </div>
+              <Button type="submit" className="w-full" disabled={submitting || mfaCode.length !== 6}>
+                {submitting ? "Checking…" : "Verify"}
+              </Button>
+              <Button type="button" variant="ghost" className="w-full" onClick={() => void onCancelCode()}>Back to sign in</Button>
+            </form>
+          ) : (
           <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
             <TextField
               control={form.control}
@@ -118,6 +166,7 @@ export function LoginForm() {
               {submitting ? "Signing in…" : "Sign in"}
             </Button>
           </form>
+          )}
           <p className="mt-4 text-center text-sm text-muted-foreground">
             <Link href="/forgot-password" className="underline-offset-4 hover:underline">
               Forgot password?

@@ -39,6 +39,11 @@ export async function signInWithPassword(
 }
 
 export async function signOut() {
+  try {
+    window.sessionStorage.removeItem("goops-landing-done");
+  } catch {
+    // storage unavailable
+  }
   const supabase = createClient();
   const { error } = await supabase.auth.signOut();
   if (error) throw error;

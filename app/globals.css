@@ -598,3 +598,13 @@ body:has([data-demo-bar]) {
   [data-slot="skeleton"]::after { display: none; }
   [data-sonner-toast] { transition: none !important; animation: none !important; }
 }
+
+/* Personal table density (My account > Display). Screen only; print layouts are untouched. */
+@media screen {
+  html.density-compact [data-slot="table-head"] {
+    height: 2rem;
+  }
+  html.density-compact [data-slot="table-cell"] {
+    padding-block: 0.25rem;
+  }
+}

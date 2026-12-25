@@ -30,8 +30,11 @@ function choiceIcon(choice: DriverThemeChoice) {
 
 export function DriverThemeControl({
   variant = "segmented",
+  onChoose,
 }: {
   variant?: "segmented" | "icon";
+  /** Called after the theme is set (My account saves it as a personal preference). */
+  onChoose?: (choice: DriverThemeChoice) => void;
 }) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -83,7 +86,10 @@ export function DriverThemeControl({
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             )}
-            onClick={() => setTheme(option.value)}
+            onClick={() => {
+              setTheme(option.value);
+              onChoose?.(option.value);
+            }}
           >
             <Icon className="size-3.5" aria-hidden />
             {option.label}
