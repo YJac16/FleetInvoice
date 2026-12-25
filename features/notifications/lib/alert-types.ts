@@ -92,6 +92,14 @@ export function alertTypeOf(a: { key: string; severity: string }): string | null
       return `compliance_${second}`; // driver_license, driver_pdp, vehicle_permit, vehicle_disc, vehicle_document
     case "maintenance":
       return a.severity === "overdue" ? "maintenance_overdue" : "maintenance_due_soon";
+    case "incident":
+      return second === "reported"
+        ? "incident_reported"
+        : second === "police_soon"
+          ? "incident_police_deadline_soon"
+          : second === "police_overdue"
+            ? "incident_police_deadline_overdue"
+            : "incident_followup_updated";
     case "bill":
       return "workshop_bill_waiting";
     case "trip":

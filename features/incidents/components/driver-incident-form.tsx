@@ -37,6 +37,7 @@ import {
   sastNowParts,
   sastToIso,
   pickIncidentTrip,
+  resolveIncidentVehicle,
   applyStation,
   validateForSubmit,
   validateInjury,
@@ -162,24 +163,19 @@ export function DriverIncidentForm({ incidentId, listPath = "/driver/incidents" 
     () => (assignQuery.data ?? []).find((a) => a.driver_id === driverId)?.vehicle_id ?? "",
     [assignQuery.data, driverId]
   );
-  useEffect(() => {
-    if (!editing && assignedVehicleId) setForm((f) => (f.vehicle_id ? f : { ...f, vehicle_id: assignedVehicleId }));
-  }, [assignedVehicleId, editing]);
   // Vehicle priority: in-progress trip, then the standing assignment, then the next trip TODAY (SAST).
   const todayIso = sastNowParts().date;
   const pick = useMemo(() => pickIncidentTrip(tripsQuery.data ?? [], todayIso), [tripsQuery.data, todayIso]);
+  const prefillVehicle = resolveIncidentVehicle({ activeVehicleId: pick.activeVehicleId, assignedVehicleId, nextTripVehicleId: pick.nextTripVehicleId });
   useEffect(() => {
     if (editing) return;
+    // Re-evaluated whenever any source resolves, so a late higher-priority source replaces a lower one.
     setForm((f) => ({
       ...f,
       trip_id: f.trip_id || pick.activeTripId,
-      vehicle_id: vehiclePicked ? f.vehicle_id : pick.activeVehicleId || f.vehicle_id,
+      vehicle_id: vehiclePicked ? f.vehicle_id : prefillVehicle || f.vehicle_id,
     }));
-  }, [pick.activeTripId, pick.activeVehicleId, editing, vehiclePicked]);
-  useEffect(() => {
-    if (editing || assignedVehicleId || !pick.nextTripVehicleId) return;
-    setForm((f) => (f.vehicle_id ? f : { ...f, vehicle_id: pick.nextTripVehicleId }));
-  }, [pick.nextTripVehicleId, assignedVehicleId, editing]);
+  }, [pick.activeTripId, prefillVehicle, editing, vehiclePicked]);
 
   const occurredIso = /^\d{4}-\d{2}-\d{2}$/.test(form.date) && /^\d{2}:\d{2}$/.test(form.time) ? sastToIso(form.date, form.time) : null;
   const view = occurredIso

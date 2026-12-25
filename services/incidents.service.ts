@@ -469,3 +469,37 @@ export async function listVehicleWorkshopBills(organisationId: string, vehicleId
   if (error) throw error;
   return ((data ?? []) as Array<IncidentWorkshopBillOption & { total_incl: number | string }>).map((b) => ({ ...b, total_incl: Number(b.total_incl) }));
 }
+
+/** Slim rows for bell alerts (no money, no injuries). RLS limits drivers to their own incidents. */
+export async function listIncidentsForAlerts(organisationId: string) {
+  const since = new Date(Date.now() - 60 * 86_400_000).toISOString();
+  const { data, error } = await createClient()
+    .from("incidents")
+    .select("id, reference_code, status, police_reported, police_legal_deadline_at, police_nudge_deadline_at, created_at, updated_at, vehicles:vehicle_id (registration_number)")
+    .eq("organisation_id", organisationId)
+    .is("deleted_at", null)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  return ((data ?? []) as unknown as Array<Record<string, unknown> & { vehicles: { registration_number: string | null } | null }>).map(({ vehicles, ...r }) => ({
+    ...r,
+    registration: vehicles?.registration_number ?? null,
+  })) as unknown as import("@/features/notifications/lib/alerts").IncidentAlertRow[];
+}
+
+/** Incidents for one vehicle (history list + off-road badge). No money, no injuries. */
+export async function listVehicleIncidentSummaries(organisationId: string, vehicleId?: string) {
+  let q = createClient()
+    .from("incidents")
+    .select("id, vehicle_id, reference_code, occurred_at, status, vehicle_driveable, off_road_from, off_road_to")
+    .eq("organisation_id", organisationId)
+    .is("deleted_at", null)
+    .neq("status", "draft")
+    .order("occurred_at", { ascending: false })
+    .limit(vehicleId ? 10 : 200);
+  if (vehicleId) q = q.eq("vehicle_id", vehicleId);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data ?? []) as Array<{ id: string; vehicle_id: string; reference_code: string; occurred_at: string; status: string; vehicle_driveable: boolean; off_road_from: string | null; off_road_to: string | null }>;
+}

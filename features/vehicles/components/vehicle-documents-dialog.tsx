@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { VehicleIncidentHistory } from "@/features/vehicles/components/vehicle-incident-history";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { AdminQueryGate } from "@/components/admin/admin-loading";
@@ -182,6 +183,7 @@ export function VehicleDocumentsDialog({
           size="md"
         >
         <div className="space-y-6">
+          <VehicleIncidentHistory organisationId={organisationId} vehicleId={vehicle.id} />
           {(docsQuery.data ?? []).length === 0 ? (
             <EmptyState
               title="No documents"

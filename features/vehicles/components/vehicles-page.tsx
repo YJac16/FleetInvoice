@@ -16,6 +16,9 @@ import { vehicleImportSchema } from "@/features/import/schemas/import-schemas";
 import { ComplianceExpiryBadge } from "@/features/compliance/components/compliance-expiry-badge";
 import { formatVehicleLabel } from "@/features/vehicles/lib/vehicle-label";
 import { VehicleCaptureForm } from "@/features/vehicles/components/vehicle-capture-form";
+import { OffRoadBadge, useVehicleIncidentAccess } from "@/features/vehicles/components/vehicle-incident-history";
+import { offRoadVehicleIds, sastToday } from "@/features/vehicles/lib/incident-off-road";
+import { listVehicleIncidentSummaries } from "@/services/incidents.service";
 import { VehicleDocumentsDialog } from "@/features/vehicles/components/vehicle-documents-dialog";
 import { useComplianceScanAssist } from "@/hooks/use-compliance-scan-assist";
 import { listOpenDriverVehicleAssignments } from "@/services/driver-vehicle-assignment.service";
@@ -78,6 +81,14 @@ export function VehiclesPage() {
     enabled: Boolean(organisationId),
   });
 
+  const incidentView = useVehicleIncidentAccess();
+  const incidentsQuery = useQuery({
+    queryKey: ["vehicle-incidents", organisationId, "all"],
+    queryFn: () => listVehicleIncidentSummaries(organisationId!),
+    enabled: Boolean(organisationId) && incidentView,
+  });
+  const offRoad = useMemo(() => offRoadVehicleIds(incidentsQuery.data ?? [], sastToday()), [incidentsQuery.data]);
+
   const assignmentByVehicle = useMemo(() => {
     const map = new Map<
       string,
@@ -91,7 +102,16 @@ export function VehiclesPage() {
 
   const columns = useMemo<ColumnDef<Vehicle, unknown>[]>(
     () => [
-      { accessorKey: "registration_number", header: "Registration" },
+      {
+        accessorKey: "registration_number",
+        header: "Registration",
+        cell: ({ row }) => (
+          <span>
+            {row.original.registration_number}
+            <OffRoadBadge active={offRoad.has(row.original.id)} />
+          </span>
+        ),
+      },
       {
         id: "make_model",
         header: "Make / model",
@@ -140,7 +160,7 @@ export function VehiclesPage() {
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
       },
     ],
-    [assignmentByVehicle]
+    [assignmentByVehicle, offRoad]
   );
 
   return (

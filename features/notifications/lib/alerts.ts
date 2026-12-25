@@ -288,3 +288,98 @@ export function isUnread(alert: Alert, read: ReadonlySet<string>): boolean {
   if (alert.inbox) return !alert.inbox.readAt && !read.has(alert.key);
   return !read.has(alert.key);
 }
+
+/* ---------------- incidents ---------------- */
+// Derived from public.incidents (RLS already limits drivers to their own). Titles and bodies carry only
+// the reference, registration, status names and SAST deadlines: never injury notes, ID numbers or rand amounts.
+
+export type IncidentAlertRow = {
+  id: string;
+  reference_code: string;
+  status: string;
+  police_reported: boolean;
+  police_legal_deadline_at: string;
+  police_nudge_deadline_at: string;
+  created_at: string;
+  updated_at: string;
+  registration: string | null;
+};
+
+export const INCIDENT_WINDOW_DAYS = 7;
+const HOUR_MS = 3_600_000;
+const FOLLOWUP_STATUS_LABEL: Record<string, string> = {
+  claim_lodged: "Claim lodged",
+  assessed: "Assessed",
+  repair_approved: "Repair approved",
+  in_repair: "In repair",
+  closed: "Closed",
+  no_claim: "No claim",
+};
+
+function sastStamp(iso: string): string {
+  const d = new Date(Date.parse(iso) + 2 * HOUR_MS).toISOString(); // SAST is UTC+2, no DST
+  return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)} ${d.slice(11, 16)}`;
+}
+
+export function incidentAlerts(
+  rows: readonly IncidentAlertRow[],
+  opts: { now: Date; role: "driver" | "office"; canFollowup: boolean }
+): Alert[] {
+  const now = opts.now.getTime();
+  const windowMs = INCIDENT_WINDOW_DAYS * 24 * HOUR_MS;
+  const out: Alert[] = [];
+  for (const r of rows) {
+    if (r.status === "draft") continue;
+    const ref = r.reference_code;
+    const reg = r.registration ? ` (${r.registration})` : "";
+    const href = opts.role === "driver" ? `/driver/incidents/${r.id}` : `/incidents/${r.id}`;
+    if (opts.role === "office" && now - Date.parse(r.created_at) <= windowMs) {
+      out.push({
+        key: `incident:reported:${r.id}`,
+        severity: "recent",
+        tag: "New",
+        title: `Incident ${ref} reported${reg}`,
+        body: `Reported ${sastStamp(r.created_at)} SAST`,
+        href,
+        order: -Date.parse(r.created_at),
+      });
+    }
+    if (!r.police_reported && r.status !== "no_claim" && r.status !== "closed") {
+      const legal = Date.parse(r.police_legal_deadline_at);
+      const nudge = Date.parse(r.police_nudge_deadline_at);
+      if (now > legal) {
+        out.push({
+          key: `incident:police_overdue:${r.id}`,
+          severity: "overdue",
+          tag: "Overdue",
+          title: `Police report overdue — ${ref}`,
+          body: `Legal deadline was ${sastStamp(r.police_legal_deadline_at)} SAST`,
+          href,
+          order: (legal - now) / HOUR_MS,
+        });
+      } else if (nudge - now <= 24 * HOUR_MS || legal - now <= 24 * HOUR_MS) {
+        out.push({
+          key: `incident:police_soon:${r.id}`,
+          severity: "soon",
+          tag: "Due soon",
+          title: `Police report due soon — ${ref}`,
+          body: `Legal deadline ${sastStamp(r.police_legal_deadline_at)} SAST. Report within 24 hours.`,
+          href,
+          order: (legal - now) / HOUR_MS,
+        });
+      }
+    }
+    if (opts.role === "office" && opts.canFollowup && FOLLOWUP_STATUS_LABEL[r.status] && now - Date.parse(r.updated_at) <= windowMs) {
+      out.push({
+        key: `incident:followup:${r.id}:${r.status}`,
+        severity: "recent",
+        tag: "Updated",
+        title: `Incident ${ref} follow-up: ${FOLLOWUP_STATUS_LABEL[r.status]}`,
+        body: `Updated ${sastStamp(r.updated_at)} SAST`,
+        href,
+        order: -Date.parse(r.updated_at),
+      });
+    }
+  }
+  return out;
+}

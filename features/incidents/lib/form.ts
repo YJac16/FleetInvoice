@@ -418,3 +418,8 @@ export function pickIncidentTrip(trips: TripLike[], todayIso: string, now: Date 
     nextTripVehicleId: activeVehicle(upcoming),
   };
 }
+
+/** Vehicle priority: in-progress trip, then standing assignment, then next trip today. Order-independent of query timing. */
+export function resolveIncidentVehicle(p: { activeVehicleId: string; assignedVehicleId: string; nextTripVehicleId: string }): string {
+  return p.activeVehicleId || p.assignedVehicleId || p.nextTripVehicleId || "";
+}

@@ -10,6 +10,7 @@ import {
   complianceAlerts,
   driverTripResultAlerts,
   inboxAlerts,
+  incidentAlerts,
   invoiceAlerts,
   isUnread,
   loadRead,
@@ -34,6 +35,8 @@ import {
   listMyReads,
   upsertMyReads,
 } from "@/services/notification-preferences.service";
+import { listIncidentsForAlerts } from "@/services/incidents.service";
+import { incidentAccess } from "@/lib/incidents/access";
 import { listMyAdminNotifications, markAdminNotificationRead } from "@/services/admin-notifications.service";
 import { listMyDriverSubmissions, listPendingDriverSubmissions } from "@/services/driver-submitted-trips.service";
 
@@ -97,6 +100,14 @@ export function useAlerts() {
     ...opts,
   });
 
+  const incidentView = isDriver || isPlatformOwner || activeRole === "organisation_admin" || activeRole === "manager" || activeRole === "dispatcher";
+  const incidents = useQuery({
+    queryKey: ["alerts", "incidents", org, isDriver],
+    queryFn: () => listIncidentsForAlerts(orgId!),
+    enabled: on && incidentView,
+    ...opts,
+  });
+
   const userId = profile?.id ?? null;
   const storageKey = userId && orgId ? readStorageKey(userId, orgId) : null;
   const [read, setRead] = useState<Set<string>>(() => new Set());
@@ -157,6 +168,10 @@ export function useAlerts() {
       list.push(...inboxAlerts("driver", driverInbox.data).filter((a) => !/\bR\s?\d/.test(`${a.title} ${a.body}`)));
     }
     if (mySubmissions.data) list.push(...driverTripResultAlerts(mySubmissions.data, now));
+    if (incidents.data) {
+      const canFollowup = incidentAccess(activeRole, isPlatformOwner, canModule).followup;
+      list.push(...incidentAlerts(incidents.data, { now, role: isDriver ? "driver" : "office", canFollowup }));
+    }
     const allowed = new Set(typesForRole(activeRole, isPlatformOwner).map((t) => t.id));
     const u = prefs.data ?? [];
     const o = orgDefaults.data ?? [];
@@ -167,7 +182,7 @@ export function useAlerts() {
         return allowed.has(type) && resolveChannels(type, u, o).inApp;
       })
     );
-  }, [prefs.data, orgDefaults.data, activeRole, isPlatformOwner, compliance.data, server.data, pending.data, invoices.data, adminInbox.data, driverInbox.data, mySubmissions.data, isDriver]);
+  }, [prefs.data, orgDefaults.data, activeRole, isPlatformOwner, compliance.data, server.data, pending.data, invoices.data, adminInbox.data, driverInbox.data, mySubmissions.data, incidents.data, isDriver, canModule]);
 
   const readMutation = useMutation({
     mutationFn: async (a: Alert) => {
@@ -204,7 +219,7 @@ export function useAlerts() {
   );
 
   const unreadAlerts = alerts.filter((a) => isUnread(a, read));
-  const loading = [compliance, server, pending, invoices, adminInbox, driverInbox, mySubmissions].some(
+  const loading = [compliance, server, pending, invoices, adminInbox, driverInbox, mySubmissions, incidents].some(
     (q) => q.isLoading
   );
   return {
