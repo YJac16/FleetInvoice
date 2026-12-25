@@ -42,11 +42,11 @@ afterEach(cleanup);
 describe("desktop sidebar collapse", () => {
   it("collapses, remembers it in localStorage, and restores on mount", () => {
     const { unmount } = render(<AppSidebar rail />);
-    expect(screen.getByLabelText("Filter pages")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Fleet" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY)).toBe("1");
-    expect(screen.queryByLabelText("Filter pages")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Fleet" })).toBeNull();
     // Icon-only links keep an accessible name.
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeTruthy();
     unmount();
@@ -61,7 +61,7 @@ describe("desktop sidebar collapse", () => {
     window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, "1");
     render(<AppSidebar />);
     expect(screen.queryByRole("button", { name: /sidebar/i })).toBeNull();
-    expect(screen.getByLabelText("Filter pages")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Fleet" })).toBeTruthy();
   });
 });
 

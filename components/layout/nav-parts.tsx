@@ -1,22 +1,13 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type RefObject,
-} from "react";
+import { useMemo } from "react";
 
 import { useOrg } from "@/components/layout/org-context";
 import { usePreservedRangeHref } from "@/hooks/use-preserved-range-href";
 import { isHiddenRoute } from "@/lib/hidden-routes";
 import {
-  buildPins,
   buildSections,
-  isLit,
   resolveActive,
   type NavBadge,
   type NavBadgeMap,
@@ -25,70 +16,37 @@ import {
 import { MAIN_NAV, SECONDARY_NAV, type NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-/** Brand tokens for the new nav (Geist sans only, no serif). */
+/** One navy for the whole nav, in light and dark mode alike. */
 export const NAVY = "#0b1f3b";
 
 /**
  * Same visibility checks the sidebar always used (hidden route, permission,
  * module). Nothing here widens what a role can see.
  */
-export function useVisibleNav(pathname: string, filter = "") {
+export function useVisibleNav(pathname: string) {
   const { can, canModule, isPlatformOwner } = useOrg();
-  const query = filter.trim().toLowerCase();
 
   return useMemo(() => {
     const visible = (item: NavItem) =>
       !isHiddenRoute(item.href, { isPlatformOwner }) &&
       can(item.permission) &&
       canModule(item.module);
-    const primary = MAIN_NAV.filter(visible);
+    const sections = buildSections(MAIN_NAV.filter(visible));
     const settings = SECONDARY_NAV.filter(visible);
-    const sections = buildSections(primary);
-    const pins = buildPins(primary);
-    const active = resolveActive(
-      pathname,
-      sections,
-      pins,
-      settings.map((s) => s.href)
-    );
-    const matches = (i: NavItem) => !query || i.title.toLowerCase().includes(query);
-    return {
-      sections,
-      pins,
-      settings,
-      active,
-      query,
-      filteredSections: sections
-        .map((s) => ({ ...s, items: s.items.filter(matches) }))
-        .filter((s) => s.items.length > 0),
-      filteredPins: pins.filter(matches),
-      filteredSettings: settings.filter(matches),
-    };
-  }, [can, canModule, isPlatformOwner, pathname, query]);
+    const active = resolveActive(pathname, sections, settings.map((s) => s.href));
+    return { sections, settings, active };
+  }, [can, canModule, isPlatformOwner, pathname]);
 }
 
 export type ActiveInfo = ReturnType<typeof useVisibleNav>["active"];
 
-export function isRowLit(href: string, active: ActiveInfo) {
-  return isLit("row", { href }, active);
-}
-export function isPinLit(href: string, active: ActiveInfo) {
-  return isLit("pin", { href }, active);
-}
-export function isSectionLit(section: NavSection, active: ActiveInfo) {
-  return isLit("section", { sectionId: section.id }, active);
-}
-
-/** Screen-reader label always accompanies a visible count/dot. */
-export function CountBadge({ badge, className }: { badge: NavBadge; className?: string }) {
+/** Count badge for a row. The visible number is hidden from screen readers; the label is read instead. */
+export function CountBadge({ badge }: { badge: NavBadge }) {
   return (
     <>
       <span
         aria-hidden
-        className={cn(
-          "ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-[#ffb020] px-1.5 text-[11px] font-bold text-[#0b1f3b]",
-          className
-        )}
+        className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-[#ffb020] px-1.5 text-[11px] font-bold text-[#0b1f3b]"
       >
         {badge.count}
       </span>
@@ -97,33 +55,41 @@ export function CountBadge({ badge, className }: { badge: NavBadge; className?: 
   );
 }
 
-export function AttentionDot({ badge }: { badge: NavBadge }) {
+export function AttentionDot({ label }: { label: string }) {
   return (
     <>
       <span
         aria-hidden
-        className="absolute top-1 right-3 size-[9px] rounded-full bg-[#ffb020] ring-2 ring-[#0b1f3b]"
+        className="absolute top-1.5 right-1.5 size-2 rounded-full bg-[#ffb020] ring-2 ring-[#0b1f3b]"
       />
-      <span className="sr-only">, {badge.label}</span>
+      <span className="sr-only">, {label}</span>
     </>
   );
 }
 
-/** A page row used in the white panel, the flyout and the mobile list. */
-export function PageRow({
+const ROW_BASE =
+  "relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm outline-none motion-safe:transition-colors motion-safe:duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white";
+
+/** Soft tint + 3px accent bar, never a solid fill. */
+export function rowClass(active: boolean) {
+  return cn(
+    ROW_BASE,
+    active
+      ? "bg-[rgba(0,109,255,.22)] font-medium text-white before:absolute before:inset-y-2 before:-left-2 before:w-[3px] before:rounded-r-[3px] before:bg-[#006dff] before:content-['']"
+      : "text-[#dbe4f0] hover:bg-[#16304f]"
+  );
+}
+
+export function NavRow({
   item,
-  lit,
-  current,
+  active,
   badge,
   onNavigate,
-  className,
 }: {
   item: NavItem;
-  lit: boolean;
-  current: boolean;
+  active: boolean;
   badge?: NavBadge;
   onNavigate?: () => void;
-  className?: string;
 }) {
   const rangeHref = usePreservedRangeHref();
   const Icon = item.icon;
@@ -131,16 +97,8 @@ export function PageRow({
     <Link
       href={rangeHref(item.href)}
       onClick={onNavigate}
-      aria-current={current ? "page" : undefined}
-      data-lit={lit ? "true" : undefined}
-      className={cn(
-        "relative flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-sm outline-none motion-safe:transition-colors motion-safe:duration-150 motion-reduce:transition-none",
-        "focus-visible:ring-2 focus-visible:ring-[#006dff] focus-visible:ring-inset",
-        lit
-          ? "bg-[#e6f0ff] font-semibold text-[#0050c8] before:absolute before:inset-y-2 before:-left-2 before:w-[3px] before:rounded-r-[3px] before:bg-[#006dff] before:content-['']"
-          : "text-[#3d4d66] hover:bg-[#f1f5f9]",
-        className
-      )}
+      aria-current={active ? "page" : undefined}
+      className={rowClass(active)}
     >
       <Icon className="size-[18px] shrink-0" aria-hidden />
       <span className="min-w-0 truncate">{item.title}</span>
@@ -149,64 +107,46 @@ export function PageRow({
   );
 }
 
-export function GroupLabel({ children, id }: { children: React.ReactNode; id?: string }) {
+/** Icon + name rows grouped under small muted section labels. */
+export function NavGroups({
+  sections,
+  active,
+  badges,
+  onNavigate,
+  idPrefix,
+}: {
+  sections: readonly NavSection[];
+  active: ActiveInfo;
+  badges?: NavBadgeMap;
+  onNavigate?: () => void;
+  idPrefix: string;
+}) {
   return (
-    <h3
-      id={id}
-      className="px-3 pt-3.5 pb-1 text-[11px] font-semibold tracking-[0.06em] text-[#5a6b82] uppercase"
-    >
-      {children}
-    </h3>
+    <>
+      {sections.map((section) => (
+        <div
+          key={section.id}
+          role="group"
+          aria-labelledby={`${idPrefix}-${section.id}`}
+          className="pb-2"
+        >
+          <h3
+            id={`${idPrefix}-${section.id}`}
+            className="px-3 pt-3 pb-1 text-[11px] font-medium tracking-wide text-[#9fb3cc] uppercase"
+          >
+            {section.label}
+          </h3>
+          {section.items.map((item) => (
+            <NavRow
+              key={item.href}
+              item={item}
+              active={active.href === item.href}
+              badge={badges?.[item.href]}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </div>
+      ))}
+    </>
   );
-}
-
-/**
- * Tracks whether a scroll container can still scroll further down, so the
- * bottom fade + hint show only while there is more to see.
- */
-export function useCanScrollMore(ref: RefObject<HTMLElement | null>, deps: unknown[]) {
-  const [more, setMore] = useState(false);
-  const measure = useCallback(() => {
-    const el = ref.current;
-    if (!el) return;
-    setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
-  }, [ref]);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    measure();
-    el.addEventListener("scroll", measure, { passive: true });
-    window.addEventListener("resize", measure);
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    ro?.observe(el);
-    return () => {
-      el.removeEventListener("scroll", measure);
-      window.removeEventListener("resize", measure);
-      ro?.disconnect();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measure, ...deps]);
-
-  return more;
-}
-
-export function ScrollHint({ show }: { show: boolean }) {
-  if (!show) return null;
-  return (
-    <div
-      aria-hidden
-      data-scroll-hint=""
-      className="pointer-events-none absolute inset-x-0 bottom-0 flex h-[76px] items-end justify-center bg-gradient-to-b from-white/0 to-white to-60% pb-1.5"
-    >
-      <span className="flex items-center gap-1 text-[11px] font-semibold text-[#5a6b82]">
-        <ChevronDown className="size-3.5" />
-        Scroll for more pages
-      </span>
-    </div>
-  );
-}
-
-export function badgeFor(badges: NavBadgeMap | undefined, href: string) {
-  return badges?.[href];
 }

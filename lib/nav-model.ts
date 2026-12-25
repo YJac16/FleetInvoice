@@ -49,9 +49,6 @@ export const NAV_SECTIONS: readonly NavSectionDef[] = [
   { id: "system", label: "System", icon: CreditCard, groups: ["system"] },
 ];
 
-/** Pinned favourites (fixed for now; per-user pinning is a later step). */
-export const PINNED_HREFS: readonly string[] = ["/dashboard", "/trips", "/fuel", "/invoices"];
-
 export type NavSection = NavSectionDef & { items: NavItem[] };
 
 export type NavBadge = { count: number; label: string };
@@ -64,11 +61,6 @@ export function buildSections(visible: readonly NavItem[]): NavSection[] {
     ...section,
     items: section.groups.flatMap((g) => visible.filter((i) => i.group === g)),
   })).filter((s) => s.items.length > 0);
-}
-
-/** Pinned items the user can see, in pin order. Unseen pins are not rendered. */
-export function buildPins(visible: readonly NavItem[]): NavItem[] {
-  return PINNED_HREFS.flatMap((href) => visible.filter((i) => i.href === href));
 }
 
 /** Child routes (/trips/123) count as the page. Longest matching href wins. */
@@ -85,30 +77,9 @@ export function findActiveHref(
   return best;
 }
 
-export type HighlightKind = "pin" | "section" | "row";
-
-/**
- * ONE highlight per view. If the current page is pinned only its pin is lit
- * (its section button, Pinned-group row, group row and flyout row stay plain).
- * Otherwise its row and its section button are lit. Every link to the current
- * page still gets aria-current="page" (that is separate from this).
- */
-export function isLit(
-  kind: HighlightKind,
-  target: { href?: string; sectionId?: NavSectionId },
-  active: { href: string | null; sectionId: NavSectionId | null; pinned: boolean }
-): boolean {
-  if (!active.href) return false;
-  if (active.pinned) return kind === "pin" && target.href === active.href;
-  if (kind === "row") return target.href === active.href;
-  if (kind === "section") return target.sectionId === active.sectionId;
-  return false;
-}
-
 export function resolveActive(
   pathname: string,
   sections: readonly NavSection[],
-  pins: readonly NavItem[],
   extraHrefs: readonly string[] = []
 ) {
   const all = sections.flatMap((s) => s.items.map((i) => i.href));
@@ -117,6 +88,5 @@ export function resolveActive(
   return {
     href,
     sectionId: section?.id ?? null,
-    pinned: Boolean(href && pins.some((p) => p.href === href)),
   };
 }
