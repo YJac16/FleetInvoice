@@ -22,6 +22,7 @@ import {
   type ComplianceMissingRow,
   type ComplianceRenewalRow,
 } from "@/services/compliance.service";
+import { listMissingRequiredDocs } from "@/services/org-extras.service";
 import { formatDate } from "@/utils/format";
 import { queryKeys } from "@/utils/query";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,7 @@ const MISSING_LABELS: Record<string, string> = {
   missing_disc_expiry: "Missing licence disc expiry",
   missing_driver_assignment: "Active drivers without a vehicle",
   missing_vehicle_assignment: "Active vehicles without a driver",
+  missing_required_doc: "Missing required document",
 };
 
 type WindowFilter = 30 | 60 | 90;
@@ -79,8 +81,19 @@ export function CompliancePage() {
     enabled: Boolean(organisationId && canView),
   });
 
+  // Required-documents checklist (N4): [] unless feature_required_driver_docs is on, so nothing changes by default.
+  const requiredDocsQuery = useQuery({
+    queryKey: ["compliance-missing-required-docs", organisationId ?? "none"],
+    queryFn: () => listMissingRequiredDocs(organisationId!),
+    enabled: Boolean(organisationId && canView),
+    retry: false,
+  });
+
   const rows = useMemo(() => renewalsQuery.data ?? [], [renewalsQuery.data]);
-  const missing = missingQuery.data ?? [];
+  const missing = useMemo(
+    () => [...(missingQuery.data ?? []), ...(requiredDocsQuery.data ?? [])],
+    [missingQuery.data, requiredDocsQuery.data]
+  );
 
   const missingSummary = useMemo(() => {
     const drivers = new Set(
@@ -232,7 +245,7 @@ export function CompliancePage() {
                     </p>
                     <ul className="mt-1 space-y-1">
                       {items.slice(0, 8).map((item) => (
-                        <li key={`${category}-${item.entity_id}`}>
+                        <li key={`${category}-${item.entity_id}-${item.entity_name}`}>
                           {canManage ? (
                             <Link
                               href={item.link_path}

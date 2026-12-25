@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useTripPriceDraft } from "@/features/billing/lib/use-trip-price-draft";
+import { CustomFieldsPanel } from "@/features/settings/components/custom-fields-panel";
 import { TripAuditTimeline } from "@/features/trips/components/trip-audit-timeline";
 import { TripActorLine } from "@/features/trips/components/trip-actor-line";
 import { useOrg } from "@/components/layout/org-context";
@@ -431,6 +432,8 @@ export function EditWaybillDialog({
             ) : null}
           </div>
         </div>
+
+        {trip ? <CustomFieldsPanel organisationId={organisationId} entity="trip" entityId={trip.id} /> : null}
 
         {trip ? (
           <div className="space-y-2">

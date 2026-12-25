@@ -35,6 +35,7 @@ import { DashboardRoleDefaults } from "@/features/dashboard/components/dashboard
 import { NotificationPreferences } from "@/features/notifications/components/notification-preferences";
 import { InvoicesSection } from "@/features/settings/components/invoices-section";
 import { CompanyProfileCard, CurrentPlanCard, DriversCompletenessCard, VehiclesCompletenessCard } from "@/features/settings/components/org-profile-extras";
+import { CustomFieldsCard, RequiredDocsCard } from "@/features/settings/components/drivers-vehicles-extras";
 import { RoleModulesCard } from "@/features/settings/components/role-modules-card";
 import { RemindersCard, ServiceIntervalsCard } from "@/features/settings/components/reminders-maintenance";
 import { UsersPage } from "@/features/users/components/users-page";
@@ -188,6 +189,8 @@ function OrganisationSettings() {
           <CurrentPlanCard organisationId={organisationId} />
           <DriversCompletenessCard organisationId={organisationId} />
           <VehiclesCompletenessCard organisationId={organisationId} />
+          <RequiredDocsCard organisationId={organisationId} />
+          <CustomFieldsCard organisationId={organisationId} />
         </>
       </AdminQueryGate>
     </div>
