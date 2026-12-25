@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useRef, useState } from "react";
+import { useForm, type Control } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -21,19 +21,26 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { ProfilePage } from "@/features/profile/components/profile-page";
+import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 import {
   organisationSchema,
   type OrganisationValues,
 } from "@/features/organisations/schemas/organisation";
+import { canReadInvoiceBanking } from "@/features/settings/lib/org-settings-merge";
 import {
   invoicePrintSettingsFromOrganisation,
-  invoicePrintSettingsToOrganisationSettings,
+  invoicePrintSavePayload,
+  maskAccountNumber,
 } from "@/features/settings/lib/invoice-print-settings-form";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
 import {
-  getOrganisation,
-  updateOrganisation,
+  getOrganisationWithBanking,
+  updateInvoiceBanking,
+  updateInvoicePrint,
+  updateOrgProfile,
 } from "@/services/organisations.service";
 import {
   removeOrganisationLogo,
@@ -81,10 +88,39 @@ const EMPTY_INVOICE_PRINT: InvoicePrintFormValues = {
   driver_label: "",
 };
 
-export function SettingsPage() {
-  const { can, activeRole, isPlatformOwner } = useOrg();
+function AccountNumberField({
+  value,
+  editing,
+  onChange,
+  control,
+}: {
+  value: string;
+  editing: boolean;
+  onChange: () => void;
+  control: Control<InvoicePrintFormValues>;
+}) {
+  if (editing || !value.trim()) {
+    return <TextField control={control} name="account_number" label="Account number" />;
+  }
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="account-number-masked">Account number</Label>
+      <div className="flex items-center gap-2">
+        <output id="account-number-masked" className="flex h-11 min-w-0 flex-1 items-center rounded-lg border bg-muted/40 px-3 font-mono text-sm">
+          {maskAccountNumber(value)}
+        </output>
+        <Button type="button" variant="outline" className="min-h-11" onClick={onChange}>
+          Change
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function OrganisationSettings() {
+  const { activeRole, isPlatformOwner } = useOrg();
   const organisationId = useActiveOrgId();
-  const canManage = can("settings:manage");
+  const bankingAllowed = canReadInvoiceBanking(activeRole, isPlatformOwner);
   const isOrgAdmin = activeRole === "organisation_admin" || isPlatformOwner;
   const queryClient = useQueryClient();
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -93,7 +129,7 @@ export function SettingsPage() {
     queryKey: organisationId
       ? queryKeys.organisation(organisationId)
       : ["organisations", "none"],
-    queryFn: () => getOrganisation(organisationId!),
+    queryFn: () => getOrganisationWithBanking(organisationId!, bankingAllowed),
     enabled: Boolean(organisationId),
   });
 
@@ -119,13 +155,12 @@ export function SettingsPage() {
   }, [orgQuery.data, form, invoiceForm]);
 
   const previewValues = invoiceForm.watch();
+  const [editAccount, setEditAccount] = useState(false);
 
   const updateMutation = useMutation({
+    // Safe path (00118): organisation_admin may save the name; the slug is not editable here.
     mutationFn: (values: OrganisationValues) =>
-      updateOrganisation(organisationId!, {
-        name: values.name.trim(),
-        slug: values.slug?.trim() || undefined,
-      }),
+      updateOrgProfile(organisationId!, values.name.trim()),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: queryKeys.organisation(organisationId!),
@@ -140,16 +175,22 @@ export function SettingsPage() {
     mutationFn: async (values: InvoicePrintFormValues) => {
       const org = orgQuery.data;
       if (!org) throw new Error("Organisation not loaded");
-      const settings = invoicePrintSettingsToOrganisationSettings(
-        values,
+      const payload = invoicePrintSavePayload(values, org.settings ?? {});
+      await updateInvoicePrint(organisationId!, payload.invoicePrint, payload.supplier);
+      // Banking has its own table; only touch it when a banking field changed.
+      const before = invoicePrintSavePayload(
+        invoicePrintSettingsFromOrganisation(org),
         org.settings ?? {}
-      );
-      return updateOrganisation(organisationId!, { settings });
+      ).banking;
+      if (JSON.stringify(before) !== JSON.stringify(payload.banking)) {
+        await updateInvoiceBanking(organisationId!, payload.banking);
+      }
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: queryKeys.organisation(organisationId!),
       });
+      setEditAccount(false);
       toast.success("Invoice print settings saved");
     },
     onError: (error) => toast.error(getErrorMessage(error)),
@@ -180,25 +221,9 @@ export function SettingsPage() {
   if (!organisationId) {
     return (
       <div>
-        <PageHeader
-          title="Settings"
-          description="Organisation settings and preferences."
-        />
         <EmptyState
           title="Select an organisation"
           description="Choose an organisation from the switcher to edit settings."
-        />
-      </div>
-    );
-  }
-
-  if (!canManage) {
-    return (
-      <div>
-        <PageHeader title="Settings" />
-        <EmptyState
-          title="Access denied"
-          description="You do not have permission to manage organisation settings."
         />
       </div>
     );
@@ -208,11 +233,6 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        title="Settings"
-        description="Organisation profile, invoice letterhead, and banking details for print."
-      />
-
       <AdminQueryGate
         label="Loading settings"
         isLoading={orgQuery.isLoading}
@@ -230,7 +250,7 @@ export function SettingsPage() {
             <CardHeader>
               <CardTitle>Organisation</CardTitle>
               <CardDescription>
-                Name and slug for the active organisation.
+                Name of the active organisation.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -245,7 +265,6 @@ export function SettingsPage() {
                   name="name"
                   label="Organisation name"
                 />
-                <TextField control={form.control} name="slug" label="Slug" />
                 <BusyButton
                   type="submit"
                   pending={updateMutation.isPending}
@@ -403,10 +422,11 @@ export function SettingsPage() {
                       name="account_name"
                       label="Account name"
                     />
-                    <TextField
+                    <AccountNumberField
+                      value={previewValues.account_number}
+                      editing={editAccount}
+                      onChange={() => setEditAccount(true)}
                       control={invoiceForm.control}
-                      name="account_number"
-                      label="Account number"
                     />
                     <TextField
                       control={invoiceForm.control}
@@ -478,6 +498,57 @@ export function SettingsPage() {
           <ServiceLocationsSettings organisationId={organisationId} />
         </>
       </AdminQueryGate>
+    </div>
+  );
+}
+
+type SettingsTab = "organisation" | "account";
+
+/** Settings shell: Organisation (settings:manage only) and My account (every dashboard role). */
+export function SettingsPage() {
+  const { can } = useOrg();
+  const canManage = can("settings:manage");
+  const [picked, setPicked] = useState<SettingsTab | null>(null);
+  const tab: SettingsTab = canManage ? (picked ?? "organisation") : "account";
+  const tabs: { id: SettingsTab; label: string }[] = [
+    ...(canManage ? [{ id: "organisation" as const, label: "Organisation" }] : []),
+    { id: "account", label: "My account" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Settings"
+        description={
+          tab === "organisation"
+            ? "Organisation profile, invoice letterhead, and banking details for print."
+            : "Your personal details and sign-in."
+        }
+      />
+      {tabs.length > 1 ? (
+        <div role="tablist" aria-label="Settings sections" className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`settings-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls={`settings-panel-${t.id}`}
+              onClick={() => setPicked(t.id)}
+              className={cn(
+                "min-h-11 rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                tab === t.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div role="tabpanel" id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`}>
+        {tab === "organisation" ? <OrganisationSettings /> : <ProfilePage variant="ops" embedded />}
+      </div>
     </div>
   );
 }

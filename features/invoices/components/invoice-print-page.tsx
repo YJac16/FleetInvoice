@@ -7,6 +7,7 @@ import { AdminLoadError, AdminLoading } from "@/components/admin/admin-loading";
 import { useOrg } from "@/components/layout/org-context";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InvoicePrintView } from "@/features/invoices/components/invoice-print-view";
+import { canReadInvoiceBanking } from "@/features/settings/lib/org-settings-merge";
 import { resolveInvoicePrintSettings } from "@/features/invoices/lib/invoice-print-settings";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
 import { getCompany } from "@/services/companies.service";
@@ -15,7 +16,7 @@ import {
   getInvoice,
   listInvoiceLinesWithTrips,
 } from "@/services/invoices.service";
-import { getOrganisation } from "@/services/organisations.service";
+import { getOrganisationWithBanking } from "@/services/organisations.service";
 import { queryKeys } from "@/utils/query";
 
 export function InvoicePrintPage({
@@ -37,16 +38,17 @@ export function InvoicePrintPage({
   /** Company portal: do not print driver name or vehicle registration. */
   omitDriverAndVehicle?: boolean;
 }) {
-  const { can } = useOrg();
+  const { can, activeRole, isPlatformOwner } = useOrg();
+  const bankingAllowed = canReadInvoiceBanking(activeRole, isPlatformOwner);
   const organisationId = useActiveOrgId();
   const canView = can("invoices:view");
   const canSendEmail = can("invoices:manage");
 
   const orgQuery = useQuery({
     queryKey: organisationId
-      ? ["organisation", organisationId]
+      ? ["organisation", organisationId, "print", bankingAllowed]
       : ["organisation", "none"],
-    queryFn: () => getOrganisation(organisationId!),
+    queryFn: () => getOrganisationWithBanking(organisationId!, bankingAllowed),
     enabled: Boolean(organisationId) && canView,
   });
 

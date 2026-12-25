@@ -43,6 +43,8 @@ type ProfileValues = z.infer<typeof profileSchema>;
 
 type ProfilePageProps = {
   variant?: "ops" | "employee" | "driver";
+  /** Inside another page (Settings > My account): no page header. */
+  embedded?: boolean;
 };
 
 function initials(name: string | null | undefined, email: string | null) {
@@ -57,7 +59,7 @@ function initials(name: string | null | undefined, email: string | null) {
   return (email?.[0] ?? "U").toUpperCase();
 }
 
-export function ProfilePage({ variant = "ops" }: ProfilePageProps) {
+export function ProfilePage({ variant = "ops", embedded = false }: ProfilePageProps) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const organisationId = useActiveOrgId();
@@ -150,7 +152,7 @@ export function ProfilePage({ variant = "ops" }: ProfilePageProps) {
 
   return (
     <div>
-      <PageHeader
+      {embedded ? null : <PageHeader
         title="Profile"
         description={
           variant === "employee"
@@ -159,7 +161,7 @@ export function ProfilePage({ variant = "ops" }: ProfilePageProps) {
               ? "Update your photo and phone number."
               : "Update your personal details."
         }
-      />
+      />}
 
       {profileQuery.isLoading ? (
         variant === "ops" ? (
@@ -259,14 +261,13 @@ export function ProfilePage({ variant = "ops" }: ProfilePageProps) {
           </form>
 
           <p className="text-sm text-muted-foreground">
-            To change your password, use{" "}
             <Link
               href="/forgot-password"
-              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 items-center underline underline-offset-4"
             >
-              forgot password
-            </Link>
-            .
+              Change password
+            </Link>{" "}
+            (we email you a reset link).
           </p>
 
           <NotificationSection mode="user" />

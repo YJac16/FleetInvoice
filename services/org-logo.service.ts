@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
-import { updateOrganisation } from "@/services/organisations.service";
+import { updateOrgLogo } from "@/services/organisations.service";
 
 export const ORG_LOGOS_BUCKET = "org-logos";
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
@@ -50,7 +50,7 @@ export async function uploadOrganisationLogo(
     .getPublicUrl(storagePath);
   const url = `${data.publicUrl}?v=${Date.now()}`;
 
-  await updateOrganisation(organisationId, { logo_url: url });
+  await updateOrgLogo(organisationId, url);
   return url;
 }
 
@@ -71,5 +71,5 @@ export async function removeOrganisationLogo(
     if (removeError) throw removeError;
   }
 
-  await updateOrganisation(organisationId, { logo_url: null });
+  await updateOrgLogo(organisationId, null);
 }

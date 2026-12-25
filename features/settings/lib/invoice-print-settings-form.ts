@@ -158,3 +158,42 @@ export function invoicePrintSettingsToOrganisationSettings(
 
   return next;
 }
+
+export type InvoicePrintSavePayload = {
+  /** FULL invoice_print object, without any banking (settings_update_invoice_print ignores banking keys). */
+  invoicePrint: Record<string, unknown>;
+  supplier: Record<string, unknown>;
+  /** Org-default banking block; an empty object clears it (settings_update_invoice_banking). */
+  banking: Record<string, unknown>;
+};
+
+/** Split the form into the three safe-path RPC payloads (00118). */
+export function invoicePrintSavePayload(
+  values: InvoicePrintSettingsFormValues,
+  existingSettings: Record<string, unknown> = {}
+): InvoicePrintSavePayload {
+  const next = invoicePrintSettingsToOrganisationSettings(values, existingSettings);
+  const print = isRecord(next.invoice_print) ? { ...next.invoice_print } : {};
+  const banking = isRecord(print.banking) ? { ...print.banking } : {};
+  delete print.banking;
+  if (isRecord(print.owners)) {
+    print.owners = Object.fromEntries(
+      Object.entries(print.owners).map(([tag, block]) => {
+        if (!isRecord(block)) return [tag, block];
+        const rest = { ...block };
+        delete rest.banking;
+        return [tag, rest];
+      })
+    );
+  }
+  const invoice = isRecord(next.invoice) ? next.invoice : {};
+  const supplier = isRecord(invoice.supplier) ? { ...invoice.supplier } : {};
+  return { invoicePrint: print, supplier, banking };
+}
+
+/** "**** 1234": never show more than the last 4 characters. */
+export function maskAccountNumber(value: string): string {
+  const v = value.trim();
+  if (!v) return "";
+  return `**** ${v.slice(-4)}`;
+}

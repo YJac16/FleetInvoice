@@ -20,7 +20,7 @@ vi.mock("@/features/invoices/components/invoice-print-view", () => ({
   InvoicePrintView: (props: unknown) => printView(props),
 }));
 vi.mock("@/services/organisations.service", () => ({
-  getOrganisation: vi.fn(async () => ({
+  getOrganisationWithBanking: vi.fn(async () => ({
     id: "org-1",
     name: "Demo Fadia Org",
     settings: {

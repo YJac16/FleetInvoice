@@ -8,6 +8,7 @@ import { parseEmailList, validateEmailList } from "@/lib/notifications/email-add
 import { buildInvoiceEmailContent } from "@/lib/notifications/invoice-email";
 import { buildInvoicePrintUrl } from "@/lib/notifications/invoice-print-link";
 import { sendResendEmail } from "@/lib/notifications/resend-server";
+import { mergeOrgSettings } from "@/features/settings/lib/org-settings-merge";
 import { resolveInvoicePrintSettings } from "@/features/invoices/lib/invoice-print-settings";
 import {
   fetchDriverInvoicePrintOverride,
@@ -110,6 +111,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: orgError.message }, { status: 500 });
   }
 
+  // Banking now lives in org_invoice_banking (00118). assertInvoiceManageAccess above
+  // already limits this route to platform owner / organisation_admin / manager, the same
+  // callers settings_get_org_settings serves. NULL or an error means no bank details.
+  const { data: rpcSettings, error: rpcError } = await supabase.rpc(
+    "settings_get_org_settings",
+    { p_organisation_id: organisationId }
+  );
+  const orgSettings = mergeOrgSettings(
+    organisation?.settings,
+    rpcError ? null : rpcSettings
+  );
+
   // Never fall back to org banking when the override cannot be read.
   let driverOverride: Awaited<
     ReturnType<typeof fetchDriverInvoicePrintOverride>
@@ -134,7 +147,7 @@ export async function POST(request: Request) {
   const printSettings = resolveInvoicePrintSettings(
     {
       name: organisation?.name ?? "WorkOps",
-      settings: (organisation?.settings as Record<string, unknown>) ?? {},
+      settings: orgSettings,
     },
     driverOverride
   );
