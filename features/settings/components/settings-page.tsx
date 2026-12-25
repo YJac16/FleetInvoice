@@ -38,6 +38,7 @@ import { CompanyProfileCard, CurrentPlanCard, DriversCompletenessCard, VehiclesC
 import { CustomFieldsCard, RequiredDocsCard } from "@/features/settings/components/drivers-vehicles-extras";
 import { TripRulesCard, WorkshopsCard } from "@/features/settings/components/trips-maintenance-extras";
 import { InsightsBrandingCard } from "@/features/settings/components/insights-branding-extras";
+import { PricingExtrasCard } from "@/features/settings/components/pricing-extras";
 import { RoleModulesCard } from "@/features/settings/components/role-modules-card";
 import { RemindersCard, ServiceIntervalsCard } from "@/features/settings/components/reminders-maintenance";
 import { UsersPage } from "@/features/users/components/users-page";
@@ -195,6 +196,7 @@ function OrganisationSettings() {
           <CustomFieldsCard organisationId={organisationId} />
           <TripRulesCard organisationId={organisationId} />
           <InsightsBrandingCard organisationId={organisationId} />
+          <PricingExtrasCard organisationId={organisationId} />
           {isPlatformOwner || canModule("maintenance") ? <WorkshopsCard organisationId={organisationId} /> : null}
         </>
       </AdminQueryGate>

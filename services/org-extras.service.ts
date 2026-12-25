@@ -316,3 +316,22 @@ export async function getInvoiceIncome(organisationId: string, from: string, toE
   if (error) return null;
   return ((data ?? []) as { total: number | string | null }[]).reduce((sum, r) => sum + (Number(r.total) || 0), 0);
 }
+
+/* ---------- S13: pricing extras, read-only ---------- */
+
+export type PricingExtrasState = { flagOn: boolean; fuelBasis: string };
+
+/**
+ * Reads only the two org_settings columns shown in the read-only pricing section. It never reads or
+ * writes any pricing table, and nothing here can change a price.
+ */
+export async function getPricingExtrasState(organisationId: string): Promise<PricingExtrasState> {
+  const { data, error } = await createClient()
+    .from("org_settings")
+    .select("feature_pricing_settings, fuel_price_basis")
+    .eq("organisation_id", organisationId)
+    .maybeSingle();
+  if (error) throw error;
+  const r = (data ?? {}) as { feature_pricing_settings?: boolean; fuel_price_basis?: string | null };
+  return { flagOn: r.feature_pricing_settings === true, fuelBasis: r.fuel_price_basis || "slip" };
+}
