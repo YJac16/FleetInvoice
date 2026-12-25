@@ -1,3 +1,4 @@
+import { formatIsoDateDisplay } from "@/lib/date-range/calendar-text";
 import { PageHeader } from "@/components/shared/page-header";
 import { IntervalEditor } from "@/features/maintenance/components/interval-editor";
 import { MaintenanceTabs } from "@/features/maintenance/components/maintenance-tabs";
@@ -52,7 +53,7 @@ export default async function MaintenanceDuePage() {
               <dl className="grid grid-cols-2 gap-2 text-sm tabular-nums sm:grid-cols-4">
                 <div>
                   <dt className="text-xs text-muted-foreground">Due date</dt>
-                  <dd>{r.dueDate ?? "—"}{r.dueDate ? EST : null}</dd>
+                  <dd>{r.dueDate ? formatIsoDateDisplay(r.dueDate) : "—"}{r.dueDate ? EST : null}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Due at</dt>
@@ -60,7 +61,7 @@ export default async function MaintenanceDuePage() {
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Last done</dt>
-                  <dd>{r.last_bill_date}</dd>
+                  <dd>{formatIsoDateDisplay(r.last_bill_date)}</dd>
                 </div>
                 {ctx.isAdmin ? (
                   <div>

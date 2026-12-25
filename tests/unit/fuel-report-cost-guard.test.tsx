@@ -198,7 +198,7 @@ describe("FuelFillupsPage", () => {
     await waitFor(() => expect(screen.getAllByText("Van One").length).toBeGreaterThan(0));
     expect(vi.mocked(listFuelFillups)).toHaveBeenCalledWith("org-1", { includeAmounts: true });
     expect(screen.getByText("Amount")).toBeInTheDocument();
-    expect(screen.getByText("ZAR 1000.00")).toBeInTheDocument();
+    expect(screen.getByText("R1,000.00")).toBeInTheDocument();
   });
 
   it.each(["manager", "organisation_admin"] as const)("%s: needs-price fill shows a badge and count, not R0", async (r) => {
@@ -212,7 +212,7 @@ describe("FuelFillupsPage", () => {
     expect(screen.getAllByText("Needs price").length).toBeGreaterThan(0);
     expect(screen.getByTestId("needs-price-count")).toHaveTextContent("Needs price: 1");
     expect(screen.getByText("Priced total: 1000.00")).toBeInTheDocument();
-    expect(screen.queryByText("ZAR 0.00")).not.toBeInTheDocument();
+    expect(screen.queryByText("R0.00")).not.toBeInTheDocument();
     // The fuel rate table and its panels were deferred (GoOps v2 fuel simplification).
     expect(screen.queryByTestId("fuel-prices-panel")).not.toBeInTheDocument();
     expect(screen.queryByTestId("vehicle-fuel-history")).not.toBeInTheDocument();

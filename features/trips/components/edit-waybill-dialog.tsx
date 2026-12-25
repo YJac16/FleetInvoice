@@ -1,5 +1,6 @@
 "use client";
 
+import { IsoDateInput } from "@/components/shared/sast-date-input";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
@@ -287,7 +288,7 @@ export function EditWaybillDialog({
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="edit-date">Date</Label>
-            <Input id="edit-date" type="date" {...form.register("date")} />
+            <IsoDateInput id="edit-date" value={form.watch("date") ?? ""} onChange={(v) => form.setValue("date", v, { shouldValidate: true, shouldDirty: true })} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="edit-time">Time</Label>

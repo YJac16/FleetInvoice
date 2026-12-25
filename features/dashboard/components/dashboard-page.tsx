@@ -25,7 +25,6 @@ import { RangeQueryBody } from "@/components/shared/range-query-body";
 import { primaryRouteQueryMeta } from "@/lib/react-query/primary-route-meta";
 import { formatRangeLabel } from "@/lib/date-range/sast-range";
 import { StatCard } from "@/components/shared/stat-card";
-import { Button } from "@/components/ui/button";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
 import {
   MAIN_NAV,
@@ -225,9 +224,7 @@ export function DashboardPage({
       ) : null}
 
       {maintenanceDue && can("maintenance:view") && canModule("maintenance") ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <MaintenanceDueCard data={maintenanceDue} />
-        </div>
+        <MaintenanceDueCard data={maintenanceDue} />
       ) : null}
 
       {quickLinks.length ? (
@@ -240,19 +237,6 @@ export function DashboardPage({
           options={quickLinks.map((l) => ({ value: l.href, label: l.label }))}
           onChange={(href) => router.push(href)}
         />
-        <div className="hidden flex-wrap gap-2 pb-1 lg:flex">
-          {quickLinks.map((link) => (
-            <Button
-              key={link.href}
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              render={<Link href={link.href} />}
-            >
-              {link.label}
-            </Button>
-          ))}
-        </div>
         </>
       ) : null}
 

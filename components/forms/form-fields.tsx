@@ -1,5 +1,6 @@
 "use client";
 
+import { SastDateField } from "@/components/shared/sast-date-input";
 import { Eye, EyeOff } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import {
@@ -74,6 +75,11 @@ export function TextField<T extends FieldValues>({
   const inputId = useId();
   const [revealed, setRevealed] = useState(false);
   const inputType = revealable ? (revealed ? "text" : "password") : type;
+
+  // Dates show DD/MM/YYYY whatever the browser locale; the form value stays ISO.
+  if (type === "date") {
+    return <SastDateField control={control} name={name} label={label} />;
+  }
 
   return (
     <Controller

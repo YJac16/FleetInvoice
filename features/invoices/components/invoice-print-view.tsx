@@ -306,7 +306,7 @@ export function InvoicePrintView({
             rows.map((row) => (
               <div
                 key={row.lineNumber}
-                className="rounded-lg border border-black/15 p-3 text-sm leading-snug"
+                className="min-w-0 rounded-lg border border-black/15 p-3 text-sm leading-snug"
               >
                 <div className="flex items-start justify-between gap-3">
                   <p className="font-medium tabular-nums">#{row.lineNumber}</p>
@@ -314,13 +314,18 @@ export function InvoicePrintView({
                     {row.amount}
                   </p>
                 </div>
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs uppercase tracking-wide text-muted-foreground">
-                  <span>{row.date}</span>
-                  <span>{row.time}</span>
-                  <span>PAX {row.pax}</span>
-                </div>
-                <p className="mt-2 font-medium">{row.company}</p>
-                <p className="mt-1">{row.area}</p>
+                <dl className="mt-2 grid grid-cols-[4.25rem_minmax(0,1fr)] gap-x-3 gap-y-1">
+                  <dt className="text-xs text-muted-foreground">Date</dt>
+                  <dd className="min-w-0 tabular-nums">{row.date}</dd>
+                  <dt className="text-xs text-muted-foreground">Time</dt>
+                  <dd className="min-w-0 tabular-nums">{row.time}</dd>
+                  <dt className="text-xs text-muted-foreground">Company</dt>
+                  <dd className="min-w-0 break-words font-medium">{row.company}</dd>
+                  <dt className="text-xs text-muted-foreground">Pax</dt>
+                  <dd className="min-w-0 tabular-nums">{row.pax}</dd>
+                  <dt className="text-xs text-muted-foreground">Area</dt>
+                  <dd className="min-w-0 break-words">{row.area}</dd>
+                </dl>
               </div>
             ))
           )}

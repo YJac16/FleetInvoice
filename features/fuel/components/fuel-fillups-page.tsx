@@ -1,5 +1,6 @@
 "use client";
 
+import { formatMoney } from "@/lib/money";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -55,7 +56,7 @@ function emptyToNull(value: string | undefined): string | null {
 export function fuelSavedMessage(row: FuelFillup, showPrice: boolean): string {
   if (!showPrice) return "Fuel fill-up logged";
   if (row.price_status === "priced" && row.total_amount != null) {
-    return `Fuel fill-up logged · locked at ${row.currency ?? "ZAR"} ${Number(row.total_amount).toFixed(2)}`;
+    return `Fuel fill-up logged · locked at ${formatMoney(row.total_amount, row.currency)}`;
   }
   if (row.price_status === "needs_price") {
     return "Fuel fill-up logged · Needs price (enter the slip amount at review)";
@@ -252,7 +253,7 @@ export function FuelFillupsPage({
                 needsPrice(row.original) ? (
                   <Badge variant="destructive">Needs price</Badge>
                 ) : row.original.total_amount != null ? (
-                  `${row.original.currency ?? ""} ${Number(row.original.total_amount).toFixed(2)}`.trim()
+                  formatMoney(row.original.total_amount, row.original.currency)
                 ) : (
                   "—"
                 ),

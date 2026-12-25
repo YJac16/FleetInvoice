@@ -79,7 +79,7 @@ describe("driver fuel UI has no unit price", () => {
 
   it("after save: finance sees locked amount or Needs price; others see neither", () => {
     const base = { currency: "ZAR" } as FuelFillup;
-    expect(fuelSavedMessage({ ...base, price_status: "priced", total_amount: 244.44 }, true)).toMatch(/locked at ZAR 244\.44/);
+    expect(fuelSavedMessage({ ...base, price_status: "priced", total_amount: 244.44 }, true)).toMatch(/locked at R244\.44/);
     expect(fuelSavedMessage({ ...base, price_status: "needs_price", total_amount: null }, true)).toMatch(/Needs price/);
     expect(fuelSavedMessage({ ...base, price_status: "priced", total_amount: 244.44 }, false)).toBe("Fuel fill-up logged");
   });

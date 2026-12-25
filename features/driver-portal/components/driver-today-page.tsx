@@ -296,16 +296,13 @@ export function DriverTodayPage() {
             <p className="text-sm font-medium text-foreground">
               No trips assigned
             </p>
-            <p className="text-xs text-muted-foreground">
-              Not driving today? Tap below.
-            </p>
             <Button
               variant="outline"
               size="sm"
               disabled={noTripMutation.isPending}
               onClick={() => noTripMutation.mutate()}
             >
-              {noTripMutation.isPending ? "Saving…" : "No trip today"}
+              {noTripMutation.isPending ? "Saving…" : "Not driving today"}
             </Button>
           </div>
         ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatMoney } from "@/lib/money";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Tags } from "lucide-react";
@@ -175,7 +176,7 @@ export function RateCardsPage() {
         id: "amount",
         header: "Amount",
         cell: ({ row }) =>
-          `${row.original.currency} ${row.original.unit_amount}`,
+          formatMoney(row.original.unit_amount, row.original.currency),
       },
       {
         id: "effective",

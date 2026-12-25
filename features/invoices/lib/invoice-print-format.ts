@@ -80,14 +80,7 @@ export function formatInvoiceTime(value: string | null | undefined): string {
   return `${h}h${String(m).padStart(2, "0")}`;
 }
 
-/** R300.00 / R3,300.00 — dot decimals like the shuttle invoice PDF */
-export function formatZarAmount(amount: number | string): string {
-  const n = typeof amount === "string" ? Number(amount) : amount;
-  if (!Number.isFinite(n)) return "R—";
-  const [whole, fraction = "00"] = n.toFixed(2).split(".");
-  const groupedWhole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `R${groupedWhole}.${fraction}`;
-}
+export { formatZarAmount } from "@/lib/money";
 
 export function formatInvoicePeriod(
   start: string | null | undefined,

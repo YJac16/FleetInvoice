@@ -73,11 +73,11 @@ describe("BillsExportDialog", () => {
     openDialog();
     const from = screen.getByLabelText("From") as HTMLInputElement;
     const to = screen.getByLabelText("To") as HTMLInputElement;
-    expect(from.value).toMatch(/^\d{4}-\d{2}-01$/);
-    expect(to.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(from.value).toMatch(/^01\/\d{2}\/\d{4}$/);
+    expect(to.value).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
 
-    fireEvent.change(from, { target: { value: "2026-11-01" } });
-    fireEvent.change(to, { target: { value: "2026-11-23" } });
+    fireEvent.change(from, { target: { value: "01/11/2026" } });
+    fireEvent.change(to, { target: { value: "23/11/2026" } });
     fireEvent.change(screen.getByLabelText("Vehicle"), { target: { value: VEHICLE } });
     fireEvent.change(screen.getByLabelText("Supplier"), { target: { value: SUPPLIER } });
     fireEvent.click(screen.getByRole("button", { name: /download csv/i }));

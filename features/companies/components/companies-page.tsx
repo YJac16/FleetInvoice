@@ -1,5 +1,6 @@
 "use client";
 
+import { formatMoney } from "@/lib/money";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useQuery } from "@tanstack/react-query";
@@ -180,7 +181,7 @@ export function CompanyForm({
             </p>
             {initial && latestRate ? (
               <p className="mt-1 text-xs text-muted-foreground">
-                Current trip rate: ZAR {Number(latestRate.unit_amount).toFixed(2)} effective{" "}
+                Current trip rate: {formatMoney(latestRate.unit_amount, "ZAR")} effective{" "}
                 {latestRate.effective_from}
               </p>
           ) : null}

@@ -4,9 +4,10 @@ import { useOptimistic } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { usePendingNavigation } from "@/components/shared/pending-navigation";
+import { OWNER_FILTER_LABELS } from "@/lib/owner-tag";
 import { OWNER_FILTERS, PERIOD_MONTHS } from "@/features/maintenance/lib/worth-keeping";
 
-const OWNER_LABEL: Record<string, string> = { all: "All", yaseen: "Yaseen", fadia: "Fadia" };
+const OWNER_LABEL: Record<string, string> = OWNER_FILTER_LABELS;
 
 export function WorthKeepingFilters({ months, owner }: { months: number; owner: string }) {
   const router = useRouter();

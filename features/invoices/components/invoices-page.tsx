@@ -1,5 +1,6 @@
 "use client";
 
+import { formatMoney } from "@/lib/money";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   keepPreviousData,
@@ -31,6 +32,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
+import { formatRangeLabel } from "@/lib/date-range/sast-range";
 import {
   generateDriverWeeklyInvoiceSchema,
   generatePeriodInvoiceSchema,
@@ -144,7 +146,7 @@ function GenerateDriverWeeklyInvoiceForm({
       ),
     onSuccess: (invoice) => {
       toast.success(
-        `Invoice ${invoice.status} — total ${invoice.currency} ${invoice.total}`
+        `Invoice ${invoice.status} — total ${formatMoney(invoice.total, invoice.currency)}`
       );
       onDone();
     },
@@ -242,7 +244,7 @@ export function GeneratePeriodInvoiceForm({
       ),
     onSuccess: (invoice) => {
       toast.success(
-        `Invoice ${invoice.status} — total ${invoice.currency} ${invoice.total}`
+        `Invoice ${invoice.status} — total ${formatMoney(invoice.total, invoice.currency)}`
       );
       onDone();
     },
@@ -422,6 +424,11 @@ export function InvoicesPage({
       .sort((a, b) => compareInvoicesByPeriodEnd(a, b, sortOrder));
   }, [invoicesQuery.data, sortOrder, statusFilter, ownerFilter]);
 
+  const ALL_FROM = "2000-01-01";
+  const ALL_TO = "2099-12-31";
+  const rangeIsAll = range.from === ALL_FROM && range.to === ALL_TO;
+  const emptyInPeriod = (invoicesQuery.data ?? []).length === 0 && !rangeIsAll;
+
   const listEmptyMessage = useMemo(() => {
     if ((invoicesQuery.data ?? []).length === 0) {
       return "No invoices yet. Generate a period invoice for a company.";
@@ -483,7 +490,7 @@ export function InvoicesPage({
         accessorKey: "total",
         header: "Total",
         cell: ({ row }) =>
-          `${row.original.currency} ${row.original.total}`,
+          formatMoney(row.original.total, row.original.currency),
       },
       {
         id: "actions",
@@ -745,11 +752,20 @@ export function InvoicesPage({
           rows={5}
         >
           <RangeQueryBody query={invoicesQuery} refreshing={rangeRefreshing}>
-            <DataTable
-              columns={columns}
-              data={filteredInvoices}
-              emptyMessage={listEmptyMessage}
-            />
+            {emptyInPeriod ? (
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card/40 px-4 py-10 text-center text-sm text-muted-foreground">
+                <p>No invoices in this period ({formatRangeLabel(range)})</p>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => setCustomRange(ALL_FROM, ALL_TO)}>
+                  Show all
+                </Button>
+              </div>
+            ) : (
+              <DataTable
+                columns={columns}
+                data={filteredInvoices}
+                emptyMessage={listEmptyMessage}
+              />
+            )}
           </RangeQueryBody>
         </AdminQueryGate>
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { IsoDateInput } from "@/components/shared/sast-date-input";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -409,7 +410,7 @@ export function AssignStaffTripDialog({
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="trip-date">Date</Label>
-            <Input id="trip-date" type="date" {...form.register("date")} />
+            <IsoDateInput id="trip-date" value={form.watch("date") ?? ""} onChange={(v) => form.setValue("date", v, { shouldValidate: true, shouldDirty: true })} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="trip-time">Time</Label>

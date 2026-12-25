@@ -262,13 +262,12 @@
   }
 
   /*
-    The driver tab bar is fixed and adds the home-indicator inset itself.
-    pb-24 cleared the icons only, so the last controls sat under the bar on
-    iPhone. Keep every driver tab's scroll padding at the old tab allowance
-    plus that inset.
+    The floating driver dock is 66px tall, 12px off the bottom, plus the
+    home-indicator inset. Clear all of that and leave room to breathe so the
+    last control on every driver page sits fully above the bar at 390/320.
   */
   .driver-tab-clearance {
-    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(66px + 12px + 2.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   @media (max-width: 359px) {

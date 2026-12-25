@@ -1,3 +1,4 @@
+import { formatIsoDateDisplay } from "@/lib/date-range/calendar-text";
 import Link from "next/link";
 
 import { ChartCard } from "@/features/dashboard/components/dashboard-visuals";
@@ -70,7 +71,7 @@ export function MaintenanceDueCard({ data }: { data: MaintenanceDueCardData }) {
                       {r.dueKm != null && r.dueDate ? <br /> : null}
                       {r.dueDate ? (
                         <span>
-                          Due around {r.dueDate}
+                          Due around {formatIsoDateDisplay(r.dueDate)}
                           {EST}
                         </span>
                       ) : null}

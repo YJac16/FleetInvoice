@@ -116,7 +116,7 @@ describe("DriverShell theme", () => {
 
     const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
     expect(css).toMatch(
-      /\.driver-tab-clearance\s*\{[^}]*padding-bottom:\s*calc\(6rem\s*\+\s*env\(safe-area-inset-bottom,\s*0px\)\)/
+      /\.driver-tab-clearance\s*\{[^}]*padding-bottom:\s*calc\(66px\s*\+\s*12px\s*\+\s*2\.5rem\s*\+\s*env\(safe-area-inset-bottom,\s*0px\)\)/
     );
   });
 });

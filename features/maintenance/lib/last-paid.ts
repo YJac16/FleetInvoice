@@ -1,3 +1,4 @@
+import { formatIsoDateDisplay } from "@/lib/date-range/calendar-text";
 import { formatZarAmount } from "@/features/invoices/lib/invoice-print-format";
 
 /**
@@ -97,5 +98,5 @@ export function lastPaidText(
   if (!paid) return "No past bill";
   const amount = formatZarAmount(lastPaidUnit(paid, mode));
   const suffix = mode === "inclusive" ? "incl. VAT" : "excl. VAT";
-  return `Last paid ${amount} (${suffix}) on ${paid.date}, ${paid.supplier}`;
+  return `Last paid ${amount} (${suffix}) on ${formatIsoDateDisplay(paid.date)}, ${paid.supplier}`;
 }

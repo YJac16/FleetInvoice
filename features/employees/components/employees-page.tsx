@@ -250,7 +250,7 @@ export function EmployeesPage() {
             .includes(query)
         }
         emptyIcon={UsersRound}
-        createLabel="Add employee"
+        createLabel="Add passenger"
         headerActions={
           canManage ? (
             <Button variant="outline" onClick={() => setImportOpen(true)}>

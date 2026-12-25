@@ -154,7 +154,7 @@ export function TripsPage() {
       },
       {
         id: "locations",
-        header: "AREA",
+        header: "Area",
         cell: ({ row }) => tripAreaLabel(row.original),
       },
       {
@@ -196,7 +196,7 @@ export function TripsPage() {
           const canEditLocations = canManage && status !== "cancelled";
           const canCancel = canManage && canTransition(status, "cancelled");
           return (
-            <div className="flex justify-end gap-1">
+            <div className="flex flex-wrap justify-end gap-1">
               {canEditLocations ? (
                 <Button
                   variant="ghost"
@@ -357,7 +357,7 @@ export function TripsPage() {
                   }
                 />
               ) : (
-                <DataTable columns={columns} data={rows} />
+                <DataTable columns={columns} data={rows} wrapCells />
               )}
             </RangeQueryBody>
           </AdminQueryGate>

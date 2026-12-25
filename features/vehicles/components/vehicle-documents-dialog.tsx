@@ -1,5 +1,6 @@
 "use client";
 
+import { IsoDateInput } from "@/components/shared/sast-date-input";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -200,11 +201,7 @@ export function VehicleDocumentsDialog({
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
                         />
-                        <Input
-                          type="date"
-                          value={editExpiresAt}
-                          onChange={(e) => setEditExpiresAt(e.target.value)}
-                        />
+<IsoDateInput label="Expires" value={editExpiresAt} onChange={setEditExpiresAt} />
                         <div className="flex gap-2">
                           <BusyButton
                             size="sm"
@@ -318,11 +315,7 @@ export function VehicleDocumentsDialog({
               </div>
               <div className="space-y-1.5">
                 <Label>Expires</Label>
-                <Input
-                  type="date"
-                  value={expiresAt}
-                  onChange={(e) => setExpiresAt(e.target.value)}
-                />
+<IsoDateInput label="Expires" value={expiresAt} onChange={setExpiresAt} />
               </div>
               <div className="space-y-1.5">
                 <Label>Notes</Label>

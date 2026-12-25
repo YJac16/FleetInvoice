@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   useController,
   type Control,
@@ -97,6 +97,10 @@ export function SastDateField<T extends FieldValues>({
   const { field, fieldState } = useController({ control, name });
   const stored = typeof field.value === "string" ? field.value : "";
   const [text, setText] = useState(() => (stored ? isoDateToDisplay(stored) : ""));
+  // Follow external changes (form.reset after load) without fighting the user's typing.
+  useEffect(() => {
+    setText((prev) => ((parseDisplayDateToIso(prev) ?? "") === stored ? prev : stored ? isoDateToDisplay(stored) : ""));
+  }, [stored]);
 
   return (
     <SastDateInput
@@ -111,5 +115,56 @@ export function SastDateField<T extends FieldValues>({
         field.onChange(parseDisplayDateToIso(next) ?? "");
       }}
     />
+  );
+}
+
+/**
+ * Drop-in for `<Input type="date" value onChange>`: shows DD/MM/YYYY, keeps the
+ * value ISO (`YYYY-MM-DD`, or "" while empty or invalid).
+ */
+export function IsoDateInput({
+  id,
+  value,
+  onChange,
+  label = "Date",
+  className,
+  disabled,
+}: {
+  id?: string;
+  value: string;
+  onChange: (iso: string) => void;
+  label?: string;
+  className?: string;
+  disabled?: boolean;
+}) {
+  const auto = useId();
+  const [text, setText] = useState(() => (value ? isoDateToDisplay(value) : ""));
+  useEffect(() => {
+    setText((prev) => ((parseDisplayDateToIso(prev) ?? "") === value ? prev : value ? isoDateToDisplay(value) : ""));
+  }, [value]);
+  const inputId = id ?? auto;
+  return (
+    <div className={cn("space-y-1", className)}>
+      <Input
+        id={inputId}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="DD/MM/YYYY"
+        aria-label={label}
+        disabled={disabled}
+        aria-invalid={text.trim() !== "" && parseDisplayDateToIso(text) === null ? true : undefined}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(parseDisplayDateToIso(e.target.value) ?? "");
+        }}
+        onBlur={() => {
+          const iso = parseDisplayDateToIso(text);
+          if (iso) setText(isoDateToDisplay(iso));
+        }}
+        className="font-mono tabular-nums"
+      />
+    </div>
   );
 }

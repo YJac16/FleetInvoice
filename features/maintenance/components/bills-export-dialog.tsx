@@ -1,12 +1,12 @@
 "use client";
 
+import { IsoDateInput } from "@/components/shared/sast-date-input";
 import { Download } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { BillExportOptions } from "@/features/maintenance/types";
 import { todayInListTz } from "@/lib/date-range/sast-range";
@@ -102,11 +102,11 @@ export function BillsExportDialog({ options }: { options: BillExportOptions }) {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor={`${id}-from`}>From</Label>
-                <Input id={`${id}-from`} type="date" className="h-10" value={values.from} onChange={set("from")} required />
+                <IsoDateInput id={`${id}-from`} label="From" value={values.from} onChange={(v) => set("from")({ target: { value: v } })} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor={`${id}-to`}>To</Label>
-                <Input id={`${id}-to`} type="date" className="h-10" value={values.to} onChange={set("to")} required />
+                <IsoDateInput id={`${id}-to`} label="To" value={values.to} onChange={(v) => set("to")({ target: { value: v } })} />
               </div>
             </div>
             <div className="space-y-1.5">

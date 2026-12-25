@@ -1,12 +1,12 @@
 "use client";
 
+import { IsoDateInput } from "@/components/shared/sast-date-input";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { FormDialog } from "@/components/forms/form-dialog";
 import { BusyButton } from "@/components/ui/busy-button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -96,19 +96,11 @@ export function GenerateTripsDialog({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label className="text-sm">From</Label>
-            <Input
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
+<IsoDateInput label="From" value={from} onChange={setFrom} />
           </div>
           <div className="space-y-1.5">
             <Label className="text-sm">To</Label>
-            <Input
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
+<IsoDateInput label="To" value={to} onChange={setTo} />
           </div>
         </div>
 
