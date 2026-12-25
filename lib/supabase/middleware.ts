@@ -83,10 +83,17 @@ export async function updateSession(request: NextRequest) {
     const host = (request.headers.get("host") ?? "")
       .split(":")[0]
       .toLowerCase();
-    if (host && !host.includes("localhost") && !host.endsWith(".vercel.app")) {
-      const { data } = await supabase.rpc("lookup_white_label", {
-        p_hostname: host,
-      });
+    if (
+      host &&
+      !host.includes("localhost") &&
+      !host.endsWith(".vercel.app") &&
+      !request.cookies.get("workops_wl")
+    ) {
+      // Never let a slow database hold the request: abort after 1.5 s (the catch continues
+      // with the normal response and sets no cookie; negative results are not cached).
+      const { data } = await supabase
+        .rpc("lookup_white_label", { p_hostname: host })
+        .abortSignal(AbortSignal.timeout(1500));
       const row = Array.isArray(data) ? data[0] : data;
       if (row?.organisation_id) {
         const payload = JSON.stringify({
