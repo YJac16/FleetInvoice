@@ -41,7 +41,7 @@ afterEach(cleanup);
 
 describe("desktop sidebar collapse", () => {
   it("collapses, remembers it in localStorage, and restores on mount", () => {
-    const { unmount } = render(<AppSidebar rail />);
+    const { unmount } = render(<AppSidebar />);
     expect(screen.getByRole("heading", { name: "Fleet" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
@@ -51,18 +51,12 @@ describe("desktop sidebar collapse", () => {
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeTruthy();
     unmount();
 
-    render(<AppSidebar rail />);
+    render(<AppSidebar />);
     expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY)).toBe("0");
   });
 
-  it("phone sheet (no rail prop) has no collapse control and ignores the stored state", () => {
-    window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, "1");
-    render(<AppSidebar />);
-    expect(screen.queryByRole("button", { name: /sidebar/i })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Fleet" })).toBeTruthy();
-  });
 });
 
 describe("maintenance section picker", () => {

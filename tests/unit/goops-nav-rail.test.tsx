@@ -29,7 +29,7 @@ vi.mock("@/components/layout/org-context", () => ({
   }),
 }));
 
-import { AppSidebar, SIDEBAR_COLLAPSED_STORAGE_KEY } from "@/components/layout/app-sidebar";
+import { AppSidebar, PhoneRail, SIDEBAR_COLLAPSED_STORAGE_KEY } from "@/components/layout/app-sidebar";
 import { buildSections } from "@/lib/nav-model";
 import { MAIN_NAV, isNavItemVisible } from "@/lib/navigation";
 
@@ -46,7 +46,7 @@ const current = (c: HTMLElement) => [...c.querySelectorAll('a[aria-current="page
 
 describe("one navy sidebar", () => {
   it("is a single navy list: icon + name rows under section labels, no filter, pins, tiles or white panel", () => {
-    const { container } = render(<AppSidebar rail />);
+    const { container } = render(<AppSidebar />);
     const aside = container.querySelector("aside") as HTMLElement;
     expect(aside.style.background).toMatch(/#0b1f3b|rgb\(11, 31, 59\)/);
     expect(screen.queryByLabelText("Filter pages")).toBeNull();
@@ -61,7 +61,7 @@ describe("one navy sidebar", () => {
   });
 
   it("is fixed, viewport height, scrolls inside itself and hides on print", () => {
-    const { container } = render(<AppSidebar rail />);
+    const { container } = render(<AppSidebar />);
     const aside = container.querySelector("aside") as HTMLElement;
     for (const c of ["fixed", "h-dvh", "print:hidden"]) expect(aside.className).toContain(c);
     expect(container.querySelector("nav[aria-label='Main']")?.className).toContain("overflow-y-auto");
@@ -73,7 +73,7 @@ describe("one highlight", () => {
   it("lights only the current row, with a soft tint, and child routes count", () => {
     for (const path of ["/trips", "/trips/123"]) {
       pathname = path;
-      const { container, unmount } = render(<AppSidebar rail />);
+      const { container, unmount } = render(<AppSidebar />);
       const cur = current(container);
       expect(cur).toHaveLength(1);
       expect(cur[0].textContent).toBe("Trips");
@@ -87,7 +87,7 @@ describe("one highlight", () => {
 describe("visibility is unchanged", () => {
   it("does not render pages or sections the user cannot see", () => {
     denied = ["trips:view", "invoices:view", "rate_cards:view", "reports:view"];
-    render(<AppSidebar rail />);
+    render(<AppSidebar />);
     expect(screen.queryByRole("link", { name: "Trips" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Invoices" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Finance" })).toBeNull();
@@ -115,24 +115,89 @@ describe("visibility is unchanged", () => {
 });
 
 describe("collapsed rail", () => {
-  it("is remembered, icon-only, and a section icon expands the sidebar again", () => {
-    window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, "1");
-    const { container } = render(<AppSidebar rail />);
+  const collapsed = () => window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, "1");
+
+  it("is remembered and icon-only; a one-page section is a direct link", () => {
+    collapsed();
+    const { container } = render(<AppSidebar />);
     expect(container.querySelector("aside")?.getAttribute("data-collapsed")).toBe("true");
     expect(screen.queryByRole("heading", { name: "Fleet" })).toBeNull();
-    // A one-page section is a direct link.
     expect(screen.getByRole("link", { name: "Dashboard" }).getAttribute("href")).toBe("/dashboard");
-    fireEvent.click(screen.getByRole("button", { name: "Fleet: expand sidebar" }));
-    expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY)).toBe("0");
+    expect(screen.getByRole("button", { name: "Fleet" }).getAttribute("aria-haspopup")).toBe("true");
+    expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY)).toBe("1");
+  });
+
+  it("a section icon opens a compact pop-out (does not expand the sidebar); Esc closes and returns focus", () => {
+    collapsed();
+    const { container } = render(<AppSidebar />);
+    const ops = screen.getByRole("button", { name: "Operations" });
+    expect(ops.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(ops);
+    expect(ops.getAttribute("aria-expanded")).toBe("true");
+    const pop = screen.getByRole("group", { name: "Operations pages" });
+    expect(pop.getAttribute("popover")).toBe("manual");
+    expect(within(pop).getAllByRole("link").map((a) => a.textContent)).toEqual(["Trips", "Staff transport", "Companies"]);
+    expect(within(pop).getByRole("link", { name: "Trips" }).getAttribute("aria-current")).toBe("page");
+    expect(container.querySelector("aside")?.getAttribute("data-collapsed")).toBe("true");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Operations pages" })).toBeNull();
+    expect(document.activeElement).toBe(ops);
+  });
+
+  it("closes on outside press and when a page is chosen", () => {
+    collapsed();
+    const onNavigate = vi.fn();
+    render(<AppSidebar onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByRole("button", { name: "Fleet" }));
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("group", { name: "Fleet pages" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Fleet" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Fleet pages" })).getByRole("link", { name: "Fuel" }));
+    expect(screen.queryByRole("group", { name: "Fleet pages" })).toBeNull();
+    expect(onNavigate).toHaveBeenCalled();
+  });
+
+  it("keyboard: Enter opens and focuses the first page, arrows move, Tab out closes", () => {
+    collapsed();
+    render(<AppSidebar />);
+    const fleet = screen.getByRole("button", { name: "Fleet" });
+    fleet.focus();
+    fireEvent.keyDown(fleet, { key: "Enter" });
+    const pop = screen.getByRole("group", { name: "Fleet pages" });
+    const links = within(pop).getAllByRole("link");
+    expect(document.activeElement).toBe(links[0]);
+    fireEvent.keyDown(pop, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(links[1]);
+    fireEvent.keyDown(pop, { key: "ArrowUp" });
+    fireEvent.keyDown(pop, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(links[links.length - 1]);
+    fireEvent.blur(links[links.length - 1], { relatedTarget: document.body });
+    expect(screen.queryByRole("group", { name: "Fleet pages" })).toBeNull();
+  });
+
+  it("touch tap toggles the pop-out", () => {
+    collapsed();
+    render(<AppSidebar />);
+    const btn = screen.getByRole("button", { name: "Fleet" });
+    fireEvent.pointerDown(btn, { pointerType: "touch" });
+    fireEvent.click(btn);
+    expect(screen.getByRole("group", { name: "Fleet pages" })).toBeTruthy();
+    fireEvent.pointerDown(btn, { pointerType: "touch" });
+    fireEvent.click(btn);
+    expect(screen.queryByRole("group", { name: "Fleet pages" })).toBeNull();
+  });
+
+  it("expanded sidebar is unchanged: no pop-outs, grouped rows", () => {
+    render(<AppSidebar />);
+    expect(screen.queryByRole("button", { name: "Fleet" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Fleet" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeTruthy();
   });
 
   it("Ctrl+B toggles and is ignored while typing", () => {
     render(
       <>
         <input aria-label="field" />
-        <AppSidebar rail />
+        <AppSidebar />
       </>
     );
     fireEvent.keyDown(screen.getByLabelText("field"), { key: "b", ctrlKey: true });
@@ -144,27 +209,30 @@ describe("collapsed rail", () => {
 
 describe("badges", () => {
   it("draws no badge unless a real count is passed, and labels it for screen readers", () => {
-    const { container, unmount } = render(<AppSidebar rail />);
+    const { container, unmount } = render(<AppSidebar />);
     expect(container.querySelector(".bg-\\[\\#ffb020\\]")).toBeNull();
     unmount();
-    render(<AppSidebar rail badges={{ "/trips": { count: 2, label: "2 pending submissions" } }} />);
+    render(<AppSidebar badges={{ "/trips": { count: 2, label: "2 pending submissions" } }} />);
     expect(screen.getByRole("link", { name: /Trips, 2 pending submissions/ })).toBeTruthy();
   });
 });
 
-describe("phone drawer", () => {
-  it("is one navy list with logo + close, no rail, tiles, heading or filter; Settings at the bottom", () => {
-    const onNavigate = vi.fn();
-    const { container } = render(<AppSidebar onNavigate={onNavigate} />);
-    expect(screen.queryByLabelText("Filter pages")).toBeNull();
-    expect(screen.queryByText("All pages")).toBeNull();
-    expect(container.querySelector('[aria-label="Sections"]')).toBeNull();
-    expect(container.querySelector(".bg-white")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Operations" })).toBeTruthy();
-    expect(current(container).map((a) => a.textContent)).toEqual(["Trips"]);
-    expect(within(container.querySelector("div.border-t") as HTMLElement).getByRole("link", { name: "Settings" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "Fuel" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close menu" }));
-    expect(onNavigate).toHaveBeenCalledTimes(2);
+describe("phone rail", () => {
+  it("is always-visible slim rail (56px), no hamburger drawer; sections open pop-outs; Settings at the bottom", () => {
+    const { container } = render(<PhoneRail />);
+    const aside = container.querySelector("aside") as HTMLElement;
+    expect(aside.className).toContain("w-14");
+    expect(aside.className).toContain("md:hidden");
+    expect(screen.queryByRole("button", { name: /open menu/i })).toBeNull();
+    expect(screen.getByRole("link", { name: "Dashboard" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
+    // Every page stays reachable through its section pop-out.
+    for (const [section, page] of [["People", "Drivers"], ["Fleet", "Maintenance"], ["Operations", "Staff transport"], ["Finance", "Reports"]]) {
+      fireEvent.click(screen.getByRole("button", { name: section }));
+      expect(within(screen.getByRole("group", { name: `${section} pages` })).getByRole("link", { name: page })).toBeTruthy();
+      fireEvent.pointerDown(document.body);
+    }
+    const btns = [...aside.querySelectorAll("a, button")];
+    for (const b of btns.filter((x) => x.className.includes("size-11"))) expect(b.className).toContain("size-11");
   });
 });

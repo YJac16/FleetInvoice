@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
-import { AppSidebar } from "@/components/layout/app-sidebar";
+import { AppSidebar, PhoneRail } from "@/components/layout/app-sidebar";
 import { NavBadgesProvider } from "@/components/layout/nav-badges";
 import { OrgProvider } from "@/components/layout/org-context";
 import { PageFadeIn } from "@/components/shared/page-fade-in";
@@ -33,8 +33,9 @@ export function AppShell({
     >
       <NavBadgesProvider>
       <div className="invoice-print-flow flex min-h-screen bg-background">
+        <PhoneRail />
         <div className="hidden shrink-0 self-stretch md:flex print:hidden">
-          <AppSidebar rail />
+          <AppSidebar />
         </div>
         <div className="invoice-print-flow flex min-w-0 flex-1 flex-col">
           <div className="print:hidden">

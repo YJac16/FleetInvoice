@@ -2,22 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { GoOpsLogo } from "@/components/brand/goops-logo";
 import { GoOpsSymbol } from "@/components/brand/goops-symbol";
-import { MobileNavContent } from "@/components/layout/mobile-nav";
 import {
-  AttentionDot,
   NAVY,
   NavGroups,
   NavRow,
-  rowClass,
   useVisibleNav,
 } from "@/components/layout/nav-parts";
+import {
+  RAIL_BTN,
+  RailSections,
+  RailSettingsLink,
+} from "@/components/layout/rail-nav";
 import { useNavBadges } from "@/components/layout/nav-badges";
-import { usePreservedRangeHref } from "@/hooks/use-preserved-range-href";
 import type { NavBadgeMap } from "@/lib/nav-model";
 import { cn } from "@/lib/utils";
 
@@ -26,8 +27,6 @@ export const SIDEBAR_COLLAPSED_STORAGE_KEY = "goops.sidebar.collapsed.v1";
 
 type AppSidebarProps = {
   onNavigate?: () => void;
-  /** Desktop sidebar only: enables the collapse control and persists the state. */
-  rail?: boolean;
   /**
    * Attention counts keyed by href. Fill only from counts the app already
    * loads for the viewer's role; empty means no badges are drawn.
@@ -85,26 +84,13 @@ function useRailCollapsed(enabled: boolean) {
 }
 
 
-const ICON_BTN =
-  "relative grid size-11 place-items-center rounded-lg text-[#dbe4f0] outline-none hover:bg-[#16304f] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white motion-safe:transition-colors motion-safe:duration-150 motion-reduce:transition-none";
+const ICON_BTN = RAIL_BTN;
 
 function DesktopSidebar({ onNavigate, badges }: AppSidebarProps) {
   const pathname = usePathname();
-  const rangeHref = usePreservedRangeHref();
   const [collapsed, toggle] = useRailCollapsed(true);
   const nav = useVisibleNav(pathname);
   const { active } = nav;
-  const listRef = useRef<HTMLElement>(null);
-  const [pendingSection, setPendingSection] = useState<string | null>(null);
-
-  // After a collapsed-rail section click expands the sidebar, bring that section into view.
-  useEffect(() => {
-    if (collapsed || !pendingSection) return;
-    const el = listRef.current?.querySelector(`#nav-${pendingSection}`) as HTMLElement | null;
-    el?.scrollIntoView?.({ block: "start" });
-    setPendingSection(null);
-  }, [collapsed, pendingSection]);
-
   const settings = nav.settings[0];
 
   return (
@@ -157,7 +143,6 @@ function DesktopSidebar({ onNavigate, badges }: AppSidebarProps) {
         </div>
 
         <nav
-          ref={listRef}
           aria-label="Main"
           className={cn(
             "min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-2 [scrollbar-width:thin]",
@@ -165,55 +150,12 @@ function DesktopSidebar({ onNavigate, badges }: AppSidebarProps) {
           )}
         >
           {collapsed ? (
-            <>
-              {nav.sections.map((section) => {
-                const Icon = section.icon;
-                const only = section.items.length === 1 ? section.items[0] : null;
-                const dotBadge = section.items
-                  .map((i) => badges?.[i.href])
-                  .find((b) => b !== undefined);
-                const sectionActive = section.id === active.sectionId;
-                const cls = cn(
-                  ICON_BTN,
-                  sectionActive &&
-                    "bg-[rgba(0,109,255,.22)] text-white before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-[3px] before:bg-[#006dff] before:content-['']"
-                );
-                const inner = (
-                  <>
-                    <Icon className="size-5" aria-hidden />
-                    {dotBadge ? <AttentionDot label={dotBadge.label} /> : null}
-                  </>
-                );
-                // A one-page section is just that page; otherwise expand to the section.
-                return only ? (
-                  <Link
-                    key={section.id}
-                    href={rangeHref(only.href)}
-                    onClick={onNavigate}
-                    aria-label={only.title}
-                    title={only.title}
-                    aria-current={active.href === only.href ? "page" : undefined}
-                    className={cls}
-                  >
-                    {inner}
-                  </Link>
-                ) : (
-                  <button
-                    key={section.id}
-                    type="button"
-                    aria-label={`${section.label}: expand sidebar`}
-                    title={section.label}
-                    onClick={() => {
-                      setPendingSection(section.id);
-                      toggle();
-                    }}
-                    className={cls}
-                  >
-                    {inner}
-                  </button>
-                );
-              })}
-            </>
+            <RailSections
+              sections={nav.sections}
+              active={active}
+              badges={badges}
+              onNavigate={onNavigate}
+            />
           ) : (
             <NavGroups
               sections={nav.sections}
@@ -245,19 +187,7 @@ function DesktopSidebar({ onNavigate, badges }: AppSidebarProps) {
           ) : null}
           {settings ? (
             collapsed ? (
-              <Link
-                href={rangeHref(settings.href)}
-                onClick={onNavigate}
-                aria-label={settings.title}
-                title={settings.title}
-                aria-current={active.href === settings.href ? "page" : undefined}
-                className={cn(
-                  rowClass(active.href === settings.href),
-                  "size-11 justify-center px-0"
-                )}
-              >
-                <settings.icon className="size-5" aria-hidden />
-              </Link>
+              <RailSettingsLink item={settings} active={active} onNavigate={onNavigate} />
             ) : (
               <NavRow
                 item={settings}
@@ -272,9 +202,49 @@ function DesktopSidebar({ onNavigate, badges }: AppSidebarProps) {
   );
 }
 
-export function AppSidebar({ onNavigate, rail = false, badges: override }: AppSidebarProps) {
+/** Desktop sidebar (md and up): expanded navy list, or the collapsed icon rail with pop-outs. */
+export function AppSidebar({ onNavigate, badges: override }: AppSidebarProps) {
+  const live = useNavBadges();
+  return <DesktopSidebar onNavigate={onNavigate} badges={override ?? live} />;
+}
+
+/** Phone (below md): the same slim navy rail, always visible, same pop-out per section. */
+export function PhoneRail({ onNavigate, badges: override }: AppSidebarProps) {
+  const pathname = usePathname();
   const live = useNavBadges();
   const badges = override ?? live;
-  if (rail) return <DesktopSidebar onNavigate={onNavigate} badges={badges} />;
-  return <MobileNavContent onNavigate={onNavigate} badges={badges} />;
+  const nav = useVisibleNav(pathname);
+  const settings = nav.settings[0];
+  return (
+    <>
+      <div aria-hidden data-nav-spacer="" className="w-14 shrink-0 md:hidden print:hidden" />
+      <aside
+        data-phone-rail=""
+        style={{ background: NAVY }}
+        className="fixed inset-y-0 left-0 z-30 flex h-dvh w-14 flex-col items-center font-sans md:hidden print:hidden"
+      >
+        <div className="grid h-14 shrink-0 place-items-center">
+          <Link
+            href="/dashboard"
+            onClick={onNavigate}
+            aria-label="GoOps dashboard"
+            className="inline-flex rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <GoOpsSymbol size={22} />
+          </Link>
+        </div>
+        <nav
+          aria-label="Main"
+          className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto pb-2 [scrollbar-width:none]"
+        >
+          <RailSections sections={nav.sections} active={nav.active} badges={badges} onNavigate={onNavigate} />
+        </nav>
+        {settings ? (
+          <div className="flex shrink-0 justify-center border-t border-white/10 p-1.5">
+            <RailSettingsLink item={settings} active={nav.active} onNavigate={onNavigate} />
+          </div>
+        ) : null}
+      </aside>
+    </>
+  );
 }
