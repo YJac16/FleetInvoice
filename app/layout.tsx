@@ -1,7 +1,7 @@
 import { Geist, Geist_Mono, Source_Serif_4 } from "next/font/google";
 import type { Metadata, Viewport } from "next";
 
-import { SPLASH_CSS, StartupSplashMarkup, THEME_BOOTSTRAP_SCRIPT } from "@/components/brand/goops-splash";
+import { SPLASH_CSS, SPLASH_READY_SCRIPT, StartupSplashMarkup, THEME_BOOTSTRAP_SCRIPT } from "@/components/brand/goops-splash";
 import { StartupSplash } from "@/components/brand/startup-splash";
 import { DemoRoleSwitcher } from "@/components/demo/role-switcher";
 import { Providers } from "@/components/shared/providers";
@@ -46,10 +46,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  colorScheme: "light dark",
   // Lets env(safe-area-inset-*) report the notch/home-indicator insets (rail, header, dock).
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0B1F3B" },
+    { media: "(prefers-color-scheme: light)", color: "#E8EDF2" },
     { media: "(prefers-color-scheme: dark)", color: "#0B1F3B" },
   ],
 };
@@ -61,16 +62,21 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en-ZA" suppressHydrationWarning>
+      {/* Critical CSS and the theme script are the FIRST things in <head>, ahead of any stylesheet link,
+          so WebKit paints the themed background and splash without waiting for the CSS bundle. */}
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: SPLASH_CSS }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
+      </head>
       <body
         className={`${sans.variable} ${mono.variable} ${heading.variable} font-sans antialiased`}
       >
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
-        <style dangerouslySetInnerHTML={{ __html: SPLASH_CSS }} />
         <StartupSplashMarkup />
         <Providers>
           <StartupSplash />
           {children}
         </Providers>
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_READY_SCRIPT }} />
         <DemoRoleSwitcher />
       </body>
     </html>

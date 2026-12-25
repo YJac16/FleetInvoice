@@ -4,6 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+
+import { GoOpsSplash } from "@/components/brand/goops-splash";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -26,6 +28,8 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [submitting, setSubmitting] = useState(false);
+  // After a successful sign-in keep the branded splash up until the next route replaces this page.
+  const [redirecting, setRedirecting] = useState(false);
   const [keepSignedIn, setKeepSignedIn] = useState(true);
 
   useEffect(() => {
@@ -51,6 +55,7 @@ export function LoginForm() {
         searchParams.get("redirect"),
         "/hub"
       );
+      setRedirecting(true);
       router.replace(redirect);
       router.refresh();
     } catch (error) {
@@ -62,6 +67,7 @@ export function LoginForm() {
 
   return (
     <div className="w-full max-w-md space-y-4">
+      {redirecting ? <GoOpsSplash /> : null}
       {!isSupabaseConfigured() ? (
         <div
           role="alert"

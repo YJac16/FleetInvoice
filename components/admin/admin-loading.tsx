@@ -2,7 +2,6 @@
 
 import type { ReactNode } from "react";
 
-import { GoOpsLoader } from "@/components/brand/goops-loader";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/utils/errors";
@@ -32,19 +31,20 @@ export function resolveAdminQueryPhase(
 export function AdminLoading({
   label = "Loading",
   rows = 5,
-  size = "lg",
   skeleton,
   className,
 }: {
   label?: string;
   rows?: number;
+  /** Kept for callers; the spinner is gone. */
   size?: "md" | "lg";
   skeleton?: ReactNode;
   className?: string;
 }) {
   return (
-    <div className={cn("space-y-4 print:hidden", className)} aria-busy="true">
-      <GoOpsLoader size={size} layout="block" label={label} />
+    <div className={cn("space-y-4 print:hidden", className)} aria-busy="true" role="status">
+      {/* Skeletons only inside the app shell: the branded logo is for the cold start. */}
+      <span className="sr-only">{label}</span>
       {skeleton ?? <LoadingSkeleton rows={rows} />}
     </div>
   );
@@ -94,7 +94,7 @@ export function AdminQueryGate({
   error,
   onRetry,
   rows,
-  size = "lg",
+  size,
   skeleton,
   errorTitle,
   errorDescription,
@@ -108,6 +108,7 @@ export function AdminQueryGate({
   error?: unknown;
   onRetry?: () => void;
   rows?: number;
+  /** Kept for callers; the spinner is gone. */
   size?: "md" | "lg";
   skeleton?: ReactNode;
   errorTitle?: string;

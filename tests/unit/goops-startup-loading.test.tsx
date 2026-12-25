@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { cleanup, render } from "@testing-library/react";
@@ -27,23 +27,32 @@ const root = path.resolve(__dirname, "../..");
 const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
 
 describe("root layout start-up splash", () => {
-  it("renders theme script, critical style and #goops-splash before the page content", async () => {
+  it("puts the critical style and theme script first in <head>, the splash first in <body>, ready script after the content", async () => {
     const { default: RootLayout } = await import("@/app/layout");
     const html = renderToStaticMarkup(<RootLayout><main id="page">page</main></RootLayout>);
+    const head = html.slice(html.indexOf("<head"), html.indexOf("</head>"));
+    expect(head.indexOf("<style")).toBeGreaterThan(-1);
+    expect(head.indexOf("<style")).toBeLessThan(head.indexOf("<script"));
+    expect(head).toContain("html{background:#e8edf2;color-scheme:light}");
+    expect(head).toContain("html.dark{background:#071428");
+    expect(head).toContain("html:not(.light){background:#071428");
+    expect(head).toContain("#goops-splash");
     const body = html.slice(html.indexOf("<body"));
-    const script = body.indexOf("<script");
-    const style = body.indexOf("<style");
-    const splash = body.indexOf('id="goops-splash"');
-    const page = body.indexOf('id="page"');
-    expect(script).toBeGreaterThan(-1);
-    expect(script).toBeLessThan(style);
-    expect(style).toBeLessThan(splash);
-    expect(splash).toBeLessThan(page);
-    // first child of <body> is the theme bootstrap
-    expect(body.slice(body.indexOf(">") + 1).startsWith("<script")).toBe(true);
-    expect(body).toContain('aria-hidden="true"');
+    expect(body.slice(body.indexOf(">") + 1).startsWith('<div id="goops-splash" aria-hidden="true"')).toBe(true);
+    // the splash markup needs no body-level stylesheet
+    expect(body.slice(0, body.indexOf('id="page"'))).not.toContain("<style");
+    expect(body.indexOf('id="page"')).toBeLessThan(body.indexOf("goopsReady"));
     expect(SPLASH_CSS).toMatch(/#goops-splash,\.goops-splash\{[^}]*pointer-events:none/);
     expect(SPLASH_CSS).toMatch(/position:fixed;inset:0;z-index:9999/);
+  });
+
+  it("declares color-scheme and light/dark theme colours", async () => {
+    const { viewport } = await import("@/app/layout");
+    expect(viewport.colorScheme).toBe("light dark");
+    expect(viewport.themeColor).toEqual([
+      { media: "(prefers-color-scheme: light)", color: "#E8EDF2" },
+      { media: "(prefers-color-scheme: dark)", color: "#0B1F3B" },
+    ]);
   });
 
   it("theme bootstrap matches next-themes: localStorage 'theme', system fallback, class and colorScheme", () => {
@@ -102,13 +111,17 @@ describe("StartupSplash", () => {
 });
 
 describe("route loading files", () => {
-  it("app/loading and app/hub/loading render the branded splash", async () => {
-    for (const f of ["@/app/loading", "@/app/hub/loading"]) {
-      const mod = await import(f);
-      const { container } = render(React.createElement(mod.default));
-      expect(container.querySelector(".goops-splash")).not.toBeNull();
-      cleanup();
-    }
+  it("no root or /hub loading.tsx: they turned redirect() into a delayed meta-refresh (+1 s)", () => {
+    expect(existsSync(path.join(root, "app/loading.tsx"))).toBe(false);
+    expect(existsSync(path.join(root, "app/hub/loading.tsx"))).toBe(false);
+  });
+
+  it("AdminLoading shows skeletons only, no centred logo loader", () => {
+    expect(read("components/admin/admin-loading.tsx")).not.toContain("GoOpsLoader");
+  });
+
+  it("login keeps the branded splash after a successful sign-in", () => {
+    expect(read("features/auth/components/login-form.tsx")).toContain("{redirecting ? <GoOpsSplash /> : null}");
   });
 
   const SKELETON_FILES = [
