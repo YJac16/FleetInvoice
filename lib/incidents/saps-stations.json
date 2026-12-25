@@ -1,0 +1,441 @@
+{
+ "dataset": "seed",
+ "note": "Curated seed list with approximate coordinates, NOT the full SAPS GIS v1.2.5 dataset. Replace with the full 1,158-station file (same shape).",
+ "stations": [
+  {
+   "name": "Cape Town Central",
+   "lat": -33.9275,
+   "lon": 18.433
+  },
+  {
+   "name": "Woodstock",
+   "lat": -33.928,
+   "lon": 18.448
+  },
+  {
+   "name": "Mowbray",
+   "lat": -33.945,
+   "lon": 18.475
+  },
+  {
+   "name": "Claremont",
+   "lat": -33.983,
+   "lon": 18.465
+  },
+  {
+   "name": "Wynberg",
+   "lat": -34.0,
+   "lon": 18.465
+  },
+  {
+   "name": "Sea Point",
+   "lat": -33.917,
+   "lon": 18.385
+  },
+  {
+   "name": "Camps Bay",
+   "lat": -33.95,
+   "lon": 18.377
+  },
+  {
+   "name": "Milnerton",
+   "lat": -33.87,
+   "lon": 18.5
+  },
+  {
+   "name": "Table View",
+   "lat": -33.823,
+   "lon": 18.49
+  },
+  {
+   "name": "Goodwood",
+   "lat": -33.912,
+   "lon": 18.556
+  },
+  {
+   "name": "Parow",
+   "lat": -33.904,
+   "lon": 18.56
+  },
+  {
+   "name": "Bellville",
+   "lat": -33.904,
+   "lon": 18.63
+  },
+  {
+   "name": "Durbanville",
+   "lat": -33.833,
+   "lon": 18.65
+  },
+  {
+   "name": "Kraaifontein",
+   "lat": -33.84,
+   "lon": 18.72
+  },
+  {
+   "name": "Athlone",
+   "lat": -33.965,
+   "lon": 18.5
+  },
+  {
+   "name": "Mitchells Plain",
+   "lat": -34.05,
+   "lon": 18.615
+  },
+  {
+   "name": "Khayelitsha",
+   "lat": -34.04,
+   "lon": 18.67
+  },
+  {
+   "name": "Muizenberg",
+   "lat": -34.108,
+   "lon": 18.47
+  },
+  {
+   "name": "Somerset West",
+   "lat": -34.078,
+   "lon": 18.842
+  },
+  {
+   "name": "Stellenbosch",
+   "lat": -33.934,
+   "lon": 18.86
+  },
+  {
+   "name": "Paarl",
+   "lat": -33.733,
+   "lon": 18.96
+  },
+  {
+   "name": "Worcester",
+   "lat": -33.645,
+   "lon": 19.445
+  },
+  {
+   "name": "Hermanus",
+   "lat": -34.42,
+   "lon": 19.235
+  },
+  {
+   "name": "George",
+   "lat": -33.963,
+   "lon": 22.46
+  },
+  {
+   "name": "Mossel Bay",
+   "lat": -34.183,
+   "lon": 22.14
+  },
+  {
+   "name": "Knysna",
+   "lat": -34.036,
+   "lon": 23.047
+  },
+  {
+   "name": "Oudtshoorn",
+   "lat": -33.59,
+   "lon": 22.2
+  },
+  {
+   "name": "Johannesburg Central",
+   "lat": -26.205,
+   "lon": 28.043
+  },
+  {
+   "name": "Hillbrow",
+   "lat": -26.192,
+   "lon": 28.048
+  },
+  {
+   "name": "Rosebank",
+   "lat": -26.145,
+   "lon": 28.043
+  },
+  {
+   "name": "Sandton",
+   "lat": -26.107,
+   "lon": 28.057
+  },
+  {
+   "name": "Bryanston",
+   "lat": -26.06,
+   "lon": 28.02
+  },
+  {
+   "name": "Randburg",
+   "lat": -26.094,
+   "lon": 28.0
+  },
+  {
+   "name": "Fourways",
+   "lat": -26.016,
+   "lon": 28.01
+  },
+  {
+   "name": "Alexandra",
+   "lat": -26.103,
+   "lon": 28.099
+  },
+  {
+   "name": "Roodepoort",
+   "lat": -26.162,
+   "lon": 27.867
+  },
+  {
+   "name": "Krugersdorp",
+   "lat": -26.1,
+   "lon": 27.77
+  },
+  {
+   "name": "Orlando",
+   "lat": -26.24,
+   "lon": 27.91
+  },
+  {
+   "name": "Edenvale",
+   "lat": -26.14,
+   "lon": 28.15
+  },
+  {
+   "name": "Germiston",
+   "lat": -26.22,
+   "lon": 28.17
+  },
+  {
+   "name": "Boksburg",
+   "lat": -26.212,
+   "lon": 28.257
+  },
+  {
+   "name": "Benoni",
+   "lat": -26.188,
+   "lon": 28.32
+  },
+  {
+   "name": "Springs",
+   "lat": -26.25,
+   "lon": 28.4
+  },
+  {
+   "name": "Kempton Park",
+   "lat": -26.1,
+   "lon": 28.23
+  },
+  {
+   "name": "Midrand",
+   "lat": -25.999,
+   "lon": 28.126
+  },
+  {
+   "name": "Centurion",
+   "lat": -25.86,
+   "lon": 28.188
+  },
+  {
+   "name": "Pretoria Central",
+   "lat": -25.746,
+   "lon": 28.188
+  },
+  {
+   "name": "Brooklyn",
+   "lat": -25.76,
+   "lon": 28.24
+  },
+  {
+   "name": "Hatfield",
+   "lat": -25.748,
+   "lon": 28.238
+  },
+  {
+   "name": "Vereeniging",
+   "lat": -26.673,
+   "lon": 27.926
+  },
+  {
+   "name": "Durban Central",
+   "lat": -29.856,
+   "lon": 31.023
+  },
+  {
+   "name": "Berea",
+   "lat": -29.85,
+   "lon": 31.01
+  },
+  {
+   "name": "Umhlanga",
+   "lat": -29.726,
+   "lon": 31.083
+  },
+  {
+   "name": "Pinetown",
+   "lat": -29.818,
+   "lon": 30.865
+  },
+  {
+   "name": "Pietermaritzburg",
+   "lat": -29.605,
+   "lon": 30.379
+  },
+  {
+   "name": "Richards Bay",
+   "lat": -28.783,
+   "lon": 32.038
+  },
+  {
+   "name": "Newcastle",
+   "lat": -27.757,
+   "lon": 29.932
+  },
+  {
+   "name": "Ladysmith",
+   "lat": -28.56,
+   "lon": 29.78
+  },
+  {
+   "name": "Port Shepstone",
+   "lat": -30.74,
+   "lon": 30.45
+  },
+  {
+   "name": "Gqeberha Central",
+   "lat": -33.961,
+   "lon": 25.618
+  },
+  {
+   "name": "Uitenhage",
+   "lat": -33.76,
+   "lon": 25.4
+  },
+  {
+   "name": "Makhanda",
+   "lat": -33.31,
+   "lon": 26.53
+  },
+  {
+   "name": "East London",
+   "lat": -33.015,
+   "lon": 27.91
+  },
+  {
+   "name": "Mthatha",
+   "lat": -31.589,
+   "lon": 28.784
+  },
+  {
+   "name": "Bloemfontein Central",
+   "lat": -29.117,
+   "lon": 26.215
+  },
+  {
+   "name": "Welkom",
+   "lat": -27.977,
+   "lon": 26.735
+  },
+  {
+   "name": "Kroonstad",
+   "lat": -27.65,
+   "lon": 27.23
+  },
+  {
+   "name": "Polokwane",
+   "lat": -23.905,
+   "lon": 29.466
+  },
+  {
+   "name": "Tzaneen",
+   "lat": -23.833,
+   "lon": 30.163
+  },
+  {
+   "name": "Musina",
+   "lat": -22.35,
+   "lon": 30.04
+  },
+  {
+   "name": "Mokopane",
+   "lat": -24.19,
+   "lon": 29.01
+  },
+  {
+   "name": "Thohoyandou",
+   "lat": -22.95,
+   "lon": 30.483
+  },
+  {
+   "name": "Mbombela",
+   "lat": -25.465,
+   "lon": 30.97
+  },
+  {
+   "name": "eMalahleni",
+   "lat": -25.873,
+   "lon": 29.233
+  },
+  {
+   "name": "Secunda",
+   "lat": -26.55,
+   "lon": 29.17
+  },
+  {
+   "name": "Middelburg",
+   "lat": -25.77,
+   "lon": 29.465
+  },
+  {
+   "name": "Ermelo",
+   "lat": -26.533,
+   "lon": 29.978
+  },
+  {
+   "name": "Rustenburg",
+   "lat": -25.667,
+   "lon": 27.242
+  },
+  {
+   "name": "Mahikeng",
+   "lat": -25.865,
+   "lon": 25.64
+  },
+  {
+   "name": "Klerksdorp",
+   "lat": -26.865,
+   "lon": 26.667
+  },
+  {
+   "name": "Potchefstroom",
+   "lat": -26.714,
+   "lon": 27.1
+  },
+  {
+   "name": "Brits",
+   "lat": -25.63,
+   "lon": 27.78
+  },
+  {
+   "name": "Kimberley",
+   "lat": -28.738,
+   "lon": 24.763
+  },
+  {
+   "name": "Upington",
+   "lat": -28.45,
+   "lon": 21.256
+  },
+  {
+   "name": "Springbok",
+   "lat": -29.664,
+   "lon": 17.887
+  },
+  {
+   "name": "De Aar",
+   "lat": -30.65,
+   "lon": 24.01
+  },
+  {
+   "name": "Kuruman",
+   "lat": -27.46,
+   "lon": 23.43
+  }
+ ]
+}

@@ -53,7 +53,12 @@ export type Permission =
   | "subscriptions:view"
   | "subscriptions:manage"
   | "maintenance:view"
-  | "maintenance:manage";
+  | "maintenance:manage"
+  | "incidents:view"
+  | "incidents:create"
+  | "incidents:manage"
+  | "incidents:followup"
+  | "incidents:injuries_view";
 
 const VIEW_OPS: Permission[] = [
   "dashboard:view",
@@ -124,6 +129,21 @@ const PASSENGERS_ADMIN: Permission[] = ["employees:view", "employees:manage"];
 
 const MAINTENANCE_PERMS: Permission[] = ["maintenance:view", "maintenance:manage"];
 
+/**
+ * Accidents and incidents (00120 RLS). Admin and owner: everything, including
+ * POPIA s26 injury notes. Manager: no injury notes. Dispatcher: log and edit
+ * only. Supervisor: read only. Driver: own reports (the DB enforces "own").
+ * "incidents:followup" (claims, excess, quotes, downtime) is gated by the
+ * "maintenance" module (Growth and Scale); the rest are core.
+ */
+const INCIDENTS_FULL: Permission[] = [
+  "incidents:view",
+  "incidents:create",
+  "incidents:manage",
+  "incidents:followup",
+  "incidents:injuries_view",
+];
+
 const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   platform_owner: [
     ...VIEW_OPS,
@@ -131,6 +151,7 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     ...FINANCE_VIEW,
     ...MANAGE_OPS,
     ...MAINTENANCE_PERMS,
+    ...INCIDENTS_FULL,
     "trips:admin_edit",
     "organisations:view",
     "organisations:manage",
@@ -149,6 +170,7 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     ...FINANCE_VIEW,
     ...MANAGE_OPS,
     ...MAINTENANCE_PERMS,
+    ...INCIDENTS_FULL,
     "trips:admin_edit",
     "users:view",
     "users:manage",
@@ -164,6 +186,10 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     ...FINANCE_VIEW,
     ...MANAGE_OPS,
     ...MAINTENANCE_PERMS,
+    "incidents:view",
+    "incidents:create",
+    "incidents:manage",
+    "incidents:followup",
     "trips:admin_edit",
     "users:view",
     "attendance:view",
@@ -173,6 +199,9 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   dispatcher: [
     ...VIEW_OPS,
     ...MANAGE_OPS.filter((p) => !FINANCE_MANAGE.includes(p)),
+    "incidents:view",
+    "incidents:create",
+    "incidents:manage",
     "attendance:view",
     "attendance:manage",
   ],
@@ -187,6 +216,7 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "attendance:manage",
     "gps:view",
     "dispatch:view",
+    "incidents:view",
   ],
   company_manager: [
     "dashboard:view",
@@ -208,6 +238,8 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "fuel:self",
     "attendance:manage",
     "gps:publish",
+    "incidents:view",
+    "incidents:create",
   ],
   employee: [
     "dashboard:view",

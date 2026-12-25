@@ -5,9 +5,10 @@ import type { AppRole } from "@/lib/constants";
  * resolve (user override, then organisation default, then app default of
  * in-app on, email off). Pure: used by the bell, the preferences UI and the digest.
  */
-export type AlertGroupId = "maintenance" | "compliance" | "trips" | "finance" | "users" | "system";
+export type AlertGroupId = "incidents" | "maintenance" | "compliance" | "trips" | "finance" | "users" | "system";
 
 export const ALERT_GROUPS: { id: AlertGroupId; label: string }[] = [
+  { id: "incidents", label: "Accidents and incidents" },
   { id: "maintenance", label: "Maintenance" },
   { id: "compliance", label: "Compliance and documents" },
   { id: "trips", label: "Trips and dispatch" },
@@ -26,6 +27,11 @@ const DR: R = "driver";
 export type AlertTypeDef = { id: string; label: string; group: AlertGroupId; roles: readonly R[] };
 
 export const ALERT_TYPES: readonly AlertTypeDef[] = [
+  { id: "incident_reported", label: "Accident or incident reported", group: "incidents", roles: [A, M, D] },
+  { id: "incident_police_deadline_soon", label: "Police report due soon", group: "incidents", roles: [A, M, D, DR] },
+  { id: "incident_police_deadline_overdue", label: "Police report overdue", group: "incidents", roles: [A, M, D, DR] },
+  { id: "incident_followup_updated", label: "Incident follow-up updated", group: "incidents", roles: [A, M] },
+
   { id: "maintenance_overdue", label: "Maintenance overdue (estimate)", group: "maintenance", roles: [A, M] },
   { id: "maintenance_due_soon", label: "Maintenance due soon (estimate)", group: "maintenance", roles: [A, M] },
   { id: "workshop_bill_waiting", label: "Workshop bill waiting for approval", group: "maintenance", roles: [A, M] },

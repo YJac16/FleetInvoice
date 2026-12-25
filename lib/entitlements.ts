@@ -98,6 +98,9 @@ export function moduleForPermission(permission: Permission): AppModule {
   }
   if (permission.startsWith("payroll:")) return "payroll";
   if (permission.startsWith("maintenance:")) return "maintenance";
+  // Incident follow-up (claims, excess, quotes, downtime) rides the maintenance
+  // module; the basic incident log (incidents:*) is core on every plan.
+  if (permission === "incidents:followup") return "maintenance";
   if (permission.startsWith("reports:")) return "reports";
   // employees:* (Passengers) is deliberately core: every plan, Starter included.
   return "core";
