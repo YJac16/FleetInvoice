@@ -6,6 +6,7 @@ import {
   isAppModule,
   type AppModule,
 } from "@/lib/entitlements";
+import { roleDisabledModules } from "@/lib/auth/role-modules";
 import { hasPermission, type Permission } from "@/lib/permissions";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -197,7 +198,10 @@ export async function assertAnyModuleAccess(
 
   // orgEntitledModules applies the fail-open rule, so NEVER_FAIL_OPEN modules
   // are only ever matched through a plan row.
-  const entitled = await orgEntitledModules(admin, input.organisationId);
+  // Per-role narrowing (feature_role_modules, default off): plan AND role setting. Can only remove.
+  const planEntitled = await orgEntitledModules(admin, input.organisationId);
+  const disabled = await roleDisabledModules(admin, input.organisationId, roles);
+  const entitled = planEntitled.filter((m) => !disabled.includes(m));
   const match = modules.find((m) => entitled.includes(m));
   if (!match) return deny(403, "module_not_entitled");
 

@@ -35,6 +35,7 @@ import { DashboardRoleDefaults } from "@/features/dashboard/components/dashboard
 import { NotificationPreferences } from "@/features/notifications/components/notification-preferences";
 import { InvoicesSection } from "@/features/settings/components/invoices-section";
 import { CompanyProfileCard, CurrentPlanCard, DriversCompletenessCard, VehiclesCompletenessCard } from "@/features/settings/components/org-profile-extras";
+import { RoleModulesCard } from "@/features/settings/components/role-modules-card";
 import { RemindersCard, ServiceIntervalsCard } from "@/features/settings/components/reminders-maintenance";
 import { UsersPage } from "@/features/users/components/users-page";
 import { CollapsibleCard } from "@/features/settings/components/org-profile-extras";
@@ -181,6 +182,7 @@ function OrganisationSettings() {
           <CollapsibleCard id="users" wide title="Users" summary="Invite people, change roles, suspend or re-send access.">
             <UsersPage embedded />
           </CollapsibleCard>
+          <RoleModulesCard organisationId={organisationId} />
           <RemindersCard organisationId={organisationId} />
           {isPlatformOwner || canModule("maintenance") ? <ServiceIntervalsCard organisationId={organisationId} /> : null}
           <CurrentPlanCard organisationId={organisationId} />
