@@ -5,6 +5,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isPublicBearerApiPath } from "../auth/cron-public-paths";
 import { env, isSupabaseConfigured } from "../env";
 
+/** getUser() may hang when Supabase Auth is slow: give up after this long. */
+export const AUTH_GETUSER_TIMEOUT_MS = 3000;
+const NEGATIVE_WL_MAX_AGE_S = 300;
+
+/** Any Supabase auth cookie (sb-<ref>-auth-token, incl. chunked .0/.1 parts). */
+export function hasSupabaseAuthCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+}
+
 export async function updateSession(request: NextRequest) {
   // Lets server layouts know the path (e.g. send drivers from /incidents to /driver/incidents).
   request.headers.set("x-goops-path", request.nextUrl.pathname);
@@ -48,9 +57,31 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Auth outage guard: a slow or failing getUser() must not bounce a signed-in user to /login
+  // (or hold the request until Vercel's 25 s limit). Without an auth cookie it is simply signed out.
+  let user: Awaited<ReturnType<typeof supabase.auth.getUser>>["data"]["user"] = null;
+  let authUnavailable = false;
+  try {
+    const result = await Promise.race([
+      supabase.auth.getUser(),
+      new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), AUTH_GETUSER_TIMEOUT_MS)),
+    ]);
+    if (result === "timeout") {
+      authUnavailable = true;
+    } else {
+      user = result.data.user;
+      const status = (result.error as { status?: number; name?: string } | null)?.status ?? 0;
+      if (!user && result.error && (status >= 500 || result.error.name === "AuthRetryableFetchError")) {
+        authUnavailable = true;
+      }
+    }
+  } catch {
+    authUnavailable = true;
+  }
+  if (authUnavailable && hasSupabaseAuthCookie(request)) {
+    // Let the server component / layout do its own check instead of redirecting.
+    return supabaseResponse;
+  }
 
   const pathname = request.nextUrl.pathname;
   const isPublicAuthRoute =
@@ -78,24 +109,21 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // White-label: resolve hostname → org theme (fail soft if migration not applied)
-  try {
-    const host = (request.headers.get("host") ?? "")
-      .split(":")[0]
-      .toLowerCase();
-    if (
-      host &&
-      !host.includes("localhost") &&
-      !host.endsWith(".vercel.app") &&
-      !request.cookies.get("workops_wl")
-    ) {
-      // Never let a slow database hold the request: abort after 1.5 s (the catch continues
-      // with the normal response and sets no cookie; negative results are not cached).
+  // White-label: resolve hostname -> org theme (fail soft if migration not applied).
+  // Hosts with no white-label row (or a slow lookup) get workops_wl=none for 5 min so the RPC
+  // is not paid on every request. "none" means no theme; the theme reader ignores it.
+  const wlSkipped = Boolean(request.cookies.get("workops_wl"));
+  const host = (request.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  if (host && !host.includes("localhost") && !host.endsWith(".vercel.app") && !wlSkipped) {
+    let hit = false;
+    try {
+      // Abort after 1.5 s: never let a slow database hold the request.
       const { data } = await supabase
         .rpc("lookup_white_label", { p_hostname: host })
         .abortSignal(AbortSignal.timeout(1500));
       const row = Array.isArray(data) ? data[0] : data;
       if (row?.organisation_id) {
+        hit = true;
         const payload = JSON.stringify({
           organisation_id: row.organisation_id,
           logo_url: row.logo_url,
@@ -108,9 +136,12 @@ export async function updateSession(request: NextRequest) {
           maxAge: 60 * 60 * 24,
         });
       }
+    } catch {
+      // RPC missing before 00014, timed out, or errored: continue without a theme
     }
-  } catch {
-    // RPC may be missing before 00014 — ignore
+    if (!hit) {
+      supabaseResponse.cookies.set("workops_wl", "none", { path: "/", sameSite: "lax", maxAge: NEGATIVE_WL_MAX_AGE_S });
+    }
   }
 
   return supabaseResponse;

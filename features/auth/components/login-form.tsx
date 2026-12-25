@@ -17,7 +17,7 @@ import {
   type LoginValues,
 } from "@/features/auth/schemas/auth";
 import { signInWithPassword } from "@/services/auth.service";
-import { getErrorMessage } from "@/utils/errors";
+import { getAuthErrorMessage } from "@/utils/errors";
 import { isSupabaseConfigured } from "@/lib/env";
 import { sanitizeAppRedirectPath } from "@/lib/auth/safe-redirect";
 import { readKeepSignedInPreference } from "@/lib/supabase/auth-persistence";
@@ -54,7 +54,7 @@ export function LoginForm() {
       router.replace(redirect);
       router.refresh();
     } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to sign in"));
+      toast.error(getAuthErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
