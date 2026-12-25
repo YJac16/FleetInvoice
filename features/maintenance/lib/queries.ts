@@ -217,10 +217,37 @@ export async function getBillFormOptions(
   const keepCategories = new Set((keep.categoryIds ?? []).filter(Boolean));
   type Named = { id: string; name: string; active: boolean };
 
+  // Preferred workshops and service types (N7): only read when the org flag is on, so with it off
+  // the supplier list below is exactly what it always was.
+  let preferredIds = new Set<string>();
+  let serviceTypes: string[] | undefined;
+  const flag = await supabase
+    .from("org_settings")
+    .select("feature_preferred_workshops")
+    .eq("organisation_id", organisationId)
+    .maybeSingle();
+  if ((flag.data as { feature_preferred_workshops?: boolean } | null)?.feature_preferred_workshops === true) {
+    const [pref, types] = await Promise.all([
+      supabase.from("suppliers").select("id").eq("organisation_id", organisationId).eq("preferred", true).is("deleted_at", null),
+      supabase.from("maintenance_service_types").select("name").eq("organisation_id", organisationId).eq("active", true).order("sort_order").order("name"),
+    ]);
+    if (!pref.error) preferredIds = new Set(((pref.data ?? []) as { id: string }[]).map((r) => r.id));
+    if (!types.error && (types.data ?? []).length > 0) serviceTypes = ((types.data ?? []) as { name: string }[]).map((r) => r.name);
+  }
+  const supplierOptions = ((suppliers.data ?? []) as Named[])
+    .filter((s) => s.active || s.id === keep.supplierId)
+    .map((s) => ({ value: s.id, label: s.active ? s.name : `${s.name} (inactive)` }));
+  const orderedSuppliers =
+    preferredIds.size === 0
+      ? supplierOptions
+      : [
+          ...supplierOptions.filter((s) => preferredIds.has(s.value)).map((s) => ({ ...s, label: `★ ${s.label}` })),
+          ...supplierOptions.filter((s) => !preferredIds.has(s.value)),
+        ];
+
   return {
-    suppliers: ((suppliers.data ?? []) as Named[])
-      .filter((s) => s.active || s.id === keep.supplierId)
-      .map((s) => ({ value: s.id, label: s.active ? s.name : `${s.name} (inactive)` })),
+    ...(serviceTypes ? { serviceTypes } : {}),
+    suppliers: orderedSuppliers,
     categories: ((categories.data ?? []) as Named[])
       .filter((c) => c.active || keepCategories.has(c.id))
       .map((c) => ({ value: c.id, label: c.active ? c.name : `${c.name} (inactive)` })),

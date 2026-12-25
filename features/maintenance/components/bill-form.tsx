@@ -144,6 +144,29 @@ export function BillForm({ billId, defaultValues, options }: Props) {
           <TextField control={control} name="vat_rate" label="VAT rate (%)" type="number" />
           <TextField control={control} name="odometer_km" label="Odometer km (optional)" type="number" />
         </div>
+        {options.serviceTypes?.length ? (
+          <div className="space-y-1.5" data-testid="service-type-chips">
+            <p className="text-sm font-medium">Service done (tap to add to the notes)</p>
+            <div className="flex flex-wrap gap-2">
+              {options.serviceTypes.map((t) => (
+                <Button
+                  key={t}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11"
+                  onClick={() => {
+                    const cur = (getValues("notes") ?? "").trim();
+                    if (cur.toLowerCase().split(/[,\n]/).map((x) => x.trim()).includes(t.toLowerCase())) return;
+                    setValue("notes", cur ? `${cur}, ${t}` : t, { shouldDirty: true });
+                  }}
+                >
+                  {t}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <TextAreaField control={control} name="notes" label="Notes (optional)" />
       </section>
 

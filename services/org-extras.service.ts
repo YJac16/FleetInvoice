@@ -1,5 +1,6 @@
 import type { CustomFieldDef, CustomFieldEntity, VehicleCategory } from "@/features/settings/lib/custom-fields";
 import { findMissingRequiredDocs, DRIVER_DOC_LABELS, type DriverDocRow, type DriverDocType, type RequiredDocRow } from "@/features/settings/lib/required-docs";
+import { cleanRequiredFields, TRIP_RULES_OFF, type TripRules } from "@/features/settings/lib/trip-rules";
 import { createClient } from "@/lib/supabase/client";
 import type { ComplianceMissingRow } from "@/services/compliance.service";
 
@@ -187,5 +188,69 @@ export async function saveCustomFieldValues(organisationId: string, entityId: st
 
 export async function setVehicleCategory(organisationId: string, vehicleId: string, categoryId: string | null): Promise<void> {
   const { error } = await createClient().from("vehicles").update({ category_id: categoryId }).eq("id", vehicleId).eq("organisation_id", organisationId);
+  if (error) throw error;
+}
+
+/* ---------- N6: trip rules ---------- */
+
+
+/**
+ * Required trip fields for the office trip dialogs. Off (nothing enforced) when the flag is off or
+ * the role cannot read org_settings. Existing trips are never changed: this only gates a save.
+ */
+export async function getTripRules(organisationId: string): Promise<TripRules> {
+  const { data, error } = await createClient()
+    .from("org_settings")
+    .select("feature_trip_rules, trip_required_fields, trip_number_format")
+    .eq("organisation_id", organisationId)
+    .maybeSingle();
+  if (error || !data) return TRIP_RULES_OFF;
+  const r = data as { feature_trip_rules?: boolean; trip_required_fields?: string[] | null; trip_number_format?: string | null };
+  if (r.feature_trip_rules !== true) return TRIP_RULES_OFF;
+  return { flagOn: true, required: cleanRequiredFields(r.trip_required_fields), format: r.trip_number_format ?? null };
+}
+
+/** Settings card read: same data, but the saved values show even while the flag is off. */
+export async function getTripRulesState(organisationId: string): Promise<TripRules> {
+  const { data, error } = await createClient()
+    .from("org_settings")
+    .select("feature_trip_rules, trip_required_fields, trip_number_format")
+    .eq("organisation_id", organisationId)
+    .maybeSingle();
+  if (error) throw error;
+  const r = (data ?? {}) as { feature_trip_rules?: boolean; trip_required_fields?: string[] | null; trip_number_format?: string | null };
+  return { flagOn: r.feature_trip_rules === true, required: cleanRequiredFields(r.trip_required_fields), format: r.trip_number_format ?? null };
+}
+
+/* ---------- N7: service types and preferred workshops ---------- */
+
+export type ServiceType = { id: string; name: string; active: boolean; sort_order: number };
+export type WorkshopRow = { id: string; name: string; active: boolean; preferred: boolean };
+export type WorkshopsState = { flagOn: boolean; serviceTypes: ServiceType[]; suppliers: WorkshopRow[] };
+
+export async function getWorkshopsState(organisationId: string): Promise<WorkshopsState> {
+  const supabase = createClient();
+  const [flag, types, sup] = await Promise.all([
+    supabase.from("org_settings").select("feature_preferred_workshops").eq("organisation_id", organisationId).maybeSingle(),
+    supabase.from("maintenance_service_types").select("id, name, active, sort_order").eq("organisation_id", organisationId).order("sort_order").order("name"),
+    supabase.from("suppliers").select("id, name, active, preferred").eq("organisation_id", organisationId).is("deleted_at", null).order("name"),
+  ]);
+  if (flag.error) throw flag.error;
+  if (types.error) throw types.error;
+  if (sup.error) throw sup.error;
+  return {
+    flagOn: (flag.data as { feature_preferred_workshops?: boolean } | null)?.feature_preferred_workshops === true,
+    serviceTypes: (types.data ?? []) as ServiceType[],
+    suppliers: (sup.data ?? []) as WorkshopRow[],
+  };
+}
+
+export async function addServiceType(organisationId: string, name: string, sortOrder: number): Promise<void> {
+  const { error } = await createClient().from("maintenance_service_types").insert({ organisation_id: organisationId, name, sort_order: sortOrder });
+  if (error) throw error;
+}
+
+export async function updateServiceType(organisationId: string, id: string, patch: { active?: boolean }): Promise<void> {
+  const { error } = await createClient().from("maintenance_service_types").update(patch).eq("id", id).eq("organisation_id", organisationId);
   if (error) throw error;
 }

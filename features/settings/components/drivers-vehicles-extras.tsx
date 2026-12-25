@@ -34,7 +34,7 @@ import {
 import { getErrorMessage } from "@/utils/errors";
 
 /** Flag row shared by both cards: platform owner switches it, everyone else sees why it is off. */
-function FlagRow({ id, title, flagOn, offText, loading, pending, onChange }: { id: string; title: string; flagOn: boolean; offText: string; loading: boolean; pending: boolean; onChange: (on: boolean) => void }) {
+export function FlagRow({ id, title, flagOn, offText, loading, pending, onChange }: { id: string; title: string; flagOn: boolean; offText: string; loading: boolean; pending: boolean; onChange: (on: boolean) => void }) {
   const { isPlatformOwner } = useOrg();
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 px-3 py-3" data-testid={`${id}-flag`}>

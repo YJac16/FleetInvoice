@@ -319,3 +319,29 @@ export async function saveVehicleIntervalAction(
   revalidatePath("/maintenance/due");
   return { ok: true, id: categoryId };
 }
+
+/**
+ * Preferred-workshop flag on a supplier (N7). Suppliers have no client write policy, so this goes
+ * through the same manage-access check and service client as the other maintenance writes. The org
+ * comes from the session; the supplier must belong to it.
+ */
+export async function setSupplierPreferredAction(supplierId: string, preferred: boolean): Promise<MaintenanceActionResult> {
+  if (typeof supplierId !== "string" || !UUID_RE.test(supplierId) || typeof preferred !== "boolean") {
+    return { ok: false, error: "invalid_input", message: "That supplier is not valid." };
+  }
+  const writer = await resolveWriter();
+  if (!writer.ok) return writer;
+  const { data, error } = await writer.admin
+    .from("suppliers")
+    .update({ preferred })
+    .eq("id", supplierId)
+    .eq("organisation_id", writer.organisationId)
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
+  if (error) return { ok: false, error: "unknown", message: "Couldn't save. Please try again." };
+  if (!data) return { ok: false, error: "not_found", message: "That supplier no longer exists." };
+  revalidatePath("/maintenance/suppliers");
+  revalidatePath("/maintenance/bills/new");
+  return { ok: true, id: supplierId };
+}

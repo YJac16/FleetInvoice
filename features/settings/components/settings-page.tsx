@@ -36,6 +36,7 @@ import { NotificationPreferences } from "@/features/notifications/components/not
 import { InvoicesSection } from "@/features/settings/components/invoices-section";
 import { CompanyProfileCard, CurrentPlanCard, DriversCompletenessCard, VehiclesCompletenessCard } from "@/features/settings/components/org-profile-extras";
 import { CustomFieldsCard, RequiredDocsCard } from "@/features/settings/components/drivers-vehicles-extras";
+import { TripRulesCard, WorkshopsCard } from "@/features/settings/components/trips-maintenance-extras";
 import { RoleModulesCard } from "@/features/settings/components/role-modules-card";
 import { RemindersCard, ServiceIntervalsCard } from "@/features/settings/components/reminders-maintenance";
 import { UsersPage } from "@/features/users/components/users-page";
@@ -191,6 +192,8 @@ function OrganisationSettings() {
           <VehiclesCompletenessCard organisationId={organisationId} />
           <RequiredDocsCard organisationId={organisationId} />
           <CustomFieldsCard organisationId={organisationId} />
+          <TripRulesCard organisationId={organisationId} />
+          {isPlatformOwner || canModule("maintenance") ? <WorkshopsCard organisationId={organisationId} /> : null}
         </>
       </AdminQueryGate>
     </div>

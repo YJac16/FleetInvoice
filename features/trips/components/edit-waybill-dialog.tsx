@@ -17,6 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useTripPriceDraft } from "@/features/billing/lib/use-trip-price-draft";
+import { getTripRules } from "@/services/org-extras.service";
+import { missingTripFields, tripRulesMessage } from "@/features/settings/lib/trip-rules";
 import { CustomFieldsPanel } from "@/features/settings/components/custom-fields-panel";
 import { TripAuditTimeline } from "@/features/trips/components/trip-audit-timeline";
 import { TripActorLine } from "@/features/trips/components/trip-actor-line";
@@ -176,9 +178,24 @@ export function EditWaybillDialog({
     setPriceSeeded(true);
   }, [open, trip, form, assignmentVehicleId, overrideQuery.data]);
 
+  // Required trip fields (N6): empty rules unless feature_trip_rules is on.
+  const rulesQuery = useQuery({
+    queryKey: ["trip-rules", organisationId],
+    queryFn: () => getTripRules(organisationId),
+    enabled: open,
+    retry: false,
+  });
+
   const saveMutation = useMutation({
     mutationFn: (values: FormValues) => {
       if (!trip) throw new Error("No trip selected");
+      const missing = missingTripFields(rulesQuery.data ?? { flagOn: false, required: [], format: null }, {
+        vehicle: values.vehicleId,
+        notes: values.notes,
+        total_km: values.totalKm,
+        pax_count: values.paxCount,
+      });
+      if (missing.length > 0) throw new Error(tripRulesMessage(missing));
       const plannedStart = `${values.date}T${values.time}:00+02:00`;
       return updateStaffTrip(trip.id, {
         plannedStart,
