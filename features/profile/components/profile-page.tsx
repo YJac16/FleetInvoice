@@ -11,7 +11,6 @@ import { z } from "zod";
 
 import { AdminLoading } from "@/components/admin/admin-loading";
 import { BusyButton } from "@/components/ui/busy-button";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { DriverThemeControl } from "@/features/driver-portal/components/driver-theme-control";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { PageHeader } from "@/components/shared/page-header";
@@ -20,6 +19,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NotificationSection } from "@/features/notifications/components/notification-preferences";
+import { useOrg } from "@/components/layout/org-context";
+import { DashboardSettingsSlot } from "@/features/dashboard/components/dashboard-settings-slot";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
 import {
   getMyEmployeeRecord,
@@ -64,8 +65,17 @@ export function ProfilePage({ variant = "ops", embedded = false }: ProfilePagePr
   const router = useRouter();
   const organisationId = useActiveOrgId();
   const fileRef = useRef<HTMLInputElement>(null);
+  const { activeRole, isPlatformOwner } = useOrg();
   const showHome = variant === "employee";
-  const isFieldPortal = variant === "employee" || variant === "driver";
+  // Company managers and employees keep Profile, Password and Theme only.
+  const showDashboardSlot =
+    variant === "driver" ||
+    (variant === "ops" &&
+      (isPlatformOwner ||
+        activeRole === "organisation_admin" ||
+        activeRole === "manager" ||
+        activeRole === "dispatcher" ||
+        activeRole === "supervisor"));
 
   const profileQuery = useQuery({
     queryKey: queryKeys.profile,
@@ -153,7 +163,7 @@ export function ProfilePage({ variant = "ops", embedded = false }: ProfilePagePr
   return (
     <div>
       {embedded ? null : <PageHeader
-        title="Profile"
+        title={variant === "driver" ? "Settings" : "Profile"}
         description={
           variant === "employee"
             ? "Update your photo, phone, and home address for pickups."
@@ -171,6 +181,7 @@ export function ProfilePage({ variant = "ops", embedded = false }: ProfilePagePr
         )
       ) : (
         <div className="max-w-lg space-y-6">
+          <h2 className="font-sans text-base font-semibold">Profile</h2>
           <div className="flex items-center gap-4">
             <Avatar className="size-20">
               {profile?.avatar_url ? (
@@ -260,36 +271,55 @@ export function ProfilePage({ variant = "ops", embedded = false }: ProfilePagePr
             )}
           </form>
 
-          <p className="text-sm text-muted-foreground">
-            <Link
-              href="/forgot-password"
-              className="inline-flex min-h-11 items-center underline underline-offset-4"
-            >
-              Change password
-            </Link>{" "}
-            (we email you a reset link).
-          </p>
+          <section aria-labelledby="settings-password-h" className="space-y-1 border-t pt-4">
+            <h2 id="settings-password-h" className="font-sans text-base font-semibold">
+              Password
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              <Link
+                href="/forgot-password"
+                className="inline-flex min-h-11 items-center underline underline-offset-4"
+              >
+                Change password
+              </Link>{" "}
+              (we email you a reset link).
+            </p>
+          </section>
 
+          {/* Only roles with alert types of their own see this (office roles, drivers). */}
           <NotificationSection mode="user" />
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-            {isFieldPortal ? (
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="text-sm text-muted-foreground">Theme</span>
-                {variant === "driver" ? (
-                  <DriverThemeControl />
-                ) : (
-                  <ThemeToggle />
-                )}
-              </div>
-            ) : (
-              <span className="text-sm text-muted-foreground">
-                Signed out users return to the login page.
-              </span>
-            )}
+          <section aria-labelledby="settings-theme-h" className="space-y-2 border-t pt-4">
+            <h2 id="settings-theme-h" className="font-sans text-base font-semibold">
+              Theme
+            </h2>
+            <DriverThemeControl />
+          </section>
+
+          {showDashboardSlot ? (
+            <DashboardSettingsSlot audience={variant === "driver" ? "driver" : "office"} />
+          ) : null}
+
+          {variant === "driver" ? (
+            <section aria-labelledby="settings-docs-h" className="space-y-1 border-t pt-4">
+              <h2 id="settings-docs-h" className="font-sans text-base font-semibold">
+                My documents
+              </h2>
+              <Link
+                href="/driver/documents"
+                className="inline-flex min-h-11 items-center underline underline-offset-4"
+              >
+                Open my documents
+              </Link>
+            </section>
+          ) : null}
+
+          <div className="flex items-center justify-between gap-3 border-t pt-4">
+            <span className="text-sm text-muted-foreground">Signed out users return to the login page.</span>
             <Button
               type="button"
               variant="outline"
+              className="min-h-11"
               onClick={() => void handleSignOut()}
             >
               Sign out
