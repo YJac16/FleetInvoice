@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { NavBadgesProvider } from "@/components/layout/nav-badges";
 import { OrgProvider } from "@/components/layout/org-context";
 import { PageFadeIn } from "@/components/shared/page-fade-in";
 import type { MembershipWithOrg, Profile } from "@/types";
@@ -30,6 +31,7 @@ export function AppShell({
       initialOrganisationId={activeOrganisationId}
       isPlatformOwner={isPlatformOwner}
     >
+      <NavBadgesProvider>
       <div className="invoice-print-flow flex min-h-screen bg-background">
         <div className="hidden shrink-0 self-stretch md:flex print:hidden">
           <AppSidebar rail />
@@ -43,6 +45,7 @@ export function AppShell({
           </main>
         </div>
       </div>
+      </NavBadgesProvider>
     </OrgProvider>
   );
 }

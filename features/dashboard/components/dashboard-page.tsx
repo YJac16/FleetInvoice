@@ -1,11 +1,13 @@
 "use client";
 
 import { NO_DRIVER_LABEL } from "@/lib/no-assignee-labels";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Bus, Car, CircleUser, Radar } from "lucide-react";
 
+import { publishMaintenanceOverdue } from "@/components/layout/nav-badges";
 import { AdminQueryGate } from "@/components/admin/admin-loading";
 import { useOrg } from "@/components/layout/org-context";
 import { DateRangeFilter } from "@/components/shared/date-range-filter";
@@ -42,6 +44,8 @@ import {
   MaintenanceCostsChart,
   TripsByStatusChart,
 } from "@/features/dashboard/components/dashboard-visuals";
+import { MaintenanceDueCard } from "@/features/dashboard/components/maintenance-due-card";
+import type { MaintenanceDueCardData } from "@/features/dashboard/lib/maintenance-card";
 import { DashboardSummaryCards } from "@/features/dashboard/components/dashboard-summary";
 import { queryKeys } from "@/utils/query";
 
@@ -55,12 +59,24 @@ const BROWSE_GROUP_ORDER: NavGroupId[] = [
   "system",
 ];
 
-export function DashboardPage() {
+export function DashboardPage({
+  maintenanceDue = null,
+}: {
+  /** Server-computed forecast rows (null: no access or unavailable). */
+  maintenanceDue?: MaintenanceDueCardData | null;
+}) {
   const { can, canModule, profile, activeRole, isPlatformOwner } = useOrg();
   const router = useRouter();
   const organisationId = useActiveOrgId();
   const { range, setPreset, setCustomRange } = useDateRangeFilter("this_week");
   const rangeHref = usePreservedRangeHref();
+  const queryClient = useQueryClient();
+
+  // Share the overdue count with the nav badge (no extra query).
+  useEffect(() => {
+    if (organisationId && maintenanceDue)
+      publishMaintenanceOverdue(queryClient, organisationId, maintenanceDue.overdue);
+  }, [queryClient, organisationId, maintenanceDue]);
 
   const countsQuery = useQuery({
     queryKey: organisationId
@@ -205,6 +221,12 @@ export function DashboardPage() {
           {summaryAccess.maintenanceCosts && summaryQuery.data.maintenanceCosts ? (
             <MaintenanceCostsChart months={summaryQuery.data.maintenanceCosts} />
           ) : null}
+        </div>
+      ) : null}
+
+      {maintenanceDue && can("maintenance:view") && canModule("maintenance") ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <MaintenanceDueCard data={maintenanceDue} />
         </div>
       ) : null}
 

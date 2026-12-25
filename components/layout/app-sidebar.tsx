@@ -16,6 +16,7 @@ import {
   rowClass,
   useVisibleNav,
 } from "@/components/layout/nav-parts";
+import { useNavBadges } from "@/components/layout/nav-badges";
 import { usePreservedRangeHref } from "@/hooks/use-preserved-range-href";
 import type { NavBadgeMap } from "@/lib/nav-model";
 import { cn } from "@/lib/utils";
@@ -271,7 +272,9 @@ function DesktopSidebar({ onNavigate, badges }: AppSidebarProps) {
   );
 }
 
-export function AppSidebar({ onNavigate, rail = false, badges }: AppSidebarProps) {
+export function AppSidebar({ onNavigate, rail = false, badges: override }: AppSidebarProps) {
+  const live = useNavBadges();
+  const badges = override ?? live;
   if (rail) return <DesktopSidebar onNavigate={onNavigate} badges={badges} />;
   return <MobileNavContent onNavigate={onNavigate} badges={badges} />;
 }
