@@ -11,6 +11,7 @@ import type { Profile } from "@/types";
 
 const setTheme = vi.fn();
 
+vi.mock("@/features/notifications/actions", () => ({ getServerAlertData: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/driver/log",
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),

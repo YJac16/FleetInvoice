@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DriverShell } from "@/components/layout/driver-shell";
 import type { Profile } from "@/types";
 
+vi.mock("@/features/notifications/actions", () => ({ getServerAlertData: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/driver/submissions",
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),

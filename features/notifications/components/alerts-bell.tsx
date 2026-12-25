@@ -32,6 +32,7 @@ const TAG_CLASS: Record<AlertSeverity, string> = {
 function useIsDesktop() {
   const [desktop, setDesktop] = useState(true);
   useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
     const mq = window.matchMedia("(min-width: 768px)");
     const update = () => setDesktop(mq.matches);
     update();
