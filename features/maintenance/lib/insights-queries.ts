@@ -116,6 +116,9 @@ export type DueRow = {
   dateBasis: "months" | "km" | null;
   overdue: boolean;
   hasEstimate: boolean;
+  /** Odometer on the last Final bill and the latest known reading (from data already read). */
+  lastOdometerKm: number | null;
+  currentKm: number | null;
   /** Last paid incl. VAT. null for managers (no rand) or when unknown. */
   cost: number | null;
 };
@@ -228,6 +231,8 @@ export async function listDue(
         category_name: interval.category_name,
         last_bill_date: last.bill_date,
         ...due,
+        lastOdometerKm: last.odometer_km,
+        currentKm,
         cost: opts.includeCost ? last.line_incl : null,
       });
     }

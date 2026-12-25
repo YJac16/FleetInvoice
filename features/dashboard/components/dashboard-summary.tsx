@@ -1,10 +1,9 @@
 import Link from "next/link";
+import { FileText, ShieldCheck, type LucideIcon } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import type { DashboardSummary } from "@/features/dashboard/lib/summary";
 import { formatZarAmount } from "@/features/invoices/lib/invoice-print-format";
-
-const MAX_DRIVERS = 5;
 
 function plural(n: number, one: string, many = `${one}s`) {
   return `${n} ${n === 1 ? one : many}`;
@@ -12,14 +11,21 @@ function plural(n: number, one: string, many = `${one}s`) {
 
 /** Morning summary: real numbers; small charts sit beside it (dashboard-visuals). */
 export function DashboardSummaryCards({ summary }: { summary: DashboardSummary }) {
-  const { invoices, vehiclesDue, driverTrips } = summary;
-  const items: Array<{ key: string; title: string; href?: string; lines: string[] }> = [];
+  const { invoices, vehiclesDue } = summary;
+  const items: Array<{
+    key: string;
+    title: string;
+    href?: string;
+    lines: string[];
+    icon: LucideIcon;
+  }> = [];
 
   if (invoices && invoices.count > 0) {
     items.push({
       key: "invoices",
       title: "Unpaid invoices",
       href: "/invoices",
+      icon: FileText,
       lines: [`${plural(invoices.count, "invoice")} issued`, formatZarAmount(invoices.total)],
     });
   }
@@ -31,33 +37,39 @@ export function DashboardSummaryCards({ summary }: { summary: DashboardSummary }
       key: "vehicles",
       title: "Vehicle papers",
       href: "/compliance",
+      icon: ShieldCheck,
       lines,
     });
   }
-  if (driverTrips && driverTrips.length > 0) {
-    items.push({
-      key: "drivers",
-      title: "Drivers' trips this week",
-      href: "/trips",
-      lines: driverTrips
-        .slice(0, MAX_DRIVERS)
-        .map((d) => `${d.name} · ${plural(d.trips, "trip")}`),
-    });
-  }
-
   if (items.length === 0) return null;
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="dashboard-summary">
-      {items.map((item) => {
+      {items.map((item, index) => {
+        const Icon = item.icon;
         const card = (
-          <Card className="h-full rounded-2xl border-border/80 shadow-none">
+          <Card
+            style={{ "--go-i": index } as React.CSSProperties}
+            className="go-rise go-lift h-full rounded-2xl border-border/80 shadow-none"
+          >
             <CardContent className="space-y-1 p-4">
-              <p className="text-sm font-medium text-muted-foreground">{item.title}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium text-muted-foreground">{item.title}</p>
+                <span
+                  aria-hidden
+                  className="grid size-8 place-items-center rounded-lg bg-[#e6f0ff] text-[#0050c8]"
+                >
+                  <Icon className="size-4" />
+                </span>
+              </div>
               {item.lines.map((line, i) => (
                 <p
                   key={line}
-                  className={i === 0 ? "text-lg font-semibold tabular-nums" : "text-sm tabular-nums"}
+                  className={
+                    i === 0
+                      ? "text-2xl font-semibold tracking-tight tabular-nums"
+                      : "text-sm tabular-nums"
+                  }
                 >
                   {line}
                 </p>
@@ -66,7 +78,7 @@ export function DashboardSummaryCards({ summary }: { summary: DashboardSummary }
           </Card>
         );
         return item.href ? (
-          <Link key={item.key} href={item.href} className="block">
+          <Link key={item.key} href={item.href} className="block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-[#006dff]">
             {card}
           </Link>
         ) : (

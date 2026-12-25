@@ -122,11 +122,12 @@ describe("dashboard visuals", () => {
     expect(months.at(-1)).toEqual({ month: "2026-11", total: 300 });
   });
 
-  it("renders nothing when there is no money to show", () => {
+  it("shows an empty state (no amounts) when there is no money to show", () => {
     const empty = totalsByInvoiceStatus([]);
     const { container } = render(<InvoiceTotalsChart totals={empty} />);
-    expect(container.firstChild).toBeNull();
+    expect(container.querySelector("[data-empty-chart]")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/R\s?\d/);
     const c2 = render(<MaintenanceCostsChart months={[{ month: "2026-11", total: 0 }]} />);
-    expect(c2.container.firstChild).toBeNull();
+    expect(c2.container.querySelector("[data-empty-chart]")).toBeTruthy();
   });
 });

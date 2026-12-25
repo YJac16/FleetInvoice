@@ -37,8 +37,10 @@ import {
   getDashboardSummary,
 } from "@/services/dashboard.service";
 import {
+  DriverTripsChart,
   InvoiceTotalsChart,
   MaintenanceCostsChart,
+  TripsByStatusChart,
 } from "@/features/dashboard/components/dashboard-visuals";
 import { DashboardSummaryCards } from "@/features/dashboard/components/dashboard-summary";
 import { queryKeys } from "@/utils/query";
@@ -191,8 +193,12 @@ export function DashboardPage() {
 
       {summaryQuery.data &&
       ((summaryQuery.data.invoiceStatusTotals && summaryAccess.invoices) ||
-        (summaryQuery.data.maintenanceCosts && summaryAccess.maintenanceCosts)) ? (
+        (summaryQuery.data.maintenanceCosts && summaryAccess.maintenanceCosts) ||
+        (summaryQuery.data.driverTrips && summaryAccess.trips)) ? (
         <div className="grid gap-3 sm:grid-cols-2" data-testid="dashboard-visuals">
+          {summaryAccess.trips && summaryQuery.data.driverTrips ? (
+            <DriverTripsChart drivers={summaryQuery.data.driverTrips} />
+          ) : null}
           {summaryAccess.invoices && summaryQuery.data.invoiceStatusTotals ? (
             <InvoiceTotalsChart totals={summaryQuery.data.invoiceStatusTotals} />
           ) : null}
@@ -300,6 +306,9 @@ export function DashboardPage() {
                     : undefined
               }
             />
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <TripsByStatusChart ops={ops} rangeLabel={formatRangeLabel(range)} />
           </div>
           </div>
         </RangeQueryBody>

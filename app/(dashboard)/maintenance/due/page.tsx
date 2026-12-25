@@ -3,6 +3,8 @@ import { IntervalEditor } from "@/features/maintenance/components/interval-edito
 import { MaintenanceTabs } from "@/features/maintenance/components/maintenance-tabs";
 import { formatZarAmount } from "@/features/invoices/lib/invoice-print-format";
 import { getMaintenancePageContext } from "@/features/maintenance/lib/page-context";
+import { ServiceProgressBar, ServiceStatusBadge } from "@/features/maintenance/components/service-status";
+import { serviceProgress, serviceStatus } from "@/features/maintenance/lib/service-status";
 import { listDue, listIntervals } from "@/features/maintenance/lib/insights-queries";
 import { PORTAL_CLOCK_TIME_ZONE } from "@/lib/time/portal-clock";
 
@@ -45,11 +47,7 @@ export default async function MaintenanceDuePage() {
                   <p className="truncate text-sm font-medium">{r.category_name}</p>
                   <p className="truncate text-xs text-muted-foreground">{r.vehicle_label}</p>
                 </div>
-                {r.overdue ? (
-                  <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
-                    Overdue
-                  </span>
-                ) : null}
+                <ServiceStatusBadge status={serviceStatus(r, today)} />
               </div>
               <dl className="grid grid-cols-2 gap-2 text-sm tabular-nums sm:grid-cols-4">
                 <div>
@@ -71,6 +69,16 @@ export default async function MaintenanceDuePage() {
                   </div>
                 ) : null}
               </dl>
+              {(() => {
+                const progress = serviceProgress(r, today);
+                return progress ? (
+                  <ServiceProgressBar
+                    progress={progress}
+                    status={serviceStatus(r, today)}
+                    label={`${r.category_name}, ${r.vehicle_label}: progress to next service (estimate)`}
+                  />
+                ) : null;
+              })()}
               {!r.hasEstimate ? (
                 <p className="text-xs text-muted-foreground">
                   Not enough data: the last bill has no odometer reading and no month interval is set.

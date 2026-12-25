@@ -124,6 +124,7 @@ function RailItem(p: RailItemProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const control = useRef<HTMLAnchorElement & HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  const pointerFocus = useRef(false);
   const [hover, setHover] = useState(false);
   const [focusVisible, setFocusVisible] = useState(false);
   const [open, setOpen] = useState(false);
@@ -179,12 +180,8 @@ function RailItem(p: RailItemProps) {
         if (p.flyout) closeSoon();
       }}
       onFocus={(e) => {
-        let visible = true;
-        try {
-          visible = (e.target as HTMLElement).matches(":focus-visible");
-        } catch {
-          /* old engine: treat as keyboard focus */
-        }
+        // Keyboard focus (not a mouse/touch press) opens flyouts and tooltips.
+        const visible = !pointerFocus.current;
         if ((e.target as Node) === control.current) {
           setFocusVisible(visible);
           measure();
@@ -195,7 +192,11 @@ function RailItem(p: RailItemProps) {
         const next = e.relatedTarget as Node | null;
         if (next && wrap.current?.contains(next)) return;
         setFocusVisible(false);
+        pointerFocus.current = false;
         if (p.flyout) closeSoon();
+      }}
+      onPointerDown={() => {
+        pointerFocus.current = true;
       }}
       onKeyDown={(e: ReactKeyboardEvent) => {
         if (e.key !== "Escape") return;
