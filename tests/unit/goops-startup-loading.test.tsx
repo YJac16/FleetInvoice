@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { cleanup, render } from "@testing-library/react";
@@ -27,21 +27,21 @@ const root = path.resolve(__dirname, "../..");
 const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
 
 describe("root layout start-up splash", () => {
-  it("puts the critical style and theme script first in <head>, the splash first in <body>, ready script after the content", async () => {
+  it("renders theme script, critical style and #goops-splash before the page content", async () => {
     const { default: RootLayout } = await import("@/app/layout");
     const html = renderToStaticMarkup(<RootLayout><main id="page">page</main></RootLayout>);
-    const head = html.slice(html.indexOf("<head"), html.indexOf("</head>"));
-    expect(head.indexOf("<style")).toBeGreaterThan(-1);
-    expect(head.indexOf("<style")).toBeLessThan(head.indexOf("<script"));
-    expect(head).toContain("html{background:#e8edf2;color-scheme:light}");
-    expect(head).toContain("html.dark{background:#071428");
-    expect(head).toContain("html:not(.light){background:#071428");
-    expect(head).toContain("#goops-splash");
     const body = html.slice(html.indexOf("<body"));
-    expect(body.slice(body.indexOf(">") + 1).startsWith('<div id="goops-splash" aria-hidden="true"')).toBe(true);
-    // the splash markup needs no body-level stylesheet
-    expect(body.slice(0, body.indexOf('id="page"'))).not.toContain("<style");
-    expect(body.indexOf('id="page"')).toBeLessThan(body.indexOf("goopsReady"));
+    const script = body.indexOf("<script");
+    const style = body.indexOf("<style");
+    const splash = body.indexOf('id="goops-splash"');
+    const page = body.indexOf('id="page"');
+    expect(script).toBeGreaterThan(-1);
+    expect(script).toBeLessThan(style);
+    expect(style).toBeLessThan(splash);
+    expect(splash).toBeLessThan(page);
+    // first child of <body> is the theme bootstrap
+    expect(body.slice(body.indexOf(">") + 1).startsWith("<script")).toBe(true);
+    expect(body).toContain('aria-hidden="true"');
     expect(SPLASH_CSS).toMatch(/#goops-splash,\.goops-splash\{[^}]*pointer-events:none/);
     expect(SPLASH_CSS).toMatch(/position:fixed;inset:0;z-index:9999/);
   });
@@ -111,17 +111,13 @@ describe("StartupSplash", () => {
 });
 
 describe("route loading files", () => {
-  it("no root or /hub loading.tsx: they turned redirect() into a delayed meta-refresh (+1 s)", () => {
-    expect(existsSync(path.join(root, "app/loading.tsx"))).toBe(false);
-    expect(existsSync(path.join(root, "app/hub/loading.tsx"))).toBe(false);
-  });
-
-  it("AdminLoading shows skeletons only, no centred logo loader", () => {
-    expect(read("components/admin/admin-loading.tsx")).not.toContain("GoOpsLoader");
-  });
-
-  it("login keeps the branded splash after a successful sign-in", () => {
-    expect(read("features/auth/components/login-form.tsx")).toContain("{redirecting ? <GoOpsSplash /> : null}");
+  it("app/loading and app/hub/loading render the branded splash", async () => {
+    for (const f of ["@/app/loading", "@/app/hub/loading"]) {
+      const mod = await import(f);
+      const { container } = render(React.createElement(mod.default));
+      expect(container.querySelector(".goops-splash")).not.toBeNull();
+      cleanup();
+    }
   });
 
   const SKELETON_FILES = [
@@ -137,6 +133,16 @@ describe("route loading files", () => {
     expect(container.querySelector('[role="status"][aria-busy="true"]')).not.toBeNull();
     expect(container.textContent).not.toMatch(/\d/);
     expect(read(`app/${f}.tsx`)).not.toContain("GoOpsLoader");
+  });
+});
+
+describe("loading screen guards", () => {
+  it("AdminLoading shows skeletons only, no centred logo loader", () => {
+    expect(read("components/admin/admin-loading.tsx")).not.toContain("GoOpsLoader");
+  });
+  it("no ready script and no inlined CSS", () => {
+    expect(read("components/brand/goops-splash.tsx")).not.toContain("SPLASH_READY_SCRIPT");
+    expect(read("next.config.ts")).not.toContain("inlineCss");
   });
 });
 

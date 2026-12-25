@@ -11,9 +11,6 @@ import { GOOPS_MARK_PATH } from "@/components/brand/goops-mark-path";
 export const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var t=localStorage.getItem('theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var e=document.documentElement;e.classList.remove('light','dark');e.classList.add(d?'dark':'light');e.style.colorScheme=d?'dark':'light';}catch(_){}})();`;
 
 export const SPLASH_CSS = `
-html{background:#e8edf2;color-scheme:light}
-html.dark{background:#071428;color-scheme:dark}
-@media (prefers-color-scheme:dark){html:not(.light){background:#071428;color-scheme:dark}}
 #goops-splash,.goops-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#e8edf2;pointer-events:none}
 .goops-lockup{display:flex;flex-direction:column;align-items:center;opacity:0;transform:scale(.98);animation:goops-splash-in 300ms cubic-bezier(0,0,.2,1) forwards}
 .goops-row{display:inline-flex;align-items:center;gap:8px}
@@ -33,9 +30,6 @@ html[data-goops-ready] #goops-splash{animation-delay:0s}
 @media (prefers-reduced-motion:reduce){.goops-lockup{animation:none;opacity:1;transform:none}.goops-bar::after{animation:none;width:100%;transform:none;opacity:.55}#goops-splash{animation:goops-splash-out 1ms linear 8s forwards}html[data-goops-ready] #goops-splash{animation-delay:0s}}
 @media print{#goops-splash,.goops-splash{display:none}}
 `.trim();
-
-/** Runs right after the first page content is parsed: hide the splash on first content paint, not after hydration. */
-export const SPLASH_READY_SCRIPT = `(function(){var d=document.documentElement;requestAnimationFrame(function(){d.dataset.goopsReady='1'})})();`;
 
 function Lockup() {
   return (

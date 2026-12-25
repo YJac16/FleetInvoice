@@ -1,10 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Inline the CSS in the HTML (Next 15.5 experimental). The stylesheet <link> is render-blocking and
-  // costs a second round trip before first paint (WebKit stays white until it arrives); the inline
-  // splash <style> and the app CSS now arrive with the document itself.
-  experimental: { inlineCss: true },
   turbopack: {
     root: process.cwd(),
   },
