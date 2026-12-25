@@ -10,6 +10,7 @@ import {
   type DigestUser,
 } from "@/features/notifications/lib/digest";
 import { listDue } from "@/features/maintenance/lib/insights-queries";
+import { getOrgThresholds } from "@/features/maintenance/lib/org-thresholds";
 import { serviceStatus } from "@/features/maintenance/lib/service-status";
 import type { BillAlertRow, IncidentAlertRow, InvoiceAlertInput, MaintenanceAlertRow, TripAlertInput } from "@/features/notifications/lib/alerts";
 import type { ComplianceRenewalRow, ComplianceSubjectKind } from "@/services/compliance.service";
@@ -74,8 +75,9 @@ async function run(request: Request) {
       const maintenance: MaintenanceAlertRow[] = [];
       if (followupModule) {
         const today0 = sastParts(now).date;
+        const dueSoon = (await getOrgThresholds(admin, o.id)).dueSoonDays;
         for (const r of await listDue(o.id, { today: today0, includeCost: false, client: admin })) {
-          const st = serviceStatus(r, today0);
+          const st = serviceStatus(r, today0, dueSoon);
           if (st === "overdue" || st === "due_soon") maintenance.push({ key: r.key, vehicle: r.vehicle_label, part: r.category_name, status: st, dueKm: r.dueKm, dueDate: r.dueDate });
         }
       }

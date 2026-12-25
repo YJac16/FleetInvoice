@@ -39,3 +39,13 @@ export async function getVehicleExpiryRows(organisationId: string) {
     docs: (d.data ?? []) as { vehicle_id: string; doc_type: string; expires_at: string | null }[],
   };
 }
+
+export async function getOrgThresholdRow(organisationId: string): Promise<{ reminder_lead_days: number; maintenance_due_soon_days: number } | null> {
+  const { data, error } = await createClient()
+    .from("org_settings")
+    .select("reminder_lead_days, maintenance_due_soon_days")
+    .eq("organisation_id", organisationId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as { reminder_lead_days: number; maintenance_due_soon_days: number } | null) ?? null;
+}

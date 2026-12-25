@@ -11,6 +11,7 @@ import {
   type OwnerFilter,
   type Verdict,
 } from "@/features/maintenance/lib/worth-keeping";
+import { resolveInterval, type VehicleOverride } from "@/features/maintenance/lib/interval-resolution";
 import { formatVehicleLabel } from "@/features/vehicles/lib/vehicle-label";
 import { createClient } from "@/lib/supabase/server";
 
@@ -157,8 +158,15 @@ export async function listDue(
 ): Promise<DueRow[]> {
   // `client` lets the log-only digest cron run the same forecast with the service client (no session there).
   const supabase = opts.client ?? (await createClient());
-  const intervals = (await listIntervals(organisationId, supabase)).filter(
-    (i) => i.interval_km != null || i.interval_months != null
+  const allIntervals = await listIntervals(organisationId, supabase);
+  // Per-vehicle overrides (admin and manager can read; any failure = no overrides = today's result).
+  const ovRes = await supabase
+    .from("maintenance_vehicle_intervals")
+    .select("vehicle_id, category_id, interval_km, interval_months")
+    .eq("organisation_id", organisationId);
+  const overrides: VehicleOverride[] = ovRes.error ? [] : ((ovRes.data ?? []) as VehicleOverride[]);
+  const intervals = allIntervals.filter(
+    (i) => i.interval_km != null || i.interval_months != null || overrides.some((o) => o.category_id === i.category_id)
   );
   if (intervals.length === 0) return [];
 
@@ -214,12 +222,14 @@ export async function listDue(
       if (!cur || l.bill_date > cur.bill_date) best.set(l.vehicle_id, l);
     }
     for (const [vehicleId, last] of best) {
+      const resolved = resolveInterval(vehicleId, interval.category_id, overrides, interval);
+      if (!resolved) continue;
       const vr = readings.get(vehicleId) ?? [];
       const currentKm = vr.length ? Math.max(...vr.map((r) => r.km)) : null;
       const due = computeDue({
         today: opts.today,
-        intervalKm: interval.interval_km,
-        intervalMonths: interval.interval_months,
+        intervalKm: resolved.interval_km,
+        intervalMonths: resolved.interval_months,
         lastBillDate: last.bill_date,
         lastOdometerKm: last.odometer_km,
         currentKm,

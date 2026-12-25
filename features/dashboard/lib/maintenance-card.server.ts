@@ -1,3 +1,5 @@
+import { getOrgThresholds } from "@/features/maintenance/lib/org-thresholds";
+import { createClient } from "@/lib/supabase/server";
 import "server-only";
 
 import {
@@ -32,10 +34,12 @@ export async function getDashboardMaintenanceDue(): Promise<MaintenanceDueCardDa
     if (!view.ok) return null;
 
     const intervals = await listIntervals(organisationId);
-    const hasIntervals = intervals.some((i) => i.interval_km != null || i.interval_months != null);
     const today = todayInSast();
-    const rows = hasIntervals ? await listDue(organisationId, { today, includeCost: false }) : [];
-    return buildMaintenanceCard(rows, today, { hasIntervals, canEditIntervals: admin.ok });
+    // listDue resolves vehicle overrides, so a per-vehicle interval alone also counts as "has intervals".
+    const rows = await listDue(organisationId, { today, includeCost: false });
+    const hasIntervals = rows.length > 0 || intervals.some((i) => i.interval_km != null || i.interval_months != null);
+    const { dueSoonDays } = await getOrgThresholds(await createClient(), organisationId);
+    return buildMaintenanceCard(rows, today, { hasIntervals, canEditIntervals: admin.ok, dueSoonDays });
   } catch {
     return null;
   }

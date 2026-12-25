@@ -50,6 +50,7 @@ import { DashboardRoleDefaults } from "@/features/dashboard/components/dashboard
 import { NotificationPreferences } from "@/features/notifications/components/notification-preferences";
 import { InvoicePrintPreview } from "@/features/settings/components/invoice-print-preview";
 import { CompanyProfileCard, CurrentPlanCard, DriversCompletenessCard, VehiclesCompletenessCard } from "@/features/settings/components/org-profile-extras";
+import { RemindersCard, ServiceIntervalsCard } from "@/features/settings/components/reminders-maintenance";
 import { UsersPage } from "@/features/users/components/users-page";
 import { CollapsibleCard } from "@/features/settings/components/org-profile-extras";
 import { ServiceLocationsSettings } from "@/features/settings/components/service-locations-settings";
@@ -122,7 +123,7 @@ function AccountNumberField({
 }
 
 function OrganisationSettings() {
-  const { activeRole, isPlatformOwner } = useOrg();
+  const { activeRole, isPlatformOwner, canModule } = useOrg();
   const organisationId = useActiveOrgId();
   const bankingAllowed = canReadInvoiceBanking(activeRole, isPlatformOwner);
   const isOrgAdmin = activeRole === "organisation_admin" || isPlatformOwner;
@@ -520,6 +521,8 @@ function OrganisationSettings() {
           <CollapsibleCard id="users" wide title="Users" summary="Invite people, change roles, suspend or re-send access.">
             <UsersPage embedded />
           </CollapsibleCard>
+          <RemindersCard organisationId={organisationId} />
+          {isPlatformOwner || canModule("maintenance") ? <ServiceIntervalsCard organisationId={organisationId} /> : null}
           <CurrentPlanCard organisationId={organisationId} />
           <DriversCompletenessCard organisationId={organisationId} />
           <VehiclesCompletenessCard organisationId={organisationId} />

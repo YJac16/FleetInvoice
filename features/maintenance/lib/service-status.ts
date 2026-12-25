@@ -22,10 +22,11 @@ export type StatusInput = {
 const DAY_MS = 86_400_000;
 const day = (iso: string) => Math.floor(Date.parse(`${iso}T00:00:00Z`) / DAY_MS);
 
-export function serviceStatus(row: StatusInput, today: string): ServiceStatus {
+/** `dueSoonDays` = org_settings.maintenance_due_soon_days (default 30 = today). */
+export function serviceStatus(row: StatusInput, today: string, dueSoonDays: number = DUE_SOON_DAYS): ServiceStatus {
   if (!row.hasEstimate) return "unknown";
   if (row.overdue) return "overdue";
-  if (row.dueDate && day(row.dueDate) - day(today) <= DUE_SOON_DAYS) return "due_soon";
+  if (row.dueDate && day(row.dueDate) - day(today) <= dueSoonDays) return "due_soon";
   return "ok";
 }
 

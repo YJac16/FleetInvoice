@@ -35,6 +35,8 @@ import {
   listMyReads,
   upsertMyReads,
 } from "@/services/notification-preferences.service";
+import { getOrgThresholds } from "@/features/maintenance/lib/org-thresholds";
+import { createClient as createBrowserClient } from "@/lib/supabase/client";
 import { listIncidentsForAlerts } from "@/services/incidents.service";
 import { incidentAccess } from "@/lib/incidents/access";
 import { listMyAdminNotifications, markAdminNotificationRead } from "@/services/admin-notifications.service";
@@ -60,6 +62,13 @@ export function useAlerts() {
     queryFn: () => (isDriver ? listMyCompliance(orgId!) : listComplianceRenewals(orgId!, COMPLIANCE_WINDOW_DAYS)),
     enabled: on && (isOffice || isDriver),
     ...opts,
+  });
+  const thresholds = useQuery({
+    queryKey: ["alerts", "thresholds", org],
+    queryFn: () => getOrgThresholds(createBrowserClient(), orgId!),
+    enabled: on && isMoney, // org_settings is readable by admin and manager only; others keep the default 30
+    retry: false,
+    staleTime: 120_000,
   });
   const server = useQuery({
     queryKey: ["alerts", "server", org],
@@ -156,7 +165,7 @@ export function useAlerts() {
   const alerts = useMemo<Alert[]>(() => {
     const now = new Date();
     const list: Alert[] = [];
-    if (compliance.data) list.push(...complianceAlerts(compliance.data, isDriver ? "/driver/documents" : "/compliance"));
+    if (compliance.data) list.push(...complianceAlerts(compliance.data, isDriver ? "/driver/documents" : "/compliance", thresholds.data?.reminderLeadDays));
     if (server.data) {
       list.push(...maintenanceAlerts(server.data.maintenance), ...billAlerts(server.data.bills));
     }
@@ -182,7 +191,7 @@ export function useAlerts() {
         return allowed.has(type) && resolveChannels(type, u, o).inApp;
       })
     );
-  }, [prefs.data, orgDefaults.data, activeRole, isPlatformOwner, compliance.data, server.data, pending.data, invoices.data, adminInbox.data, driverInbox.data, mySubmissions.data, incidents.data, isDriver, canModule]);
+  }, [prefs.data, orgDefaults.data, activeRole, isPlatformOwner, compliance.data, server.data, pending.data, invoices.data, adminInbox.data, driverInbox.data, mySubmissions.data, incidents.data, isDriver, canModule, thresholds.data]);
 
   const readMutation = useMutation({
     mutationFn: async (a: Alert) => {

@@ -53,7 +53,10 @@ const KIND_LABEL: Record<ComplianceSubjectKind, string> = {
 
 export const COMPLIANCE_WINDOW_DAYS = 60;
 
-export function complianceAlerts(rows: readonly ComplianceRenewalRow[], href: string): Alert[] {
+export const DEFAULT_REMINDER_LEAD_DAYS = 30;
+
+/** `leadDays` (org_settings.reminder_lead_days, default 30) sets the middle "expiring soon" bucket of the bell. */
+export function complianceAlerts(rows: readonly ComplianceRenewalRow[], href: string, leadDays: number = DEFAULT_REMINDER_LEAD_DAYS): Alert[] {
   return rows
     .filter((r) => r.days_remaining <= COMPLIANCE_WINDOW_DAYS)
     .map((r) => {
@@ -70,8 +73,8 @@ export function complianceAlerts(rows: readonly ComplianceRenewalRow[], href: st
         ? "Expired"
         : r.days_remaining <= 7
           ? "Within 7 days"
-          : r.days_remaining <= 30
-            ? "Within 30 days"
+          : r.days_remaining <= leadDays
+            ? `Within ${leadDays} days`
             : "Within 60 days";
       return {
         key: `compliance:${r.subject_kind}:${r.subject_id}:${r.expires_on}`,

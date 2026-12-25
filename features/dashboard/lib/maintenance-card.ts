@@ -50,7 +50,7 @@ type DueLike = {
 export function buildMaintenanceCard(
   due: readonly DueLike[],
   today: string,
-  opts: { hasIntervals: boolean; canEditIntervals: boolean; limit?: number }
+  opts: { hasIntervals: boolean; canEditIntervals: boolean; limit?: number; dueSoonDays?: number }
 ): MaintenanceDueCardData {
   const rows = due.map((r, i) => ({
     i,
@@ -58,7 +58,7 @@ export function buildMaintenanceCard(
       key: r.key,
       vehicle: r.vehicle_label,
       part: r.category_name,
-      status: serviceStatus(r, today),
+      status: serviceStatus(r, today, opts.dueSoonDays),
       dueKm: r.dueKm,
       dueDate: r.dueDate,
       progress: serviceProgress({ ...r, last_bill_date: r.last_bill_date }, today),

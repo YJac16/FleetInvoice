@@ -257,3 +257,65 @@ export async function saveIntervalAction(
   revalidatePath("/maintenance/due");
   return { ok: true, id: categoryId };
 }
+
+/* ---------- Settings > Service intervals (admin) ---------- */
+
+export async function listIntervalSettingsAction(): Promise<
+  | { ok: true; intervals: Awaited<ReturnType<typeof import("@/features/maintenance/lib/insights-queries").listIntervals>>; overrides: Array<{ vehicle_id: string; category_id: string; interval_km: number | null; interval_months: number | null }> }
+  | Denied
+> {
+  const session = await getSessionContext();
+  if (!session?.activeOrganisationId) return { ok: false, error: "unauthenticated", message: "Please sign in again." };
+  const organisationId = session.activeOrganisationId;
+  const access = await assertMaintenanceAdminAccess({ organisationId, userId: session.userId });
+  if (!access.ok) return { ok: false, error: access.error, message: "Only an administrator can change intervals." };
+  const { listIntervals } = await import("@/features/maintenance/lib/insights-queries");
+  const supabase = await createClient();
+  const [intervals, ov] = await Promise.all([
+    listIntervals(organisationId),
+    supabase.from("maintenance_vehicle_intervals").select("vehicle_id, category_id, interval_km, interval_months").eq("organisation_id", organisationId),
+  ]);
+  return { ok: true, intervals, overrides: ov.error ? [] : ((ov.data ?? []) as never) };
+}
+
+/** Per-vehicle override for one category. Both blank removes it (falls back to the org interval). Admin only. */
+export async function saveVehicleIntervalAction(
+  vehicleId: string,
+  categoryId: string,
+  intervalKm: string,
+  intervalMonths: string
+): Promise<MaintenanceActionResult> {
+  const session = await getSessionContext();
+  if (!session) return { ok: false, error: "unauthenticated", message: "Please sign in again." };
+  const organisationId = session.activeOrganisationId;
+  if (!organisationId) return { ok: false, error: "forbidden", message: "Choose an organisation first." };
+  const access = await assertMaintenanceAdminAccess({ organisationId, userId: session.userId });
+  if (!access.ok) return { ok: false, error: access.error, message: "Only an administrator can change intervals." };
+  if (!UUID_RE.test(vehicleId) || !UUID_RE.test(categoryId)) return { ok: false, error: "invalid", message: "Unknown vehicle or category." };
+  const parse = (v: string): number | null | "bad" => {
+    const t = v.trim();
+    if (t === "") return null;
+    if (!/^\d+$/.test(t)) return "bad";
+    const n = Number(t);
+    return n > 0 && n <= 10_000_000 ? n : "bad";
+  };
+  const km = parse(intervalKm);
+  const months = parse(intervalMonths);
+  if (km === "bad" || months === "bad") return { ok: false, error: "invalid", message: "Enter whole numbers above 0, or leave blank." };
+  const supabase = await createClient();
+  // The vehicle must belong to this organisation (RLS also enforces it).
+  const { data: v } = await supabase.from("vehicles").select("id").eq("id", vehicleId).eq("organisation_id", organisationId).maybeSingle();
+  if (!v) return { ok: false, error: "invalid", message: "Unknown vehicle." };
+  const { error } =
+    km == null && months == null
+      ? await supabase.from("maintenance_vehicle_intervals").delete().eq("organisation_id", organisationId).eq("vehicle_id", vehicleId).eq("category_id", categoryId)
+      : await supabase
+          .from("maintenance_vehicle_intervals")
+          .upsert(
+            { organisation_id: organisationId, vehicle_id: vehicleId, category_id: categoryId, interval_km: km, interval_months: months, updated_by: session.userId },
+            { onConflict: "vehicle_id,category_id" }
+          );
+  if (error) return { ok: false, error: "save_failed", message: "Couldn't save the interval." };
+  revalidatePath("/maintenance/due");
+  return { ok: true, id: categoryId };
+}

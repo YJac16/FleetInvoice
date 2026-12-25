@@ -231,7 +231,11 @@ export function UsersPage({ embedded = false }: { embedded?: boolean } = {}) {
   });
 
   const resendMutation = useMutation({
-    mutationFn: (invitationId: string) => resendInvitation(invitationId),
+    mutationFn: (invitationId: string) => {
+      // Explicit guard (UI/client side) in addition to database RLS: only users:manage may re-send.
+      if (!canManage || (embedded && !can("settings:manage"))) throw new Error("You do not have permission to re-send access.");
+      return resendInvitation(invitationId);
+    },
     onSuccess: async ({ inviteUrl }) => {
       let copied = false;
       try {

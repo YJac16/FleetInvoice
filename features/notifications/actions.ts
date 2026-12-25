@@ -2,13 +2,14 @@
 
 import type { BillAlertRow, MaintenanceAlertRow } from "@/features/notifications/lib/alerts";
 import { listDue } from "@/features/maintenance/lib/insights-queries";
+import { getOrgThresholds } from "@/features/maintenance/lib/org-thresholds";
 import { serviceStatus } from "@/features/maintenance/lib/service-status";
 import { assertMaintenanceAccess } from "@/lib/auth/maintenance-access";
 import { getSessionContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { PORTAL_CLOCK_TIME_ZONE } from "@/lib/time/portal-clock";
 
-export type ServerAlertData = { maintenance: MaintenanceAlertRow[]; bills: BillAlertRow[] };
+export type ServerAlertData = { maintenance: MaintenanceAlertRow[]; bills: BillAlertRow[]; reminderLeadDays?: number };
 
 /**
  * Maintenance + workshop-bill alert rows, same access rule as the dashboard
@@ -25,10 +26,11 @@ export async function getServerAlertData(): Promise<ServerAlertData | null> {
     if (!access.ok) return null;
 
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: PORTAL_CLOCK_TIME_ZONE }).format(new Date());
+    const thresholds = await getOrgThresholds(await createClient(), organisationId);
     const due = await listDue(organisationId, { today, includeCost: false });
     const maintenance: MaintenanceAlertRow[] = [];
     for (const r of due) {
-      const status = serviceStatus(r, today);
+      const status = serviceStatus(r, today, thresholds.dueSoonDays);
       if (status === "overdue" || status === "due_soon")
         maintenance.push({
           key: r.key,
@@ -59,7 +61,7 @@ export async function getServerAlertData(): Promise<ServerAlertData | null> {
       const s = Array.isArray(b.supplier) ? b.supplier[0] : b.supplier;
       return { id: b.id, billDate: b.bill_date, invoiceRef: b.invoice_ref, supplier: s?.name ?? "Supplier" };
     });
-    return { maintenance, bills };
+    return { maintenance, bills, reminderLeadDays: thresholds.reminderLeadDays };
   } catch {
     return null;
   }

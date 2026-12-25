@@ -7,6 +7,8 @@ import { getMaintenancePageContext } from "@/features/maintenance/lib/page-conte
 import { ServiceProgressBar, ServiceStatusBadge } from "@/features/maintenance/components/service-status";
 import { serviceProgress, serviceStatus } from "@/features/maintenance/lib/service-status";
 import { listDue, listIntervals } from "@/features/maintenance/lib/insights-queries";
+import { getOrgThresholds } from "@/features/maintenance/lib/org-thresholds";
+import { createClient } from "@/lib/supabase/server";
 import { PORTAL_CLOCK_TIME_ZONE } from "@/lib/time/portal-clock";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +23,7 @@ export default async function MaintenanceDuePage() {
   const ctx = await getMaintenancePageContext("view");
   const today = todayInSast();
   // Managers see due dates and km only; rand amounts are admin-only.
+  const { dueSoonDays } = await getOrgThresholds(await createClient(), ctx.organisationId);
   const [rows, intervals] = await Promise.all([
     listDue(ctx.organisationId, { today, includeCost: ctx.isAdmin }),
     ctx.isAdmin ? listIntervals(ctx.organisationId) : Promise.resolve([]),
@@ -48,7 +51,7 @@ export default async function MaintenanceDuePage() {
                   <p className="truncate text-sm font-medium">{r.category_name}</p>
                   <p className="truncate text-xs text-muted-foreground">{r.vehicle_label}</p>
                 </div>
-                <ServiceStatusBadge status={serviceStatus(r, today)} />
+                <ServiceStatusBadge status={serviceStatus(r, today, dueSoonDays)} />
               </div>
               <dl className="grid grid-cols-2 gap-2 text-sm tabular-nums sm:grid-cols-4">
                 <div>
@@ -75,7 +78,7 @@ export default async function MaintenanceDuePage() {
                 return progress ? (
                   <ServiceProgressBar
                     progress={progress}
-                    status={serviceStatus(r, today)}
+                    status={serviceStatus(r, today, dueSoonDays)}
                     label={`${r.category_name}, ${r.vehicle_label}: progress to next service (estimate)`}
                   />
                 ) : null;

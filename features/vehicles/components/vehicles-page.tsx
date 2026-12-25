@@ -175,6 +175,8 @@ export function VehiclesPage() {
             : ["vehicles", "none"]
         }
         columns={columns}
+        // Other columns wrap so the Capture / Docs / Edit / Archive cell keeps its full width at 1440 (no clipping, no table scroll).
+        wrapCells
         list={listVehicles}
         create={
           canManage
