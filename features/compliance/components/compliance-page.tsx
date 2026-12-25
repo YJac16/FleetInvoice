@@ -281,7 +281,7 @@ export function CompliancePage() {
         rows={4}
       >
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="go-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               title="Overdue"
               value={counts.expired}

@@ -163,6 +163,7 @@ export function DriverShell({
   activeOrganisationId,
   isPlatformOwner,
 }: DriverShellProps) {
+  const pathname = usePathname();
   return (
     <OrgProvider
       profile={profile}
@@ -175,7 +176,7 @@ export function DriverShell({
           <DriverHeader profile={profile} />
           <main className="driver-tab-clearance mx-auto w-full min-w-0 max-w-lg flex-1 px-4 pt-4 md:px-6">
             <StaffTripGpsTracker />
-            <PageFadeIn>{children}</PageFadeIn>
+            <PageFadeIn key={pathname}>{children}</PageFadeIn>
           </main>
           <DriverBottomNav />
         </DriverPresenceProvider>

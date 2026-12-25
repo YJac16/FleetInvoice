@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const DURATION_MS = 300;
+import { MOTION } from "@/lib/motion";
+
+const DURATION_MS = MOTION.countUpMs;
 const NUMERIC = /^(R?)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?$/;
 
 type Parsed = { prefix: string; target: number; decimals: number; grouped: boolean };
@@ -39,9 +41,10 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * Counts up to `value` once, on first mount (<=300ms). The server-rendered and
- * final text is always exactly `value`; non-numeric values and reduced motion
- * skip the animation.
+ * Counts up to `value` once, on first mount (~600ms, requestAnimationFrame, no
+ * loop). The final text is always exactly `value`. While counting, the moving
+ * digits are aria-hidden and an sr-only span carries the final value at once
+ * (no aria-live). Non-numeric values and reduced motion skip the animation.
  */
 export function CountUp({ value }: { value: string | number }) {
   const [text, setText] = useState<string | null>(null); // null = show `value`
@@ -72,5 +75,11 @@ export function CountUp({ value }: { value: string | number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on first data
   }, []);
 
-  return <>{text ?? value}</>;
+  if (text === null) return <>{value}</>;
+  return (
+    <>
+      <span aria-hidden="true">{text}</span>
+      <span className="sr-only">{value}</span>
+    </>
+  );
 }

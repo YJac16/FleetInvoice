@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FileText, ShieldCheck, type LucideIcon } from "lucide-react";
 
+import { CountUp } from "@/components/shared/count-up";
 import { Card, CardContent } from "@/components/ui/card";
 import type { DashboardSummary } from "@/features/dashboard/lib/summary";
 import { formatZarAmount } from "@/features/invoices/lib/invoice-print-format";
@@ -71,7 +72,7 @@ export function DashboardSummaryCards({ summary }: { summary: DashboardSummary }
                       : "text-sm tabular-nums"
                   }
                 >
-                  {line}
+                  {i === 0 ? <CountUp value={line} /> : line}
                 </p>
               ))}
             </CardContent>

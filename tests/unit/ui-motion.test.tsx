@@ -55,7 +55,8 @@ describe("CountUp", () => {
     mockMotion(false);
     const { container } = render(<CountUp value="R12,345" />);
     act(() => void vi.advanceTimersByTime(150));
-    expect(container.textContent).toMatch(/^R\d{1,3}(,\d{3})*$/);
+    const moving = container.querySelector('[aria-hidden="true"]')?.textContent ?? "";
+    expect(moving).toMatch(/^R\d{1,3}(,\d{3})*$/);
   });
 
   it("does not animate under reduced motion or for non-numeric values", () => {

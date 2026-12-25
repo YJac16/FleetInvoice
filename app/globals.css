@@ -396,10 +396,23 @@ body:has([data-demo-bar]) {
 }
 
 /*
- * GoOps light motion for admin/manager views (cards, charts). Once-only:
- * nothing loops. Card rise 250ms ease-out, stagger index capped at 3 (--go-i),
- * chart draw-in once, hover lift 150ms on pointer devices only. All of it is
- * switched off under prefers-reduced-motion: reduce.
+ * Motion tokens (twins of lib/motion.ts). Durations 150-300ms (charts 400ms),
+ * ease-out entering, ease-in leaving. Only transform and opacity are animated.
+ */
+:root {
+  --motion-fast: 150ms;
+  --motion-base: 250ms;
+  --motion-slow: 300ms;
+  --motion-chart: 400ms;
+  --motion-stagger: 40ms;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/*
+ * GoOps motion for admin/manager views (cards, charts, pop-outs). Once-only
+ * except the skeleton shimmer. Everything is switched off by the global guard
+ * under prefers-reduced-motion: reduce (below).
  */
 @media (prefers-reduced-motion: no-preference) {
   @keyframes go-rise {
@@ -418,49 +431,81 @@ body:has([data-demo-bar]) {
     from { opacity: 0; transform: scale(0.94); }
     to { opacity: 1; transform: none; }
   }
-  .go-rise {
-    animation: go-rise 250ms ease-out both;
-    animation-delay: calc(min(var(--go-i, 0), 3) * 60ms);
+  @keyframes go-menu-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: none; }
   }
+  @keyframes go-menu-out {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: scale(0.96); }
+  }
+  @keyframes go-shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
+  .go-rise {
+    animation: go-rise var(--motion-base) var(--ease-out) both;
+    animation-delay: calc(min(var(--go-i, 0), 8) * var(--motion-stagger));
+  }
+  /* Children of a .go-stagger grid get their stagger index from position (max 8). */
+  .go-stagger > :nth-child(1) { --go-i: 0; }
+  .go-stagger > :nth-child(2) { --go-i: 1; }
+  .go-stagger > :nth-child(3) { --go-i: 2; }
+  .go-stagger > :nth-child(4) { --go-i: 3; }
+  .go-stagger > :nth-child(5) { --go-i: 4; }
+  .go-stagger > :nth-child(6) { --go-i: 5; }
+  .go-stagger > :nth-child(7) { --go-i: 6; }
+  .go-stagger > :nth-child(n + 8) { --go-i: 7; }
   .go-grow-x {
     transform-origin: left center;
-    animation: go-grow-x 600ms ease-out both;
+    animation: go-grow-x var(--motion-chart) var(--ease-out) both;
   }
   .go-grow-y {
     transform-origin: center bottom;
-    animation: go-grow-y 600ms ease-out both;
+    animation: go-grow-y var(--motion-chart) var(--ease-out) both;
   }
   .go-pop {
     transform-origin: center;
-    animation: go-pop 500ms ease-out both;
+    animation: go-pop var(--motion-slow) var(--ease-out) both;
+  }
+  /* Rail pop-out: grows from the icon it hangs off (left edge), leaves with ease-in. */
+  .go-menu {
+    transform-origin: left top;
+    animation: go-menu-in var(--motion-fast) var(--ease-out) both;
+  }
+  .go-menu[data-leaving] {
+    animation: go-menu-out var(--motion-fast) var(--ease-in) both;
   }
   @media (hover: hover) and (pointer: fine) {
     .go-lift {
-      transition: transform 150ms ease-out, box-shadow 150ms ease-out;
+      transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
     }
     .go-lift:hover {
       transform: translateY(-2px);
       box-shadow: 0 8px 20px -10px rgb(11 31 59 / 0.35);
     }
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .go-rise,
-  .go-grow-x,
-  .go-grow-y,
-  .go-pop {
-    animation: none !important;
+  .go-lift:active {
+    transform: scale(0.99);
   }
-  .go-lift {
-    transition: none !important;
-    transform: none !important;
+  /* Theme switch: next ThemeTransition adds .theme-anim for ~260ms after a change (never on first paint). */
+  html.theme-anim,
+  html.theme-anim *,
+  html.theme-anim *::before,
+  html.theme-anim *::after {
+    transition:
+      background-color 200ms var(--ease-out),
+      color 200ms var(--ease-out),
+      border-color 200ms var(--ease-out),
+      fill 200ms var(--ease-out),
+      stroke 200ms var(--ease-out) !important;
   }
 }
 
 /*
  * Motion (<=300ms, opacity only, off under reduced motion). Skeletons fade in
- * once, then keep pulsing; a skeleton inside a PageFadeIn grid skips its own
- * fade so there is only one.
+ * once, then shimmer with a soft sweep (transform only); a skeleton inside a
+ * PageFadeIn grid skips its own fade so there is only one.
  */
 @keyframes skeleton-fade-in {
   from { opacity: 0; }
@@ -468,17 +513,50 @@ body:has([data-demo-bar]) {
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-slot="skeleton"] {
-    animation: skeleton-fade-in 300ms ease-out, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    position: relative;
+    overflow: hidden;
+    animation: skeleton-fade-in 300ms ease-out;
+  }
+  [data-slot="skeleton"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.4), transparent);
+    animation: go-shimmer 1.6s var(--ease-out) infinite;
+  }
+  .dark [data-slot="skeleton"]::after {
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent);
   }
   [data-skeleton-fade] [data-slot="skeleton"] {
-    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    animation: none;
   }
   /* One toast style: sonner's 400ms enter/exit tightened to 300ms. */
   [data-sonner-toast] {
     transition: transform 300ms, opacity 300ms, height 300ms, box-shadow 200ms !important;
   }
 }
+/*
+ * Global reduced-motion guard: every animation and transition in the app
+ * collapses to an instant change (opacity-only fades become instant too).
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .go-lift {
+    transform: none !important;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   [data-slot="skeleton"] { animation: none; }
+  [data-slot="skeleton"]::after { display: none; }
   [data-sonner-toast] { transition: none !important; animation: none !important; }
 }

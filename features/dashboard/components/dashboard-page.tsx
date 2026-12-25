@@ -261,7 +261,7 @@ export function DashboardPage({
           skeleton={
             <CardGridSkeleton
               cards={5}
-              className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-5"
+              className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-5"
             />
           }
         >
@@ -271,7 +271,7 @@ export function DashboardPage({
           <h2 className="mb-3 font-heading text-lg">
             Operations · {formatRangeLabel(range)}
           </h2>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+          <div className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
             <StatCard
               compact
               title="In progress"
@@ -338,7 +338,7 @@ export function DashboardPage({
         <RangeQueryBody query={countsQuery}>
         <div>
           <h2 className="mb-3 font-heading text-lg">Organisation</h2>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <div className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard
               compact
               title="Drivers"

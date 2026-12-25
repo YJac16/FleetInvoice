@@ -76,7 +76,25 @@ function SectionButton({
   const [rect, setRect] = useState<{ top: number; right: number } | null>(null);
   const [top, setTop] = useState<number | null>(null);
   const [focusFirst, setFocusFirst] = useState(false);
-  const pop = useTopLayer<HTMLDivElement>(open && rect !== null);
+  // Keep the pop-out mounted for one exit animation (skipped under reduced motion and where matchMedia is absent).
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setLeaving(false);
+      return;
+    }
+    const canAnimate =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!canAnimate || !rect) return;
+    setLeaving(true);
+    const t = window.setTimeout(() => setLeaving(false), 150);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only react to open changing
+  }, [open]);
+  const shown = (open || leaving) && rect !== null;
+  const pop = useTopLayer<HTMLDivElement>(shown);
 
   const sectionActive = section.id === active.sectionId;
   const dotBadge = section.items.map((i) => badges?.[i.href]).find((b) => b !== undefined);
@@ -209,9 +227,10 @@ function SectionButton({
         {dotBadge ? <AttentionDot label={dotBadge.label} /> : null}
       </button>
 
-      {open && rect ? (
+      {shown && rect ? (
         <div
           ref={pop}
+          data-leaving={open ? undefined : ""}
           popover="manual"
           role="group"
           aria-label={`${section.label} pages`}
@@ -228,7 +247,7 @@ function SectionButton({
             maxWidth: `calc(100vw - ${rect.right + 16}px)`,
             maxHeight: "calc(100dvh - 72px)",
           }}
-          className="fixed inset-auto z-[80] m-0 min-w-[200px] overflow-y-auto rounded-xl border border-[#d5dde6] bg-white p-1.5 font-sans text-[#0b1f3b] shadow-[0_12px_32px_-10px_rgba(11,31,59,.4)] dark:border-white/10 dark:bg-[#12294a] dark:text-white"
+          className="go-menu fixed inset-auto z-[80] m-0 min-w-[200px] overflow-y-auto rounded-xl border border-[#d5dde6] bg-white p-1.5 font-sans text-[#0b1f3b] shadow-[0_12px_32px_-10px_rgba(11,31,59,.4)] dark:border-white/10 dark:bg-[#12294a] dark:text-white"
         >
           <p className="px-2.5 pt-1.5 pb-1 text-[11px] font-medium tracking-wide text-[#5a6b82] uppercase dark:text-[#9fb3cc]">
             {section.label}

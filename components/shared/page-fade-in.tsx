@@ -16,7 +16,7 @@ export function PageFadeIn({
     <div
       {...rest}
       className={cn(
-        "motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300 motion-reduce:animate-none",
+        "motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-300 motion-safe:ease-out motion-reduce:animate-none",
         className
       )}
     >

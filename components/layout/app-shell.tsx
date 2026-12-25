@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
@@ -24,6 +25,7 @@ export function AppShell({
   activeOrganisationId,
   isPlatformOwner,
 }: AppShellProps) {
+  const pathname = usePathname();
   return (
     <OrgProvider
       profile={profile}
@@ -42,7 +44,8 @@ export function AppShell({
             <AppHeader />
           </div>
           <main className="invoice-print-flow flex-1 px-4 py-8 md:px-8 print:p-0">
-            <PageFadeIn>{children}</PageFadeIn>
+            {/* key = route: the content area re-animates on each navigation, the nav and rail do not. */}
+            <PageFadeIn key={pathname}>{children}</PageFadeIn>
           </main>
         </div>
       </div>

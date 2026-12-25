@@ -28,8 +28,8 @@ export function StatCard({
   const card = (
     <Card
       className={cn(
-        "rounded-2xl border-border/80 shadow-none",
-        href && "transition-colors hover:bg-muted/40",
+        "go-rise rounded-2xl border-border/80 shadow-none",
+        href && "transition-colors duration-150 hover:bg-muted/40 motion-safe:active:scale-[0.99]",
         !href && className
       )}
     >

@@ -196,7 +196,7 @@ export function AlertsBell({ tone = "admin" }: { tone?: "admin" | "driver" }) {
         <Popover.Positioner side="bottom" align="end" sideOffset={8} className="z-50">
           <Popover.Popup
             aria-label="Notifications"
-            className="flex max-h-[min(32rem,calc(100dvh-5rem))] w-[22rem] max-w-[calc(100vw-1rem)] flex-col rounded-xl border bg-popover py-3 text-popover-foreground shadow-lg outline-none"
+            className="flex max-h-[min(32rem,calc(100dvh-5rem))] w-[22rem] max-w-[calc(100vw-1rem)] origin-(--transform-origin) flex-col rounded-xl border bg-popover py-3 text-popover-foreground shadow-lg outline-none transition-[opacity,transform] duration-150 ease-out data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:ease-in motion-reduce:transition-none"
           >
             <Popover.Title className="px-4 pb-1 font-sans text-sm font-semibold">Notifications</Popover.Title>
             {list}

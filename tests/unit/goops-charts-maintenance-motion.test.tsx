@@ -111,13 +111,14 @@ describe("motion", () => {
     const { container } = render(<DriverTripsChart drivers={[{ driverId: "1", name: "Driver A", trips: 3 }]} />);
     expect(container.querySelector(".go-rise.go-lift")).toBeTruthy();
     expect(container.querySelector(".go-grow-x")).toBeTruthy();
+    // One global guard collapses every animation and transition under reduce.
     const reduce = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-    expect(reduce).toMatch(/\.go-rise[\s\S]*animation:\s*none/);
-    expect(reduce).toMatch(/\.go-lift[\s\S]*transition:\s*none/);
-    // Everything animated sits inside no-preference; nothing loops.
-    const goBlock = css.slice(css.indexOf("GoOps light motion"), css.indexOf("Motion (<=300ms"));
+    expect(reduce).toMatch(/animation-duration:\s*0\.01ms\s*!important/);
+    expect(reduce).toMatch(/transition-duration:\s*0\.01ms\s*!important/);
+    // Everything animated sits inside no-preference; the card/chart block never loops.
+    const goBlock = css.slice(css.indexOf("GoOps motion for admin"), css.indexOf("Motion (<=300ms"));
     expect(goBlock).not.toMatch(/infinite/);
     expect(goBlock).toMatch(/@media \(prefers-reduced-motion: no-preference\)/);
-    expect(goBlock).toMatch(/250ms ease-out/);
+    expect(goBlock).toMatch(/var\(--motion-base\)/);
   });
 });
