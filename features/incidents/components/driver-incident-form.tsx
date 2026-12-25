@@ -93,7 +93,7 @@ export function captureLocation(): Promise<GeoResult> {
   });
 }
 
-export function DriverIncidentForm({ incidentId }: { incidentId?: string }) {
+export function DriverIncidentForm({ incidentId, listPath = "/driver/incidents" }: { incidentId?: string; listPath?: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const organisationId = useActiveOrgId();
@@ -114,6 +114,7 @@ export function DriverIncidentForm({ incidentId }: { incidentId?: string }) {
   const [geoError, setGeoError] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(!editing);
+  const [vehiclePicked, setVehiclePicked] = useState(false);
   const set = <K extends keyof IncidentFormState>(k: K, v: IncidentFormState[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const driverQuery = useQuery({
@@ -162,10 +163,25 @@ export function DriverIncidentForm({ incidentId }: { incidentId?: string }) {
   useEffect(() => {
     if (!editing && assignedVehicleId) setForm((f) => (f.vehicle_id ? f : { ...f, vehicle_id: assignedVehicleId }));
   }, [assignedVehicleId, editing]);
-  const activeTripId = useMemo(() => (tripsQuery.data ?? []).find((t) => t.status === "in_progress")?.id ?? "", [tripsQuery.data]);
+  // The in-progress trip (else today's next trip) and the vehicle it is assigned to.
+  const currentTrip = useMemo(() => {
+    const trips = tripsQuery.data ?? [];
+    return trips.find((t) => t.status === "in_progress") ?? null;
+  }, [tripsQuery.data]);
+  const activeTripId = currentTrip?.id ?? "";
+  const tripVehicleId = useMemo(
+    () => currentTrip?.trip_assignments?.find((a) => !a.released_at && a.vehicle_id)?.vehicle_id ?? "",
+    [currentTrip]
+  );
   useEffect(() => {
-    if (!editing && activeTripId) setForm((f) => (f.trip_id ? f : { ...f, trip_id: activeTripId }));
-  }, [activeTripId, editing]);
+    if (editing) return;
+    setForm((f) => ({
+      ...f,
+      trip_id: f.trip_id || activeTripId,
+      // trip vehicle wins over the standing assignment, but never over a vehicle the driver picked
+      vehicle_id: vehiclePicked ? f.vehicle_id : tripVehicleId || f.vehicle_id,
+    }));
+  }, [activeTripId, tripVehicleId, editing, vehiclePicked]);
 
   const occurredIso = /^\d{4}-\d{2}-\d{2}$/.test(form.date) && /^\d{2}:\d{2}$/.test(form.time) ? sastToIso(form.date, form.time) : null;
   const view = occurredIso
@@ -250,11 +266,11 @@ export function DriverIncidentForm({ incidentId }: { incidentId?: string }) {
       await queryClient.invalidateQueries({ queryKey: ["incident-detail"] });
       if (failures.length) {
         toast.error(`Saved, but some items did not upload: ${failures.join("; ")}`);
-        router.replace(`/driver/incidents/${id}`);
+        router.replace(`${listPath}/${id}`);
         return;
       }
       toast.success(submit ? "Report submitted" : "Draft saved");
-      router.push("/driver/incidents");
+      router.push(listPath);
     },
     onError: (e) => {
       if (e instanceof Error && e.message === "validation") return;
@@ -324,7 +340,10 @@ export function DriverIncidentForm({ incidentId }: { incidentId?: string }) {
         <TextInput id="inc-address" label="Address or landmark" value={form.location_address} onChange={(v) => set("location_address", v)} />
 
         <Field label="Vehicle" htmlFor="inc-vehicle">
-          <select id="inc-vehicle" className={SELECT_CLASS} value={form.vehicle_id} onChange={(e) => set("vehicle_id", e.target.value)}>
+          <select id="inc-vehicle" className={SELECT_CLASS} value={form.vehicle_id} onChange={(e) => {
+              setVehiclePicked(true);
+              set("vehicle_id", e.target.value);
+            }}>
             <option value="">Choose the vehicle</option>
             {(vehiclesQuery.data ?? []).map((v) => (
               <option key={v.id} value={v.id}>

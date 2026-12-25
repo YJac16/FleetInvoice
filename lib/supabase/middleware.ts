@@ -6,6 +6,8 @@ import { isPublicBearerApiPath } from "../auth/cron-public-paths";
 import { env, isSupabaseConfigured } from "../env";
 
 export async function updateSession(request: NextRequest) {
+  // Lets server layouts know the path (e.g. send drivers from /incidents to /driver/incidents).
+  request.headers.set("x-goops-path", request.nextUrl.pathname);
   let supabaseResponse = NextResponse.next({ request });
 
   if (!isSupabaseConfigured()) {

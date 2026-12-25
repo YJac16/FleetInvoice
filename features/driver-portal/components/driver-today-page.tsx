@@ -1,5 +1,6 @@
 "use client";
 
+import { DriverIncidentsLink } from "@/features/incidents/components/driver-incidents-link";
 import {
   keepPreviousData,
   useMutation,
@@ -201,6 +202,7 @@ export function DriverTodayPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
+      <DriverIncidentsLink />
       <div className="flex min-w-0 items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
