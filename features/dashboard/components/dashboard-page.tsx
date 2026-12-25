@@ -14,6 +14,7 @@ import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { CompactSelect } from "@/components/shared/compact-select";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CardGridSkeleton } from "@/components/shared/card-grid-skeleton";
+import { greetingWord } from "@/features/dashboard/lib/greeting";
 import { PageHeader } from "@/components/shared/page-header";
 import { useDateRangeFilter } from "@/hooks/use-date-range-filter";
 import { usePreservedRangeHref } from "@/hooks/use-preserved-range-href";
@@ -332,7 +333,7 @@ export function DashboardPage({
     return (
       <div className="space-y-8" data-testid="dashboard-custom">
         <PageHeader
-          title={firstName ? `Morning, ${firstName}` : "Dashboard"}
+          title={firstName ? `${greetingWord()}, ${firstName}` : "Dashboard"}
           description="Overview of your organisation operations."
         />
         {needsRange ? (
@@ -398,7 +399,7 @@ export function DashboardPage({
   return (
     <div className="space-y-8">
       <PageHeader
-        title={firstName ? `Morning, ${firstName}` : "Dashboard"}
+        title={firstName ? `${greetingWord()}, ${firstName}` : "Dashboard"}
         description="Overview of your organisation operations."
       />
 

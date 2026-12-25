@@ -152,7 +152,7 @@ export function EntityCrudPage<T extends { id: string }>({
         id: "actions",
         header: "",
         cell: ({ row }) => (
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 xl:flex-nowrap xl:gap-1 xl:whitespace-nowrap" data-testid="row-actions">
             {rowActions?.(row.original)}
             {listMode === "active" && update ? (
               <Button

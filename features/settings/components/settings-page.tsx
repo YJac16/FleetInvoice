@@ -50,6 +50,8 @@ import { DashboardRoleDefaults } from "@/features/dashboard/components/dashboard
 import { NotificationPreferences } from "@/features/notifications/components/notification-preferences";
 import { InvoicePrintPreview } from "@/features/settings/components/invoice-print-preview";
 import { CompanyProfileCard, CurrentPlanCard, DriversCompletenessCard, VehiclesCompletenessCard } from "@/features/settings/components/org-profile-extras";
+import { UsersPage } from "@/features/users/components/users-page";
+import { CollapsibleCard } from "@/features/settings/components/org-profile-extras";
 import { ServiceLocationsSettings } from "@/features/settings/components/service-locations-settings";
 import { getErrorMessage } from "@/utils/errors";
 import { queryKeys } from "@/utils/query";
@@ -515,6 +517,9 @@ function OrganisationSettings() {
 
           <ServiceLocationsSettings organisationId={organisationId} />
 
+          <CollapsibleCard id="users" wide title="Users" summary="Invite people, change roles, suspend or re-send access.">
+            <UsersPage embedded />
+          </CollapsibleCard>
           <CurrentPlanCard organisationId={organisationId} />
           <DriversCompletenessCard organisationId={organisationId} />
           <VehiclesCompletenessCard organisationId={organisationId} />

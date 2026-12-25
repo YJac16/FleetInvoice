@@ -24,9 +24,9 @@ import { MODULE_LABELS } from "@/lib/plans";
 import { getErrorMessage } from "@/utils/errors";
 
 /** Clean collapsible card (native details: keyboard and phone friendly, no extra deps). */
-export function CollapsibleCard({ id, title, summary, children, defaultOpen = false }: { id: string; title: string; summary?: string; children: ReactNode; defaultOpen?: boolean }) {
+export function CollapsibleCard({ id, title, summary, children, defaultOpen = false, wide = false }: { id: string; title: string; summary?: string; children: ReactNode; defaultOpen?: boolean; wide?: boolean }) {
   return (
-    <details open={defaultOpen} className="group max-w-2xl rounded-xl border bg-card text-card-foreground" data-testid={`card-${id}`}>
+    <details open={defaultOpen} className={`group w-full ${wide ? "max-w-5xl" : "max-w-2xl"} rounded-xl border bg-card text-card-foreground`} data-testid={`card-${id}`}>
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block font-sans text-base font-semibold">{title}</span>

@@ -2,6 +2,7 @@ import type { ComplianceRenewalRow } from "@/services/compliance.service";
 import {
   billAlerts,
   complianceAlerts,
+  driverTripResultAlerts,
   incidentAlerts,
   invoiceAlerts,
   maintenanceAlerts,
@@ -47,9 +48,63 @@ export type OrgDigestData = {
   invoices?: InvoiceAlertInput[];
   /** Recent incidents (slim rows, no money or injuries). */
   incidents?: (IncidentAlertRow & { driver_id?: string | null })[];
+  /** Driver-submitted trips with their driver ids (own-only for drivers; approved/rejected results). */
+  submissions?: (TripAlertInput & { driver_ids?: string[] })[];
+  /** Driver inbox rows (assigned / changed / cancelled trips). Own-only. */
+  driverInbox?: DigestInboxRow[];
+  /** Office inbox rows addressed to a user (doc review / rejection, invitations). Own-only. */
+  adminInbox?: DigestInboxRow[];
   /** Does the user's plan include the follow-up tier (Growth/Scale)? */
   followupModule?: boolean;
 };
+
+export type DigestInboxRow = {
+  id: string;
+  /** driver rows: the driver id; admin rows: the recipient user id */
+  owner_id: string;
+  notification_type: string;
+  title: string;
+  body: string;
+  created_at: string;
+  link_path?: string | null;
+};
+
+const RECENT_INBOX_DAYS = 14;
+
+/** Maps an inbox row to its 00117 alert type. null = not a digest category (kept out). */
+export function inboxAlertType(kind: "driver" | "admin", notificationType: string): string | null {
+  const t = notificationType.toLowerCase();
+  if (kind === "driver") {
+    if (t === "trip_assigned") return "trip_assigned";
+    if (t === "trip_updated") return "trip_changed";
+    if (t === "trip_cancelled") return "trip_cancelled";
+    return null;
+  }
+  if (t.includes("reject")) return "compliance_doc_rejected";
+  if (t.includes("review")) return "compliance_doc_review";
+  if (t.includes("invit")) return "user_invitation";
+  return null;
+}
+
+/** Inbox rows -> digest alerts. Titles/bodies with a rand amount are dropped. */
+export function inboxDigestAlerts(kind: "driver" | "admin", rows: readonly DigestInboxRow[], now: Date): Alert[] {
+  const cutoff = now.getTime() - RECENT_INBOX_DAYS * 86_400_000;
+  const out: Alert[] = [];
+  for (const r of rows) {
+    const type = inboxAlertType(kind, r.notification_type);
+    if (!type || Date.parse(r.created_at) < cutoff || /\bR\s?\d/.test(`${r.title} ${r.body}`)) continue;
+    out.push({
+      key: `inboxd:${type}:${r.id}`,
+      severity: "recent",
+      tag: "New",
+      title: r.title,
+      body: r.body,
+      href: r.link_path ?? (kind === "driver" ? "/driver" : "/compliance"),
+      order: -Date.parse(r.created_at),
+    });
+  }
+  return out;
+}
 
 const MONEY_ROLES = ["organisation_admin", "manager"];
 
@@ -93,7 +148,14 @@ export function planDigest(
   const money = !isDriver && (user.isPlatformOwner || MONEY_ROLES.includes(user.role));
   // Drivers: only their own incidents (the cron uses the service client, so RLS is replaced by this filter).
   const incidentRows = (data.incidents ?? []).filter((r) => !isDriver || (driver.driverId !== null && r.driver_id === driver.driverId));
+  // Own-only: drivers see their own submissions and inbox; office users see rows addressed to them.
+  const ownSubmissions = isDriver && driver.driverId ? (data.submissions ?? []).filter((t) => t.driver_ids?.includes(driver.driverId!)) : [];
+  const ownDriverInbox = isDriver && driver.driverId ? (data.driverInbox ?? []).filter((r) => r.owner_id === driver.driverId) : [];
+  const ownAdminInbox = !isDriver ? (data.adminInbox ?? []).filter((r) => r.owner_id === user.userId) : [];
   const all = sortAlerts([
+    ...driverTripResultAlerts(ownSubmissions, now),
+    ...inboxDigestAlerts("driver", ownDriverInbox, now),
+    ...inboxDigestAlerts("admin", ownAdminInbox, now),
     ...complianceAlerts(complianceFor(user, data.compliance, driver), href),
     ...(isDriver ? [] : pendingTripAlerts(data.pendingTrips)),
     ...(money ? maintenanceAlerts(data.maintenance ?? []) : []),

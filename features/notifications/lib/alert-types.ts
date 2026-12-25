@@ -92,6 +92,8 @@ export function alertTypeOf(a: { key: string; severity: string }): string | null
       return `compliance_${second}`; // driver_license, driver_pdp, vehicle_permit, vehicle_disc, vehicle_document
     case "maintenance":
       return a.severity === "overdue" ? "maintenance_overdue" : "maintenance_due_soon";
+    case "inboxd":
+      return second; // digest-only inbox alerts carry their alert_type id directly
     case "incident":
       return second === "reported"
         ? "incident_reported"

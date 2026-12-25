@@ -86,6 +86,25 @@ async function run(request: Request) {
       const invoiceRows = ((invoices.data ?? []) as unknown as (InvoiceAlertInput & { companies?: { name: string } | { name: string }[] | null })[]).map((r) => ({ ...r, companies: Array.isArray(r.companies) ? (r.companies[0] ?? null) : (r.companies ?? null) }));
       const incidentRows = ((incidents.data ?? []) as unknown as (Omit<IncidentAlertRow, "registration"> & { driver_id: string | null; vehicles: { registration_number: string | null } | null })[]).map(({ vehicles, ...r }) => ({ ...r, registration: vehicles?.registration_number ?? null }));
 
+      const [subs, dInbox, aInbox] = await Promise.all([
+        admin
+          .from("trips")
+          .select("id, planned_start, rejected_reason, approved_at, companies:company_id(name), trip_assignments(driver_id, released_at)")
+          .eq("organisation_id", o.id)
+          .eq("submitted_by_driver", true)
+          .is("deleted_at", null)
+          .gte("planned_start", since60)
+          .limit(200),
+        admin.from("driver_inbox_notifications").select("id, driver_id, notification_type, title, body, created_at").eq("organisation_id", o.id).gte("created_at", since60).limit(300),
+        admin.from("admin_inbox_notifications").select("id, recipient_user_id, notification_type, title, body, link_path, created_at").eq("organisation_id", o.id).gte("created_at", since60).limit(300),
+      ]);
+      const submissions = ((subs.data ?? []) as unknown as (Omit<TripAlertInput, "trip_assignments"> & { trip_assignments?: { driver_id: string; released_at: string | null }[] | null })[]).map(({ trip_assignments, ...t }) => ({
+        ...t,
+        driver_ids: (trip_assignments ?? []).filter((a) => !a.released_at).map((a) => a.driver_id),
+      }));
+      const driverInbox = ((dInbox.data ?? []) as { id: string; driver_id: string; notification_type: string; title: string; body: string; created_at: string }[]).map((r) => ({ ...r, owner_id: r.driver_id }));
+      const adminInbox = ((aInbox.data ?? []) as { id: string; recipient_user_id: string; notification_type: string; title: string; body: string; link_path: string | null; created_at: string }[]).map((r) => ({ ...r, owner_id: r.recipient_user_id }));
+
       const [members, defaults, prefs, settings, drivers, vehicles, vdocs, assigns, trips] = await Promise.all([
         admin.from("organisation_members").select("user_id, role, profiles:user_id(email, is_platform_owner)").eq("organisation_id", o.id).eq("status", "active").is("deleted_at", null),
         admin.from("notification_org_defaults").select("alert_type, in_app, email, email_frequency").eq("organisation_id", o.id),
@@ -148,7 +167,7 @@ async function run(request: Request) {
           userId: m.user_id, email: p.email, role: m.role, isPlatformOwner: p.is_platform_owner,
           prefs: prefsBy.get(m.user_id) ?? [], settings: settingsBy.get(m.user_id) ?? null,
         };
-        const plan = planDigest(user, orgDefaults, { compliance, pendingTrips, maintenance, bills: billRows, invoices: invoiceRows, incidents: incidentRows, followupModule }, { driverId, vehicleIds }, now);
+        const plan = planDigest(user, orgDefaults, { compliance, pendingTrips, maintenance, bills: billRows, invoices: invoiceRows, incidents: incidentRows, followupModule, submissions, driverInbox, adminInbox }, { driverId, vehicleIds }, now);
         if (!plan.due) { summary.not_due += 1; continue; }
         if (plan.skipped) { summary.nothing_to_send += 1; continue; }
 
