@@ -228,7 +228,7 @@ export function PhoneRail({ onNavigate, badges: override }: AppSidebarProps) {
             href="/dashboard"
             onClick={onNavigate}
             aria-label="GoOps dashboard"
-            className="inline-flex rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="grid size-11 place-items-center rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <GoOpsSymbol size={22} />
           </Link>
