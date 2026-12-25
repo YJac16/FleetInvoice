@@ -1,5 +1,5 @@
-import { GoOpsLoaderCentered } from "@/components/brand/goops-loader";
+import { DriverSkeleton } from "@/components/shared/page-skeleton";
 
-export default function DriverTodayLoading() {
-  return <GoOpsLoaderCentered />;
+export default function DriverLoading() {
+  return <DriverSkeleton />;
 }

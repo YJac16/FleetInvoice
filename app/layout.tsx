@@ -1,6 +1,8 @@
 import { Geist, Geist_Mono, Source_Serif_4 } from "next/font/google";
 import type { Metadata, Viewport } from "next";
 
+import { SPLASH_CSS, StartupSplashMarkup, THEME_BOOTSTRAP_SCRIPT } from "@/components/brand/goops-splash";
+import { StartupSplash } from "@/components/brand/startup-splash";
 import { DemoRoleSwitcher } from "@/components/demo/role-switcher";
 import { Providers } from "@/components/shared/providers";
 import { APP_NAME } from "@/lib/constants";
@@ -62,7 +64,13 @@ export default function RootLayout({
       <body
         className={`${sans.variable} ${mono.variable} ${heading.variable} font-sans antialiased`}
       >
-        <Providers>{children}</Providers>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
+        <style dangerouslySetInnerHTML={{ __html: SPLASH_CSS }} />
+        <StartupSplashMarkup />
+        <Providers>
+          <StartupSplash />
+          {children}
+        </Providers>
         <DemoRoleSwitcher />
       </body>
     </html>

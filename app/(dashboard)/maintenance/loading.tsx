@@ -1,6 +1,6 @@
-import { GoOpsLoaderCentered } from "@/components/brand/goops-loader";
+import { TabsRowsSkeleton } from "@/components/shared/page-skeleton";
 
-/** Shown straight away when moving between maintenance sections (no blank wait). */
+/** Shown straight away when moving between maintenance sections (bills, due, vehicles, suppliers). */
 export default function MaintenanceLoading() {
-  return <GoOpsLoaderCentered className="min-h-[50vh]" />;
+  return <TabsRowsSkeleton label="Loading maintenance" />;
 }

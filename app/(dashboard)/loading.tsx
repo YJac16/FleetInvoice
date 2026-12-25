@@ -1,5 +1,5 @@
-import { GoOpsLoaderCentered } from "@/components/brand/goops-loader";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export default function DashboardLoading() {
-  return <GoOpsLoaderCentered />;
+  return <PageSkeleton />;
 }
