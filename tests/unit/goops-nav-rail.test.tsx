@@ -156,10 +156,14 @@ describe("badges and layout", () => {
     expect(screen.getAllByText(/2 delayed trips/).length).toBeGreaterThan(0);
   });
 
-  it("is sticky, viewport height, scrolls inside itself and hides on print", () => {
+  it("is fixed in place, viewport height, scrolls inside itself and hides on print", () => {
     const { container } = render(<AppSidebar rail />);
     const aside = container.querySelector("aside") as HTMLElement;
-    for (const c of ["sticky", "h-dvh", "print:hidden"]) expect(aside.className).toContain(c);
+    for (const c of ["fixed", "inset-y-0", "h-dvh", "print:hidden"]) expect(aside.className).toContain(c);
+    // The fixed rail keeps its place in the layout through an in-flow spacer.
+    const spacer = container.querySelector("[data-nav-spacer]") as HTMLElement;
+    expect(spacer).toBeTruthy();
+    expect(spacer.className).toContain("w-[308px]");
     expect(container.querySelector("nav[aria-label='Primary']")?.className).toContain("overflow-y-auto");
     expect(container.querySelector("[data-nav-list]")?.className).toContain("overflow-y-auto");
   });

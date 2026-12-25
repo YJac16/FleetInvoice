@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
 } from "react";
 import { PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react";
 
@@ -96,6 +97,34 @@ function useRailCollapsed(enabled: boolean) {
   return enabled ? ([collapsed, toggle] as const) : ([false, toggle] as const);
 }
 
+/**
+ * Flyouts and tooltips are position:fixed but live inside the rail's scrolling
+ * <nav> (overflow-y-auto + overflow-x-hidden), which clips them so they never
+ * paint. Showing them as manual popovers puts them in the browser top layer,
+ * outside that clipping, while they stay in place in the DOM (focus order,
+ * Esc handling and outside-click behaviour unchanged).
+ */
+function useTopLayer<T extends HTMLElement>(active: boolean) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current as (T & { showPopover?: () => void; hidePopover?: () => void }) | null;
+    if (!active || !el || typeof el.showPopover !== "function") return;
+    try {
+      el.showPopover();
+    } catch {
+      /* already open */
+    }
+    return () => {
+      try {
+        el.hidePopover?.();
+      } catch {
+        /* already closed or removed */
+      }
+    };
+  }, [active]);
+  return ref as RefObject<T | null>;
+}
+
 type Anchor = { top: number; right: number; height: number };
 
 type RailItemProps = {
@@ -128,6 +157,10 @@ function RailItem(p: RailItemProps) {
   const [focusVisible, setFocusVisible] = useState(false);
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
+  const showTip = Boolean(p.tip) && (hover || focusVisible) && !open && anchor !== null;
+  const flyoutOpen = Boolean(p.flyout && open && anchor);
+  const tipRef = useTopLayer<HTMLSpanElement>(showTip);
+  const flyoutRef = useTopLayer<HTMLDivElement>(flyoutOpen);
   const Icon = p.icon;
   const tipId = `rail-tip-${p.label.replace(/\W+/g, "-").toLowerCase()}`;
 
@@ -145,8 +178,6 @@ function RailItem(p: RailItemProps) {
     timer.current = window.setTimeout(() => setOpen(false), 140);
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  const showTip = Boolean(p.tip) && (hover || focusVisible) && !open && anchor !== null;
 
   const className = cn(
     "relative flex h-[52px] w-[60px] flex-col items-center justify-center gap-[3px] rounded-xl text-[10.5px] leading-none font-medium outline-none",
@@ -241,10 +272,12 @@ function RailItem(p: RailItemProps) {
 
       {showTip && anchor ? (
         <span
+          ref={tipRef}
+          popover="manual"
           id={tipId}
           role="tooltip"
-          style={{ left: anchor.right + 10, top: anchor.top + anchor.height / 2 }}
-          className="pointer-events-none fixed z-[80] -translate-y-1/2 rounded-lg bg-[#0b1f3b] px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+          style={{ left: anchor.right + 10, top: anchor.top + anchor.height / 2, right: "auto", bottom: "auto", margin: 0, display: "block" }}
+          className="pointer-events-none fixed inset-auto z-[80] m-0 -translate-y-1/2 rounded-lg border-0 bg-[#0b1f3b] px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
         >
           {p.tip}
         </span>
@@ -252,6 +285,8 @@ function RailItem(p: RailItemProps) {
 
       {p.flyout && open && anchor ? (
         <div
+          ref={flyoutRef}
+          popover="manual"
           role="group"
           aria-label={`${p.label} pages`}
           data-flyout=""
@@ -259,8 +294,12 @@ function RailItem(p: RailItemProps) {
             left: anchor.right + 16,
             top: Math.max(8, anchor.top),
             maxHeight: `calc(100dvh - ${Math.max(8, anchor.top)}px - 8px)`,
+            right: "auto",
+            bottom: "auto",
+            margin: 0,
+            display: "block",
           }}
-          className="fixed z-[70] min-w-[210px] overflow-y-auto rounded-[14px] border border-[#d5dde6] bg-white p-2 shadow-[0_16px_40px_-12px_rgba(11,31,59,.35)] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-left-1 motion-safe:duration-150"
+          className="fixed inset-auto z-[70] m-0 min-w-[210px] overflow-y-auto rounded-[14px] border border-[#d5dde6] bg-white p-2 shadow-[0_16px_40px_-12px_rgba(11,31,59,.35)] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-left-1 motion-safe:duration-150"
         >
           <p className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-[0.06em] text-[#5a6b82] uppercase">
             {p.label}
@@ -305,9 +344,17 @@ function DesktopSidebar({ onNavigate, badges }: AppSidebarProps) {
   const settings = nav.settings[0];
 
   return (
+    <>
+    {/* In-flow spacer: the rail itself is fixed so it never moves when the page
+        scrolls (e.g. into the demo bar reserved space on short pages). */}
+    <div
+      aria-hidden
+      data-nav-spacer=""
+      className={cn("shrink-0 print:hidden", railCollapsed ? "w-[76px]" : "w-[308px]")}
+    />
     <aside
       data-collapsed={railCollapsed ? "true" : undefined}
-      className="sticky top-0 flex h-dvh shrink-0 font-sans print:hidden"
+      className="fixed inset-y-0 left-0 z-30 flex h-dvh font-sans print:hidden"
     >
       {/* Navy rail: 76px */}
       <div className="flex h-full w-[76px] shrink-0 flex-col" style={{ background: NAVY }}>
@@ -501,6 +548,7 @@ function DesktopSidebar({ onNavigate, badges }: AppSidebarProps) {
         </div>
       )}
     </aside>
+    </>
   );
 }
 
