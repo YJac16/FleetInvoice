@@ -57,7 +57,7 @@ export function DashboardSummaryCards({ summary }: { summary: DashboardSummary }
                 <p className="text-sm font-medium text-muted-foreground">{item.title}</p>
                 <span
                   aria-hidden
-                  className="grid size-8 place-items-center rounded-lg bg-[#e6f0ff] text-[#0050c8]"
+                  className="grid size-8 place-items-center rounded-lg bg-[#e6f0ff] text-[#0050c8] dark:bg-[#006dff]/20 dark:text-[#7db2ff]"
                 >
                   <Icon className="size-4" />
                 </span>

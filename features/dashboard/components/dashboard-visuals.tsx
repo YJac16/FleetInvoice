@@ -54,7 +54,7 @@ export function ChartCard({
     >
       <CardContent className="space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-medium text-muted-foreground">{title}</h3>
+          <h3 className="font-sans text-sm font-medium text-muted-foreground">{title}</h3>
           {aside}
         </div>
         {children}
@@ -117,7 +117,7 @@ export function InvoiceTotalsChart({ totals }: { totals: InvoiceStatusTotals }) 
               aria-label={`Invoice totals by status: ${summary}`}
               className="go-pop size-28 shrink-0 -rotate-90"
             >
-              <circle cx="21" cy="21" r={R} fill="none" stroke="#e8edf2" strokeWidth="6" />
+              <circle cx="21" cy="21" r={R} fill="none" className="stroke-muted" strokeWidth="6" />
               {arcs.map((a) =>
                 a.share > 0 ? (
                   <circle
@@ -225,7 +225,7 @@ export function TripsByStatusChart({
 }) {
   const rows = [
     { label: "In progress", value: ops.today_in_progress, color: "#006dff" },
-    { label: "Assigned", value: ops.today_assigned, color: "#0b1f3b" },
+    { label: "Assigned", value: ops.today_assigned, color: "#5b7db1" },
     { label: "Planned", value: ops.today_planned, color: "#9fb3cc" },
     { label: "Completed", value: ops.today_completed, color: "#047857" },
   ];

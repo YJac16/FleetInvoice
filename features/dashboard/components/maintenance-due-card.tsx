@@ -35,7 +35,7 @@ export function MaintenanceDueCard({ data }: { data: MaintenanceDueCardData }) {
           {data.canEditIntervals ? (
             <Link
               href="/maintenance/due#intervals-heading"
-              className="font-medium text-[#0050c8] underline-offset-2 hover:underline"
+              className="font-medium text-[#0050c8] underline-offset-2 dark:text-[#7db2ff] hover:underline"
             >
               Set service intervals
             </Link>
@@ -91,7 +91,7 @@ export function MaintenanceDueCard({ data }: { data: MaintenanceDueCardData }) {
           </ul>
           <Link
             href="/maintenance/due"
-            className="inline-block text-sm font-medium text-[#0050c8] underline-offset-2 hover:underline"
+            className="inline-block text-sm font-medium text-[#0050c8] underline-offset-2 dark:text-[#7db2ff] hover:underline"
           >
             View all{data.total > data.rows.length ? ` (${data.total})` : ""}
           </Link>

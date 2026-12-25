@@ -132,7 +132,7 @@ export function NavGroups({
         >
           <h3
             id={`${idPrefix}-${section.id}`}
-            className="px-3 pt-3 pb-1 text-[11px] font-medium tracking-wide text-[#9fb3cc] uppercase"
+            className="px-3 pt-3 pb-1 font-sans text-[11px] font-medium tracking-wide text-[#9fb3cc] uppercase"
           >
             {section.label}
           </h3>
