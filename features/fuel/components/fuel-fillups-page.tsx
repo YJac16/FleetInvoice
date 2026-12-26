@@ -32,6 +32,10 @@ import {
   type FuelFillupValues,
 } from "@/features/fuel/schemas/fuel-fillup";
 import { isPricedFill, needsPrice } from "@/features/fuel/lib/fuel-pricing";
+import {
+  ReceiptScannerButton,
+  type ScanFills,
+} from "@/features/fuel/components/receipt-scanner-button";
 import { FUEL_TYPES, fuelTypeLabel } from "@/lib/fuel/fuel-types";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
 import { useEntityOptions } from "@/hooks/use-entity-options";
@@ -100,6 +104,20 @@ export function LogFuelForm({
     },
   });
 
+  // Office-only: the slip photo stays in this tab for OCR; it is not uploaded.
+  const [slipFile, setSlipFile] = useState<File | null>(null);
+
+  /** Pre-fill only. The user still reviews and presses "Log fill-up". */
+  function applyScan(fills: ScanFills) {
+    const opts = { shouldDirty: true, shouldValidate: true } as const;
+    if (fills.litres) form.setValue("litres", fills.litres, opts);
+    if (fills.date) {
+      const time = form.getValues("filled_at")?.split("T")[1] ?? "12:00";
+      form.setValue("filled_at", `${fills.date}T${time}`, opts);
+    }
+    if (fills.stationName) form.setValue("station_name", fills.stationName, opts);
+  }
+
   const mutation = useMutation({
     mutationFn: async (values: FuelFillupValues) => {
       const vehicle = (vehiclesQuery.data ?? []).find(
@@ -138,6 +156,27 @@ export function LogFuelForm({
       className="space-y-4"
       onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
     >
+      <div className="space-y-2">
+        <label className="text-sm font-medium" htmlFor="fuel-slip-file">
+          Slip photo (optional, for scanning)
+        </label>
+        <input
+          id="fuel-slip-file"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="block min-h-11 w-full text-sm file:mr-3 file:min-h-11 file:rounded-lg file:border file:bg-background file:px-3"
+          onChange={(e) => setSlipFile(e.target.files?.[0] ?? null)}
+        />
+        <p className="text-xs text-muted-foreground">
+          Read on this device only. The photo is not uploaded or saved.
+        </p>
+        <ReceiptScannerButton
+          source={slipFile}
+          onApply={applyScan}
+          canSeePrice={showPrice}
+          hasStation={Boolean(form.watch("station_name")?.trim())}
+        />
+      </div>
       <SelectField
         control={form.control}
         name="vehicle_id"
