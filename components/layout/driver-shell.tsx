@@ -9,7 +9,6 @@ import {
   Fuel,
   Home,
   ListChecks,
-  LogOut,
   PenLine,
   TriangleAlert,
 } from "lucide-react";
@@ -28,8 +27,6 @@ import {
 } from "@/features/driver-portal/hooks/use-driver-heartbeat";
 import { driverHeaderName } from "@/features/driver-portal/lib/driver-header-name";
 import { presenceStateLabel } from "@/features/driver-portal/lib/presence";
-import { removeThisDevice } from "@/lib/push/client";
-import { createClient } from "@/lib/supabase/client";
 import type { MembershipWithOrg, Profile } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -60,16 +57,6 @@ function PresenceDot() {
 }
 
 function DriverHeader({ profile }: { profile: Profile }) {
-  const { markSigningOut } = useDriverPresence();
-
-  async function signOut() {
-    markSigningOut();
-    await removeThisDevice();
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    window.location.href = "/login";
-  }
-
   const displayName = driverHeaderName(profile.full_name);
 
   return (
@@ -90,14 +77,6 @@ function DriverHeader({ profile }: { profile: Profile }) {
             </Link>
             <DriverThemeControl variant="icon" />
             <AlertsBell tone="driver" />
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="Sign out"
-            >
-              <LogOut className="size-4" />
-            </button>
           </div>
         </div>
         {/* Clock shares this row with the name so the 44px controls stay on screen at 320px. */}
@@ -168,6 +147,11 @@ type DriverShellProps = {
   isPlatformOwner: boolean;
 };
 
+/** Full-screen form routes hide the floating dock so it never covers a field or the Submit bar. */
+export function driverDockHidden(pathname: string): boolean {
+  return pathname === "/driver/incidents/new";
+}
+
 export function DriverShell({
   children,
   profile,
@@ -176,6 +160,7 @@ export function DriverShell({
   isPlatformOwner,
 }: DriverShellProps) {
   const pathname = usePathname();
+  const dockHidden = driverDockHidden(pathname);
   return (
     <OrgProvider
       profile={profile}
@@ -184,14 +169,14 @@ export function DriverShell({
       isPlatformOwner={isPlatformOwner}
     >
       <PreferencesApplier />
-      <div className="driver-portal flex min-h-screen min-w-0 flex-col overflow-x-clip bg-background text-foreground [color-scheme:light] dark:[color-scheme:dark]">
+      <div data-dock-hidden={dockHidden ? "" : undefined} className="driver-portal flex min-h-screen min-w-0 flex-col overflow-x-clip bg-background text-foreground [color-scheme:light] dark:[color-scheme:dark]">
         <DriverPresenceProvider>
           <DriverHeader profile={profile} />
           <main className="driver-tab-clearance mx-auto w-full min-w-0 max-w-lg flex-1 px-4 pt-4 md:px-6">
             <StaffTripGpsTracker />
             <PageFadeIn key={pathname}>{children}</PageFadeIn>
           </main>
-          <DriverBottomNav />
+          {dockHidden ? null : <DriverBottomNav />}
         </DriverPresenceProvider>
       </div>
     </OrgProvider>

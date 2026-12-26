@@ -74,18 +74,18 @@ describe("police deadlines (NRTA s61(1)(f))", () => {
   it("damage only on a Monday: 23:59:59 SAST on Tuesday", () => {
     const r = computePoliceDeadlines({ occurredAt: at("2026-03-02T08:00:00Z"), anyInjuryOrFatality: false });
     expect(r.legalDeadlineAt.toISOString()).toBe("2026-03-03T21:59:59.000Z");
-    expect(formatSastDateTime(r.legalDeadlineAt)).toBe("03/03/2026 23:59");
+    expect(formatSastDateTime(r.legalDeadlineAt)).toBe("3 Mar 2026 · 23:59");
     expect(r.nudgeDeadlineAt.toISOString()).toBe("2026-03-03T08:00:00.000Z");
   });
   it("damage only on Friday skips the weekend; Thursday before Good Friday skips the long weekend", () => {
     const fri = computePoliceDeadlines({ occurredAt: at("2026-03-06T10:00:00Z"), anyInjuryOrFatality: false });
-    expect(formatSastDateTime(fri.legalDeadlineAt)).toBe("09/03/2026 23:59");
+    expect(formatSastDateTime(fri.legalDeadlineAt)).toBe("9 Mar 2026 · 23:59");
     const thu = computePoliceDeadlines({ occurredAt: at("2026-04-02T10:00:00Z"), anyInjuryOrFatality: false });
-    expect(formatSastDateTime(thu.legalDeadlineAt)).toBe("07/04/2026 23:59");
+    expect(formatSastDateTime(thu.legalDeadlineAt)).toBe("7 Apr 2026 · 23:59");
   });
   it("uses the SAST date: 23:30 UTC on Sunday is already Monday in SAST", () => {
     const r = computePoliceDeadlines({ occurredAt: at("2026-03-01T23:30:00Z"), anyInjuryOrFatality: false });
-    expect(formatSastDateTime(r.legalDeadlineAt)).toBe("03/03/2026 23:59");
+    expect(formatSastDateTime(r.legalDeadlineAt)).toBe("3 Mar 2026 · 23:59");
   });
   it("overdue and due soon", () => {
     const base = { occurredAt: at("2026-03-02T08:00:00Z"), anyInjuryOrFatality: true };

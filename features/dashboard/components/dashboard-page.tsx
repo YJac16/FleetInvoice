@@ -205,8 +205,11 @@ export function DashboardPage({
     }))
     .filter((group) => group.items.length > 0);
 
-  const opsGrid = (o: NonNullable<typeof ops>) => (
-  <div className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+  const opsGrid = (o: NonNullable<typeof ops>, extra?: React.ReactNode) => (
+  <div
+    className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]"
+    data-testid="dashboard-kpi-strip"
+  >
     <StatCard
       compact
       title="In progress"
@@ -247,6 +250,7 @@ export function DashboardPage({
             : undefined
       }
     />
+    {extra}
   </div>
   );
   const orgGrid = () => (
@@ -273,6 +277,19 @@ export function DashboardPage({
       href={can("companies:view") ? "/companies" : undefined}
     />
   </div>
+  );
+
+  const showOpsPeriod = (can("trips:view") || can("dispatch:view")) && can("dashboard:view");
+  const periodPicker = (
+    <div className="w-full sm:w-auto sm:max-w-2xl" data-testid="dashboard-period">
+      <DateRangeFilter
+        range={range}
+        onPresetChange={setPreset}
+        onCustomChange={setCustomRange}
+        updating={opsRefreshing}
+        className="sm:items-end"
+      />
+    </div>
   );
 
   if (layout.order !== null) {
@@ -335,15 +352,8 @@ export function DashboardPage({
         <PageHeader
           title={firstName ? `${greetingWord()}, ${firstName}` : "Dashboard"}
           description="Overview of your organisation operations."
+          actions={needsRange ? periodPicker : undefined}
         />
-        {needsRange ? (
-          <DateRangeFilter
-            range={range}
-            onPresetChange={setPreset}
-            onCustomChange={setCustomRange}
-            updating={opsRefreshing}
-          />
-        ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           {order.map((id) => {
             const n = node(id);
@@ -396,59 +406,26 @@ export function DashboardPage({
     );
   }
 
+  const sdata = summaryQuery.data;
+  const hasCharts =
+    Boolean(ops && showOpsPeriod) ||
+    Boolean(
+      sdata &&
+        ((sdata.invoiceStatusTotals && summaryAccess.invoices) ||
+          (sdata.maintenanceCosts && summaryAccess.maintenanceCosts) ||
+          (sdata.driverTrips && summaryAccess.trips))
+    );
+
   return (
     <div className="space-y-8">
       <PageHeader
         title={firstName ? `${greetingWord()}, ${firstName}` : "Dashboard"}
         description="Overview of your organisation operations."
+        actions={showOpsPeriod ? periodPicker : undefined}
       />
 
-      {summaryQuery.data ? (
-        <DashboardSummaryCards summary={summaryQuery.data} />
-      ) : null}
-
-      {summaryQuery.data &&
-      ((summaryQuery.data.invoiceStatusTotals && summaryAccess.invoices) ||
-        (summaryQuery.data.maintenanceCosts && summaryAccess.maintenanceCosts) ||
-        (summaryQuery.data.driverTrips && summaryAccess.trips)) ? (
-        <div className="grid gap-3 sm:grid-cols-2" data-testid="dashboard-visuals">
-          {summaryAccess.trips && summaryQuery.data.driverTrips ? (
-            <DriverTripsChart drivers={summaryQuery.data.driverTrips} />
-          ) : null}
-          {summaryAccess.invoices && summaryQuery.data.invoiceStatusTotals ? (
-            <InvoiceTotalsChart totals={summaryQuery.data.invoiceStatusTotals} />
-          ) : null}
-          {summaryAccess.maintenanceCosts && summaryQuery.data.maintenanceCosts ? (
-            <MaintenanceCostsChart months={summaryQuery.data.maintenanceCosts} />
-          ) : null}
-        </div>
-      ) : null}
-
-      {maintenanceDue && can("maintenance:view") && canModule("maintenance") ? (
-        <MaintenanceDueCard data={maintenanceDue} />
-      ) : null}
-
-      {quickLinks.length ? (
-        <>
-        <CompactSelect
-          className="lg:hidden"
-          label="Jump to"
-          value=""
-          placeholder="Choose a page"
-          options={quickLinks.map((l) => ({ value: l.href, label: l.label }))}
-          onChange={(href) => router.push(href)}
-        />
-        </>
-      ) : null}
-
-      {(can("trips:view") || can("dispatch:view")) && can("dashboard:view") ? (
-        <>
-        <DateRangeFilter
-          range={range}
-          onPresetChange={setPreset}
-          onCustomChange={setCustomRange}
-          updating={opsRefreshing}
-        />
+      {/* One KPI strip above the charts: operations for the period + summary cards. */}
+      {showOpsPeriod ? (
         <AdminQueryGate
           label="Loading operations"
           isLoading={showOpsSkeleton}
@@ -466,20 +443,44 @@ export function DashboardPage({
             />
           }
         >
-        {ops ? (
-        <RangeQueryBody query={opsQuery} refreshing={opsRefreshing}>
-          <div>
-          <h2 className="mb-3 font-sans font-semibold text-lg">
-            Operations · {formatRangeLabel(range)}
-          </h2>
-          {opsGrid(ops)}
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <TripsByStatusChart ops={ops} rangeLabel={formatRangeLabel(range)} />
-          </div>
-          </div>
-        </RangeQueryBody>
-        ) : null}
+          {ops ? (
+            <RangeQueryBody query={opsQuery} refreshing={opsRefreshing}>
+              <section aria-label="Key figures">
+                <h2 className="mb-3 font-sans font-semibold text-lg">
+                  Operations · {formatRangeLabel(range)}
+                </h2>
+                {opsGrid(ops, sdata ? <DashboardSummaryCards inline summary={sdata} /> : null)}
+              </section>
+            </RangeQueryBody>
+          ) : null}
         </AdminQueryGate>
+      ) : sdata ? (
+        <DashboardSummaryCards summary={sdata} />
+      ) : null}
+
+      {hasCharts ? (
+        <div className="grid gap-3 sm:grid-cols-2" data-testid="dashboard-visuals">
+          {ops && showOpsPeriod ? <TripsByStatusChart ops={ops} rangeLabel={formatRangeLabel(range)} /> : null}
+          {sdata && summaryAccess.trips && sdata.driverTrips ? <DriverTripsChart drivers={sdata.driverTrips} /> : null}
+          {sdata && summaryAccess.invoices && sdata.invoiceStatusTotals ? <InvoiceTotalsChart totals={sdata.invoiceStatusTotals} /> : null}
+          {sdata && summaryAccess.maintenanceCosts && sdata.maintenanceCosts ? <MaintenanceCostsChart months={sdata.maintenanceCosts} /> : null}
+        </div>
+      ) : null}
+
+      {maintenanceDue && can("maintenance:view") && canModule("maintenance") ? (
+        <MaintenanceDueCard data={maintenanceDue} />
+      ) : null}
+
+      {quickLinks.length ? (
+        <>
+        <CompactSelect
+          className="lg:hidden"
+          label="Jump to"
+          value=""
+          placeholder="Choose a page"
+          options={quickLinks.map((l) => ({ value: l.href, label: l.label }))}
+          onChange={(href) => router.push(href)}
+        />
         </>
       ) : null}
 

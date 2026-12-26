@@ -1,11 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { useOrg } from "@/components/layout/org-context";
+import { EmptyState } from "@/components/shared/empty-state";
+import { MobileFilters } from "@/components/shared/mobile-filters";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { buttonVariants } from "@/components/ui/button";
@@ -34,6 +36,11 @@ import { listIncidents } from "@/services/incidents.service";
 import { listVehicles } from "@/services/vehicles.service";
 
 const SELECT = "min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+
+/** How many of the secondary filters (not search) differ from their defaults. */
+export function activeFilterCount(f: ListFilters): number {
+  return (f.status !== DEFAULT_FILTERS.status ? 1 : 0) + (f.vehicleId !== DEFAULT_FILTERS.vehicleId ? 1 : 0) + (f.police !== DEFAULT_FILTERS.police ? 1 : 0);
+}
 
 export function IncidentsListPage() {
   const organisationId = useActiveOrgId();
@@ -68,7 +75,7 @@ export function IncidentsListPage() {
   const canLog = access.create && (isPlatformOwner || activeRole === "organisation_admin" || activeRole === "manager" || activeRole === "dispatcher");
 
   return (
-    <div className="min-w-0">
+    <div className="flex min-w-0 flex-col">
       <PageHeader
         title="Accidents and incidents"
         description="Reports from drivers and the office, with police reporting deadlines."
@@ -82,7 +89,7 @@ export function IncidentsListPage() {
         }
       />
 
-      <section aria-label="Summary" className={cn("mb-6 grid grid-cols-2 gap-3", showClaims ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
+      <section aria-label="Summary" className={cn("mb-6 grid grid-cols-2 gap-3 max-md:order-last max-md:mt-6 max-md:mb-0", showClaims ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
         <StatCard compact title="Open incidents" value={kpis.open} />
         <StatCard
           compact
@@ -95,50 +102,72 @@ export function IncidentsListPage() {
         {showClaims ? <StatCard compact title="Open claims" value={kpis.openClaims} /> : null}
       </section>
 
-      <section aria-label="Filters" className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="space-y-1.5 text-sm font-medium">
-          Status
-          <select className={SELECT} value={filters.status} onChange={(e) => set("status", e.target.value as StatusFilter)}>
-            {statusFilterOptions(followupAvailable).map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1.5 text-sm font-medium">
-          Vehicle
-          <select className={SELECT} value={filters.vehicleId} onChange={(e) => set("vehicleId", e.target.value)}>
-            <option value="">All vehicles</option>
-            {(vehiclesQ.data ?? []).map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.registration_number || v.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1.5 text-sm font-medium">
-          Police deadline
-          <select className={SELECT} value={filters.police} onChange={(e) => set("police", e.target.value as PoliceFilter)}>
-            <option value="all">All</option>
-            <option value="unreported">Unreported</option>
-            <option value="overdue">Overdue</option>
-            <option value="due24">Due within 24h</option>
-          </select>
-        </label>
-        <label className="space-y-1.5 text-sm font-medium">
-          Search
+      <section aria-label="Filters" className="mb-4 flex items-end gap-2 md:block">
+        <label className="min-w-0 flex-1 space-y-1.5 text-sm font-medium md:hidden">
+          <span className="sr-only">Search</span>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
               type="search"
               value={filters.search}
               onChange={(e) => set("search", e.target.value)}
-              placeholder="Reference, driver, reg, station, AR/CAS"
+              placeholder="Search incidents"
+              aria-label="Search incidents"
               className="min-h-11 pl-9"
             />
           </div>
         </label>
+        <MobileFilters
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          activeCount={activeFilterCount(filters)}
+          onReset={() => setFilters((f) => ({ ...DEFAULT_FILTERS, search: f.search }))}
+        >
+          <div className="contents">
+            <label className="block space-y-1.5 text-sm font-medium">
+              Status
+              <select className={SELECT} value={filters.status} onChange={(e) => set("status", e.target.value as StatusFilter)}>
+                {statusFilterOptions(followupAvailable).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-1.5 text-sm font-medium">
+              Vehicle
+              <select className={SELECT} value={filters.vehicleId} onChange={(e) => set("vehicleId", e.target.value)}>
+                <option value="">All vehicles</option>
+                {(vehiclesQ.data ?? []).map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.registration_number || v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-1.5 text-sm font-medium">
+              Police deadline
+              <select className={SELECT} value={filters.police} onChange={(e) => set("police", e.target.value as PoliceFilter)}>
+                <option value="all">All</option>
+                <option value="unreported">Unreported</option>
+                <option value="overdue">Overdue</option>
+                <option value="due24">Due within 24h</option>
+              </select>
+            </label>
+            <label className="hidden space-y-1.5 text-sm font-medium md:block">
+              Search
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input
+                  type="search"
+                  value={filters.search}
+                  onChange={(e) => set("search", e.target.value)}
+                  placeholder="Reference, driver, reg, station, AR/CAS"
+                  className="min-h-11 pl-9"
+                />
+              </div>
+            </label>
+          </div>
+        </MobileFilters>
       </section>
 
       {incidentsQ.isLoading ? (
@@ -148,7 +177,19 @@ export function IncidentsListPage() {
           Could not load incidents.
         </p>
       ) : rows.length === 0 ? (
-        <p className="rounded-xl border p-6 text-sm text-muted-foreground">{all.length ? "No incidents match these filters." : "No incidents reported yet."}</p>
+        <EmptyState
+          icon={ShieldAlert}
+          title={all.length ? "No incidents match these filters" : "No incidents reported yet"}
+          description={all.length ? "Try clearing a filter or the search." : "Reports from drivers and the office will appear here."}
+          action={
+            !all.length && canLog ? (
+              <Link href="/incidents/new" className={cn(buttonVariants(), "min-h-11 md:min-h-8")}>
+                <Plus className="mr-2 size-4" aria-hidden />
+                Log incident
+              </Link>
+            ) : undefined
+          }
+        />
       ) : (
         <>
           <div className="hidden overflow-x-auto rounded-xl border lg:block">

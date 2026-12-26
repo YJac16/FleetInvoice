@@ -149,8 +149,21 @@ const MONTHS_TIME = new Intl.DateTimeFormat("en-ZA", {
   hourCycle: "h23",
 });
 
-/** "DD/MM/YYYY HH:mm" in SAST. */
+const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/**
+ * The one display format for incident dates and times: "25 Dec 2026 · 22:49"
+ * (24-hour, SAST). Used on the incident form and every incident detail view.
+ */
 export function formatSastDateTime(instant: Date | string): string {
   const parts = Object.fromEntries(MONTHS_TIME.formatToParts(new Date(instant)).map((p) => [p.type, p.value]));
-  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
+  const month = MONTH_ABBR[Number(parts.month) - 1] ?? parts.month;
+  return `${Number(parts.day)} ${month} ${parts.year} · ${parts.hour}:${parts.minute}`;
+}
+
+/** Same format from a local date ("YYYY-MM-DD") and time ("HH:mm") string pair; "" when either is incomplete. */
+export function formatDateTimeParts(date: string, time: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m || !/^\d{2}:\d{2}$/.test(time)) return "";
+  return `${Number(m[3])} ${MONTH_ABBR[Number(m[2]) - 1] ?? m[2]} ${m[1]} · ${time}`;
 }

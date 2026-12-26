@@ -320,6 +320,32 @@
   .driver-incident-page {
     padding-bottom: calc(66px + 12px + 1rem + env(safe-area-inset-bottom, 0px));
   }
+  /*
+    Form routes (e.g. /driver/incidents/new) hide the floating dock so it can never
+    cover a field. Content then only needs the sticky action bar's clearance.
+  */
+  .driver-portal[data-dock-hidden] .driver-tab-clearance {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(.driver-portal[data-dock-hidden]) {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  .driver-portal[data-dock-hidden] .driver-incident-page {
+    padding-bottom: 0;
+  }
+  .driver-portal[data-dock-hidden] .driver-incident-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    margin-inline: -1rem;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border);
+    background: color-mix(in oklch, var(--background) 96%, transparent);
+    backdrop-filter: blur(8px);
+  }
+  .driver-portal[data-dock-hidden] .driver-tab-clearance :is(input, select, textarea, button, a, summary, [tabindex]) {
+    scroll-margin-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  }
   /* Focused or tapped fields scroll clear of the floating dock, not just the page end. */
   .driver-tab-clearance :is(input, select, textarea, button, a, summary, [tabindex]) {
     scroll-margin-bottom: calc(66px + 12px + 1.5rem + env(safe-area-inset-bottom, 0px));
