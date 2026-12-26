@@ -12,9 +12,10 @@ import {
 } from "@/components/ui/card";
 import { APP_NAME } from "@/lib/constants";
 import {
+  EARLY_ACCESS_LABEL,
   formatZarFromCents,
+  highlightsForPlan,
   isRecommendedPlan,
-  labelForModule,
   vehicleAllowanceCopy,
 } from "@/lib/plans";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,8 @@ export function PlanCard({ plan, isCurrent }: PlanCardProps) {
   const recommended = isRecommendedPlan(plan.code);
   const price = formatZarFromCents(plan.monthly_price_cents);
   const allowance = vehicleAllowanceCopy(plan);
+  const highlights = highlightsForPlan(plan.code);
+  const earlyAccess = highlights?.earlyAccess === true;
 
   return (
     <Card
@@ -43,6 +46,7 @@ export function PlanCard({ plan, isCurrent }: PlanCardProps) {
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle className="text-xl">{plan.name}</CardTitle>
           {isCurrent ? <Badge>Current plan</Badge> : null}
+          {earlyAccess ? <Badge variant="secondary">{EARLY_ACCESS_LABEL}</Badge> : null}
           {recommended ? (
             <Badge variant={isCurrent ? "outline" : "default"}>
               Recommended
@@ -67,13 +71,13 @@ export function PlanCard({ plan, isCurrent }: PlanCardProps) {
       </CardHeader>
       <CardContent className="flex-1">
         <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Included modules
+          {highlights?.lead ?? "What's included"}
         </p>
         <ul className="space-y-1.5">
-          {plan.module_keys.map((key) => (
-            <li key={key} className="flex items-start gap-2 text-sm">
+          {(highlights?.features ?? []).map((feature) => (
+            <li key={feature} className="flex items-start gap-2 text-sm">
               <Check className="mt-0.5 size-4 shrink-0 text-accent" />
-              <span>{labelForModule(key)}</span>
+              <span>{feature}</span>
             </li>
           ))}
         </ul>
@@ -83,6 +87,10 @@ export function PlanCard({ plan, isCurrent }: PlanCardProps) {
           <Button size="sm" variant="outline" disabled>
             Current plan
           </Button>
+        ) : earlyAccess ? (
+          <p className="text-xs font-medium text-muted-foreground">
+            {EARLY_ACCESS_LABEL}
+          </p>
         ) : (
           <p className="text-xs text-muted-foreground">
             Managed plan — contact your {APP_NAME} admin to change plan.

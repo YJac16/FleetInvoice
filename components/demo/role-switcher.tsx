@@ -7,7 +7,7 @@ import {
   isDemoEmail,
 } from "@/lib/demo/accounts";
 import { isDemoEnabled } from "@/lib/demo/guard";
-import { FAIL_OPEN_MODULES, isAppModule, type AppModule } from "@/lib/entitlements";
+import { isAppModule, type AppModule } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
 
 import { DemoRoleSwitcherPanel } from "./role-switcher-panel";
@@ -44,7 +44,7 @@ type UserClient = Awaited<ReturnType<typeof createClient>>;
 /**
  * The demo org's modules via org_entitled_modules (user client, so RLS and the
  * RPC's own membership check apply). Any failure, or an empty result, falls
- * back to FAIL_OPEN_MODULES, which never includes portal or passengers.
+ * closed: no modules.
  */
 async function demoOrgEntitledModules(supabase: UserClient): Promise<AppModule[]> {
   try {
@@ -54,16 +54,16 @@ async function demoOrgEntitledModules(supabase: UserClient): Promise<AppModule[]
       .eq("slug", DEMO_ORG_SLUG)
       .maybeSingle();
     const orgId = (org as { id?: string } | null)?.id;
-    if (!orgId) return FAIL_OPEN_MODULES;
+    if (!orgId) return [];
     const { data, error } = await supabase.rpc("org_entitled_modules", {
       p_organisation_id: orgId,
     });
-    if (error) return FAIL_OPEN_MODULES;
+    if (error) return [];
     const modules = ((data ?? []) as unknown[]).filter(
       (m): m is AppModule => typeof m === "string" && isAppModule(m)
     );
-    return modules.length ? modules : FAIL_OPEN_MODULES;
+    return modules;
   } catch {
-    return FAIL_OPEN_MODULES;
+    return [];
   }
 }

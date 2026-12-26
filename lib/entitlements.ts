@@ -35,12 +35,10 @@ export const NEVER_FAIL_OPEN: readonly AppModule[] = [
 
 /**
  * Modules assumed when entitlements can't be read (RPC missing or failing,
- * still loading, or an org with no active plan). Excludes NEVER_FAIL_OPEN.
- * The server guard (lib/auth/module-access.ts) enforces the same rule.
+ * still loading, or an org with no active plan): NONE. Every entitlement
+ * lookup fails closed. Only a plan row that lists a module grants it.
  */
-export const FAIL_OPEN_MODULES: AppModule[] = ALL_MODULES.filter(
-  (m) => !NEVER_FAIL_OPEN.includes(m)
-);
+export const FAIL_OPEN_MODULES: AppModule[] = [];
 
 /**
  * Roles whose whole hub belongs to one module. When the org isn't entitled

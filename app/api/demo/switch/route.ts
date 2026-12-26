@@ -10,7 +10,7 @@ import {
   isDemoEmail,
 } from "@/lib/demo/accounts";
 import { isDemoEnabled } from "@/lib/demo/guard";
-import { FAIL_OPEN_MODULES, type AppModule } from "@/lib/entitlements";
+import { type AppModule } from "@/lib/entitlements";
 import { demoSwitchRateLimited } from "@/lib/demo/rate-limit";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -72,15 +72,15 @@ export async function POST(request: NextRequest) {
   const orgId = (org as { id?: string } | null)?.id ?? null;
 
   // Hub roles (employee -> passengers, company_manager -> portal) only when
-  // the demo org's plan has the module. Unknown -> FAIL_OPEN_MODULES, which
-  // never includes either, so the switch is refused.
+  // the demo org's plan has the module. Unknown -> no modules, so the
+  // switch is refused.
   if (target.requiresModule) {
-    let modules: AppModule[] = FAIL_OPEN_MODULES;
+    let modules: AppModule[] = [];
     if (orgId) {
       try {
         modules = await orgEntitledModules(admin, orgId);
       } catch {
-        modules = FAIL_OPEN_MODULES;
+        modules = [];
       }
     }
     if (!modules.includes(target.requiresModule)) {

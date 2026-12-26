@@ -14,7 +14,6 @@ import type { AppRole } from "@/lib/constants";
 import { ORG_COOKIE_NAME } from "@/lib/constants";
 import {
   ALL_MODULES,
-  FAIL_OPEN_MODULES,
   hasModule,
   type AppModule,
 } from "@/lib/entitlements";
@@ -105,7 +104,7 @@ export function OrgProvider({
     retry: false,
   });
 
-  const planModules = modulesQuery.data ?? FAIL_OPEN_MODULES;
+  const planModules = modulesQuery.data ?? [];
   const roleDisabled = roleModulesQuery.data;
   const narrowed = useMemo(
     () => narrowModules(planModules, roleDisabled ?? []),

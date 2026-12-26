@@ -264,6 +264,10 @@ export function SubscriptionsPage({
             </CardContent>
           </Card>
 
+          <p className="text-sm text-muted-foreground">
+            CSV exports are included on every plan.
+          </p>
+
           <div className="grid gap-4 lg:grid-cols-3" role="list">
             {(plansQuery.data ?? []).map((plan) => (
               <PlanCard

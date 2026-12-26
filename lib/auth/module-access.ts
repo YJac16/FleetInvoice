@@ -1,11 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { APP_ROLES, type AppRole } from "@/lib/constants";
-import {
-  FAIL_OPEN_MODULES,
-  isAppModule,
-  type AppModule,
-} from "@/lib/entitlements";
+import { isAppModule, type AppModule } from "@/lib/entitlements";
 import { roleDisabledModules } from "@/lib/auth/role-modules";
 import { hasPermission, type Permission } from "@/lib/permissions";
 import { createServiceClient } from "@/lib/supabase/admin";
@@ -24,8 +20,7 @@ import { createClient } from "@/lib/supabase/server";
  *
  * Entitlements mirror public.org_entitled_modules: the union of module keys
  * across the org's trialing/active subscriptions. When that set is empty (no
- * subscription, or a plan with no rows) the org falls back to
- * FAIL_OPEN_MODULES, which never includes the NEVER_FAIL_OPEN modules.
+ * subscription, or a plan with no rows) the org has NO modules (fail closed).
  *
  * Reads go through the service client so the result doesn't depend on RLS.
  * Errors reading the tables are thrown (the caller's error boundary handles
@@ -113,9 +108,9 @@ export async function orgEntitledModules(
     keys = (ents ?? []).map((e: { module_key: string }) => String(e.module_key));
   }
 
-  // Fail-open only when the DB has no entitlement rows at all, like the SQL
-  // coalesce. Unknown keys don't count either way.
-  if (keys.length === 0) return [...FAIL_OPEN_MODULES];
+  // Fail closed: no subscription / no entitlement rows -> no modules.
+  // Unknown keys don't count.
+  if (keys.length === 0) return [];
   return Array.from(new Set(keys.filter(isAppModule)));
 }
 
@@ -124,8 +119,6 @@ export async function isOrgEntitledTo(
   organisationId: string,
   module: AppModule
 ): Promise<boolean> {
-  // FAIL_OPEN_MODULES excludes NEVER_FAIL_OPEN, so those modules are only
-  // ever granted by a plan row.
   return (await orgEntitledModules(admin, organisationId)).includes(module);
 }
 
@@ -196,8 +189,6 @@ export async function assertAnyModuleAccess(
     }
   }
 
-  // orgEntitledModules applies the fail-open rule, so NEVER_FAIL_OPEN modules
-  // are only ever matched through a plan row.
   // Per-role narrowing (feature_role_modules, default off): plan AND role setting. Can only remove.
   const planEntitled = await orgEntitledModules(admin, input.organisationId);
   const disabled = await roleDisabledModules(admin, input.organisationId, roles);

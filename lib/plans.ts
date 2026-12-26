@@ -3,6 +3,61 @@ import type { Plan, PlanWithModules } from "@/types";
 
 export const RECOMMENDED_PLAN_CODE = "growth";
 
+/** Scale is not generally available yet. */
+export const EARLY_ACCESS_LABEL = "Early access — contact us";
+
+export type PlanHighlights = {
+  /** Shown as a lead-in line, e.g. "Everything in Starter, plus". */
+  lead: string | null;
+  features: readonly string[];
+  earlyAccess: boolean;
+};
+
+/**
+ * What each plan actually ships. Membership copy is driven from here, not from
+ * module keys, so nothing unbuilt is promised. CSV export is included on every
+ * plan and is never presented as a paid gate.
+ */
+export const PLAN_HIGHLIGHTS: Readonly<Record<string, PlanHighlights>> = {
+  starter: {
+    lead: null,
+    earlyAccess: false,
+    features: [
+      "Core trips",
+      "Drivers and vehicles",
+      "Compliance",
+      "Fuel logging",
+      "Basic accident log",
+      "Invoicing",
+      "CSV exports",
+    ],
+  },
+  growth: {
+    lead: "Everything in Starter, plus",
+    earlyAccess: false,
+    features: [
+      "Maintenance",
+      "Worth keeping",
+      "Fuel receipt scanner",
+      "Accident follow-up & costs",
+      "Custom required driver docs",
+    ],
+  },
+  scale: {
+    lead: "Everything in Growth, plus",
+    earlyAccess: true,
+    features: [
+      "Driver–Vehicle Profitability (coming soon)",
+      "Deep fleet analytics (coming soon)",
+    ],
+  },
+};
+
+export function highlightsForPlan(code: string | null | undefined): PlanHighlights | null {
+  if (!code) return null;
+  return PLAN_HIGHLIGHTS[code] ?? null;
+}
+
 export const MODULE_LABELS: Record<AppModule, string> = {
   core: "Operations core",
   gps: "Live GPS & dispatch",

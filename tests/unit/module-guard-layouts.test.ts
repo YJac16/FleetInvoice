@@ -255,10 +255,10 @@ describe("explicit expectations", () => {
   });
 
   it.each(["/invoices", "/payroll", "/attendance", "/reports", "/dispatch"])(
-    "%s is open under fail-open",
+    "%s is closed with no subscription (fail closed)",
     async (route) => {
       signIn("u-admin-none", ORG.none);
-      await expect(render(route)).resolves.toBeTruthy();
+      await expect(render(route)).rejects.toThrow(NO_ACCESS);
     }
   );
 

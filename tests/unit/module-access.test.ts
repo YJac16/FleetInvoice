@@ -138,9 +138,8 @@ describe("entitlement constants", () => {
     expect([...NEVER_FAIL_OPEN].sort()).toEqual(["maintenance", "passengers", "portal"]);
   });
 
-  it("FAIL_OPEN_MODULES is every module except NEVER_FAIL_OPEN", () => {
-    for (const m of NEVER_FAIL_OPEN) expect(FAIL_OPEN_MODULES).not.toContain(m);
-    expect(FAIL_OPEN_MODULES.length + NEVER_FAIL_OPEN.length).toBe(ALL_MODULES.length);
+  it("FAIL_OPEN_MODULES is empty: every lookup fails closed", () => {
+    expect(FAIL_OPEN_MODULES).toEqual([]);
   });
 
   it("passengers is a known module key", () => {
@@ -170,9 +169,7 @@ describe("assertModuleAccess matrix", () => {
         });
 
         const holdsPermission = !permission || hasPermission(role, permission);
-        const entitled =
-          state === "planWith" ||
-          (FAIL_OPEN_STATES.includes(state) && !NEVER_FAIL_OPEN.includes(module));
+        const entitled = state === "planWith";
 
         if (!holdsPermission) {
           expect(result).toMatchObject({ ok: false, status: 403, error: "forbidden", notMember: false });
@@ -274,10 +271,10 @@ describe("assertModuleAccess edge cases", () => {
     expect([...modules].sort()).toEqual(["billing", "core", "maintenance", "passengers", "portal"]);
   });
 
-  it("orgEntitledModules fails open without NEVER_FAIL_OPEN modules", async () => {
+  it("orgEntitledModules fails closed with no subscription", async () => {
     const { orgEntitledModules } = await guard();
     const admin = { from: (t: string) => query(t) } as never;
-    await expect(orgEntitledModules(admin, ORGS.noSubscription)).resolves.toEqual(FAIL_OPEN_MODULES);
+    await expect(orgEntitledModules(admin, ORGS.noSubscription)).resolves.toEqual([]);
   });
 });
 
@@ -352,13 +349,13 @@ describe("assertAnyModuleAccess", () => {
     expect(result).toMatchObject({ ok: false, error: "module_not_entitled" });
   });
 
-  it("a fail-open module in the list grants under fail-open", async () => {
+  it("no module in the list grants with no subscription", async () => {
     const { assertAnyModuleAccess } = await guard();
     const result = await assertAnyModuleAccess(["passengers", "attendance"], {
       organisationId: ORGS.noSubscription,
       userId: userFor("organisation_admin", "noSubscription"),
     });
-    expect(result).toMatchObject({ ok: true, module: "attendance" });
+    expect(result).toMatchObject({ ok: false, error: "module_not_entitled" });
   });
 
   it("platform owner bypasses, reporting the first module", async () => {
