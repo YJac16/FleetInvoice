@@ -284,7 +284,7 @@ export function StaffTripsMonitorPage() {
         <section className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h2 className="font-heading text-base font-semibold">Live map</h2>
+              <h2 className="font-sans font-semibold text-base font-semibold">Live map</h2>
               {!playbackTripId && summary.liveDrivers > 0 ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
                   <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />

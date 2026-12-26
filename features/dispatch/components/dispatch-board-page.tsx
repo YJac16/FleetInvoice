@@ -156,7 +156,7 @@ export function DispatchBoardPage() {
       <DispatchMap markers={markers} />
 
       <div>
-        <h2 className="mb-3 font-heading text-lg">Driver positions</h2>
+        <h2 className="mb-3 font-sans font-semibold text-lg">Driver positions</h2>
         <AdminQueryGate
           label="Loading driver positions"
           isLoading={positionsQuery.isLoading}
@@ -199,7 +199,7 @@ export function DispatchBoardPage() {
       </div>
 
       <div>
-        <h2 className="mb-3 font-heading text-lg">Trip board</h2>
+        <h2 className="mb-3 font-sans font-semibold text-lg">Trip board</h2>
         <AdminQueryGate
           label="Loading trips"
           isLoading={showTripsSkeleton}

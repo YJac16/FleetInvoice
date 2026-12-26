@@ -33,6 +33,8 @@ import {
   uploadAvatar,
 } from "@/services/profile.service";
 import { signOut } from "@/services/auth.service";
+import { useDriverPresence } from "@/features/driver-portal/hooks/use-driver-heartbeat";
+import { removeThisDevice } from "@/lib/push/client";
 import { getErrorMessage } from "@/utils/errors";
 import { queryKeys } from "@/utils/query";
 
@@ -68,6 +70,7 @@ export function ProfilePage({ variant = "ops", embedded = false }: ProfilePagePr
   const organisationId = useActiveOrgId();
   const fileRef = useRef<HTMLInputElement>(null);
   const { activeRole, isPlatformOwner } = useOrg();
+  const { markSigningOut } = useDriverPresence();
   const showHome = variant === "employee";
   // Company managers and employees keep Profile, Password and Theme only.
   const showDashboardSlot =
@@ -154,6 +157,11 @@ export function ProfilePage({ variant = "ops", embedded = false }: ProfilePagePr
 
   async function handleSignOut() {
     try {
+      if (variant === "driver") {
+        // Same sequence the driver header used to run: mark presence, drop this device's push subscription.
+        markSigningOut();
+        await removeThisDevice();
+      }
       await signOut();
       router.replace("/login");
       router.refresh();
@@ -165,7 +173,7 @@ export function ProfilePage({ variant = "ops", embedded = false }: ProfilePagePr
   return (
     <div>
       {embedded ? null : <PageHeader
-        title={variant === "driver" ? "Settings" : "Profile"}
+        title="Profile"
         description={
           variant === "employee"
             ? "Update your photo, phone, and home address for pickups."
@@ -182,7 +190,7 @@ export function ProfilePage({ variant = "ops", embedded = false }: ProfilePagePr
           <LoadingSkeleton rows={3} />
         )
       ) : (
-        <div className="max-w-lg space-y-6">
+        <div className="max-w-2xl space-y-6">
           <h2 className="font-sans text-base font-semibold">Profile</h2>
           <div className="flex items-center gap-4">
             <Avatar className="size-20">
@@ -322,7 +330,7 @@ export function ProfilePage({ variant = "ops", embedded = false }: ProfilePagePr
             </section>
           ) : null}
 
-          <div className="flex items-center justify-between gap-3 border-t pt-4">
+          <div className="flex items-center justify-between gap-3 border-t pt-4" data-testid="profile-signout">
             <span className="text-sm text-muted-foreground">Signed out users return to the login page.</span>
             <Button
               type="button"

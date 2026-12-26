@@ -205,7 +205,7 @@ export function DriverTodayPage() {
       <DriverIncidentsLink />
       <div className="flex min-w-0 items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="font-sans font-semibold text-2xl font-semibold tracking-tight text-foreground">
             Today
           </h1>
           {showTripsSkeleton ? (

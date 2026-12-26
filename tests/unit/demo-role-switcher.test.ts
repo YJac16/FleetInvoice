@@ -110,22 +110,21 @@ describe("POST /api/demo/switch", () => {
     planModules = SCALE_WITH_HUBS;
   });
 
-  it.each([
-    ["employee", "passengers"],
-    ["company_manager", "portal"],
-  ])("refuses %s with 400 role_not_on_plan on Growth (no %s)", async (role) => {
-    setEnv("true", DEMO_URL);
-    planModules = GROWTH;
-    getUser.mockResolvedValue({
-      data: { user: { id: "u-growth", email: "demo-admin@example.com" } },
-    });
-    const { POST } = await import("@/app/api/demo/switch/route");
-    const res = await POST(req({ role }));
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "role_not_on_plan" });
-    expect(generateLink).not.toHaveBeenCalled();
-    expect(signOut).not.toHaveBeenCalled();
-  });
+  it.each([["employee"], ["company_manager"]])(
+    "refuses %s with 403 even on a plan that has the hub module (Employee and Client portal stay disabled)",
+    async (role) => {
+      setEnv("true", DEMO_URL);
+      planModules = SCALE_WITH_HUBS;
+      getUser.mockResolvedValue({
+        data: { user: { id: "u-hubs", email: "demo-admin@example.com" } },
+      });
+      const { POST } = await import("@/app/api/demo/switch/route");
+      const res = await POST(req({ role }));
+      expect(res.status).toBe(403);
+      expect(generateLink).not.toHaveBeenCalled();
+      expect(signOut).not.toHaveBeenCalled();
+    }
+  );
 
   it("still switches to ops roles on Growth", async () => {
     setEnv("true", DEMO_URL);
@@ -136,17 +135,6 @@ describe("POST /api/demo/switch", () => {
     const { POST } = await import("@/app/api/demo/switch/route");
     const res = await POST(req({ role: "dispatcher" }));
     expect(res.status).toBe(200);
-  });
-
-  it("refuses employee when the org has no plan (fail-open excludes passengers)", async () => {
-    setEnv("true", DEMO_URL);
-    planModules = [];
-    getUser.mockResolvedValue({
-      data: { user: { id: "u-noplan", email: "demo-admin@example.com" } },
-    });
-    const { POST } = await import("@/app/api/demo/switch/route");
-    const res = await POST(req({ role: "employee" }));
-    expect(res.status).toBe(400);
   });
 
   it("returns 404 when DEMO_MODE is missing", async () => {
@@ -205,12 +193,12 @@ describe("POST /api/demo/switch", () => {
       data: { user: { id: "u1", email: "demo-admin@example.com" } },
     });
     const { POST } = await import("@/app/api/demo/switch/route");
-    const res = await POST(req({ role: "company_manager" }));
+    const res = await POST(req({ role: "manager" }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ redirectTo: "/company" });
+    expect(await res.json()).toMatchObject({ redirectTo: expect.any(String) });
     expect(generateLink).toHaveBeenCalledWith({
       type: "magiclink",
-      email: "demo-client@example.com",
+      email: "demo-ops-manager@example.com",
     });
     expect(verifyOtp).toHaveBeenCalledWith({ type: "email", token_hash: "hash" });
     expect(cookieSet).toHaveBeenCalledWith(
@@ -272,30 +260,22 @@ describe("DemoRoleSwitcher", () => {
     expect(await DemoRoleSwitcher()).not.toBeNull();
   });
 
-  it("passes the signed-in role and the demo org's modules", async () => {
+  it("passes the signed-in role and only the 5 active role options", async () => {
     setEnv("true", DEMO_URL);
     getUser.mockResolvedValue({
       data: { user: { id: "u1", email: "Demo-Dispatcher@example.com" } },
     });
-    rpc.mockResolvedValue({ data: GROWTH, error: null });
     const { DemoRoleSwitcher } = await import("@/components/demo/role-switcher");
     const el = (await DemoRoleSwitcher()) as { props: Record<string, unknown> };
     expect(el.props.currentRole).toBe("dispatcher");
-    expect(el.props.entitledModules).toEqual(GROWTH);
-    expect(rpc).toHaveBeenCalledWith("org_entitled_modules", { p_organisation_id: "org-demo" });
-  });
-
-  it("falls back to FAIL_OPEN_MODULES when the RPC fails", async () => {
-    setEnv("true", DEMO_URL);
-    getUser.mockResolvedValue({
-      data: { user: { id: "u1", email: "demo-admin@example.com" } },
-    });
-    rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
-    const { FAIL_OPEN_MODULES } = await import("@/lib/entitlements");
-    const { DemoRoleSwitcher } = await import("@/components/demo/role-switcher");
-    const el = (await DemoRoleSwitcher()) as { props: Record<string, unknown> };
-    expect(el.props.currentRole).toBe("organisation_admin");
-    expect(el.props.entitledModules).toEqual(FAIL_OPEN_MODULES);
+    expect((el.props.options as { role: string }[]).map((o) => o.role)).toEqual([
+      "organisation_admin",
+      "manager",
+      "dispatcher",
+      "supervisor",
+      "driver",
+    ]);
+    expect(el.props.entitledModules).toBeUndefined();
   });
 });
 
@@ -330,6 +310,13 @@ describe("demo@goops.co.za switcher allowlist", () => {
     );
     expect(DEMO_ACCOUNTS.some((a) => a.email === "demo@goops.co.za")).toBe(false);
     expect(demoRoleOptions().map((o) => o.role)).not.toContain("demo@goops.co.za");
+    expect(demoRoleOptions().map((o) => o.label)).toEqual([
+      "Admin",
+      "Ops manager",
+      "Dispatcher",
+      "Supervisor",
+      "Driver",
+    ]);
     expect(findDemoAccountByEmail("demo@goops.co.za")).toBeNull();
   });
 
@@ -381,12 +368,12 @@ describe("demo@goops.co.za switcher allowlist", () => {
 describe("findDemoAccountByEmail", () => {
   it("matches case-insensitively and rejects unknown emails", async () => {
     const { findDemoAccountByEmail } = await import("@/lib/demo/accounts");
-    expect(findDemoAccountByEmail(" DEMO-employee@example.com ")).toMatchObject({
-      role: "employee",
-      requiresModule: "passengers",
+    expect(findDemoAccountByEmail(" DEMO-Admin@example.com ")).toMatchObject({
+      role: "organisation_admin",
     });
-    expect(findDemoAccountByEmail("demo-client@example.com")?.requiresModule).toBe("portal");
-    expect(findDemoAccountByEmail("demo-admin@example.com")?.requiresModule).toBeUndefined();
+    // Employee and Client portal demo accounts are not switchable.
+    expect(findDemoAccountByEmail("demo-employee@example.com")).toBeNull();
+    expect(findDemoAccountByEmail("demo-client@example.com")).toBeNull();
     expect(findDemoAccountByEmail("someone@else.com")).toBeNull();
     expect(findDemoAccountByEmail(null)).toBeNull();
   });

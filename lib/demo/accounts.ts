@@ -5,22 +5,16 @@ import type { AppRole } from "@/lib/constants";
 /** Organisation slug of the demo org (Cape Shuttle Ops). */
 export const DEMO_ORG_SLUG = "cape-shuttle-ops";
 
-/** Modules a demo account's hub needs on the demo org's plan. */
-export type DemoRequiredModule = "passengers" | "portal";
-
 export type DemoAccount = {
   role: AppRole;
   label: string;
   email: string;
-  /** Hub module the demo org must be entitled to for this account. */
-  requiresModule?: DemoRequiredModule;
-  /** Option label shown (disabled) when requiresModule isn't entitled. */
-  unavailableLabel?: string;
 };
 
 /**
  * Pre-seeded demo accounts (exist only on the demo Supabase project).
- * Fixed allowlist: the switcher can only ever sign in as one of these.
+ * Fixed allowlist: the switcher can only ever sign in as one of these. The
+ * 5 active GoOps roles only: Employee and Client portal stay disabled.
  */
 export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
   { role: "organisation_admin", label: "Admin", email: "demo-admin@example.com" },
@@ -28,20 +22,6 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
   { role: "dispatcher", label: "Dispatcher", email: "demo-dispatcher@example.com" },
   { role: "supervisor", label: "Supervisor", email: "demo-supervisor@example.com" },
   { role: "driver", label: "Driver", email: "demo-driver@example.com" },
-  {
-    role: "employee",
-    label: "Employee",
-    email: "demo-employee@example.com",
-    requiresModule: "passengers",
-    unavailableLabel: "Employee (needs Scale + passengers)",
-  },
-  {
-    role: "company_manager",
-    label: "Client portal (Acme)",
-    email: "demo-client@example.com",
-    requiresModule: "portal",
-    unavailableLabel: "Client portal (needs portal)",
-  },
 ];
 
 /**
@@ -71,15 +51,8 @@ export function findDemoAccountByEmail(email: unknown): DemoAccount | null {
   return DEMO_ACCOUNTS.find((a) => a.email === normalised) ?? null;
 }
 
-export type DemoRoleOption = Pick<
-  DemoAccount,
-  "role" | "label" | "requiresModule" | "unavailableLabel"
->;
+export type DemoRoleOption = Pick<DemoAccount, "role" | "label">;
 
 export function demoRoleOptions(): DemoRoleOption[] {
-  return DEMO_ACCOUNTS.map(({ role, label, requiresModule, unavailableLabel }) => ({
-    role,
-    label,
-    ...(requiresModule ? { requiresModule, unavailableLabel } : {}),
-  }));
+  return DEMO_ACCOUNTS.map(({ role, label }) => ({ role, label }));
 }

@@ -248,7 +248,13 @@ export function SettingsPage() {
           ))}
         </div>
       ) : null}
-      <div role="tabpanel" id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`}>
+      {/* Every form card in both tabs is capped at max-w-2xl (wide table cards use their own max-w-5xl). */}
+      <div
+        role="tabpanel"
+        id={`settings-panel-${tab}`}
+        aria-labelledby={`settings-tab-${tab}`}
+        className="[&_[data-slot=card]]:max-w-2xl"
+      >
         {tab === "organisation" ? <OrganisationSettings /> : <ProfilePage variant="ops" embedded />}
       </div>
     </div>

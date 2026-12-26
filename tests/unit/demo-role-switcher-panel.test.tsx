@@ -92,20 +92,10 @@ describe("DemoRoleSwitcherPanel", () => {
     const full = [
       { role: "organisation_admin" as const, label: "Admin" },
       { role: "dispatcher" as const, label: "Dispatcher" },
-      {
-        role: "employee" as const,
-        label: "Employee",
-        requiresModule: "passengers" as const,
-        unavailableLabel: "Employee (needs Scale + passengers)",
-      },
-      {
-        role: "company_manager" as const,
-        label: "Client portal (Acme)",
-        requiresModule: "portal" as const,
-        unavailableLabel: "Client portal (needs portal)",
-      },
+      { role: "manager" as const, label: "Ops manager" },
+      { role: "supervisor" as const, label: "Supervisor" },
+      { role: "driver" as const, label: "Driver" },
     ];
-    const growth = ["core", "billing", "payroll", "reports", "maintenance"] as const;
 
     it("selects the signed-in role (Dispatcher), not the first option", () => {
       setWidth(1024);
@@ -114,7 +104,6 @@ describe("DemoRoleSwitcherPanel", () => {
           currentEmail="demo-dispatcher@example.com"
           currentRole="dispatcher"
           options={full}
-          entitledModules={growth}
         />
       );
       expect(screen.getByRole("combobox")).toHaveValue("dispatcher");
@@ -128,7 +117,6 @@ describe("DemoRoleSwitcherPanel", () => {
           currentEmail="demo-dispatcher@example.com"
           currentRole="dispatcher"
           options={full}
-          entitledModules={growth}
         />
       );
       expect(screen.getByTestId("demo-role-switcher")).toHaveAttribute("data-pref", "default");
@@ -137,32 +125,25 @@ describe("DemoRoleSwitcherPanel", () => {
       expect(within(pill).getByText("Dispatcher")).toBeVisible();
     });
 
-    it("disables and relabels hub roles the plan lacks", () => {
+    it("lists only the 5 active GoOps roles: no Employee or Client portal options at all", () => {
       setWidth(1024);
       render(
         <DemoRoleSwitcherPanel
           currentEmail="demo-admin@example.com"
           currentRole="organisation_admin"
           options={full}
-          entitledModules={growth}
         />
       );
-      expect(screen.getByRole("option", { name: "Employee (needs Scale + passengers)" })).toBeDisabled();
-      expect(screen.getByRole("option", { name: "Client portal (needs portal)" })).toBeDisabled();
-      expect(screen.getByRole("option", { name: "Dispatcher" })).not.toBeDisabled();
-    });
-
-    it("enables hub roles when the plan has them", () => {
-      setWidth(1024);
-      render(
-        <DemoRoleSwitcherPanel
-          currentEmail="demo-admin@example.com"
-          options={full}
-          entitledModules={[...growth, "passengers", "portal"]}
-        />
-      );
-      expect(screen.getByRole("option", { name: "Employee" })).not.toBeDisabled();
-      expect(screen.getByRole("option", { name: "Client portal (Acme)" })).not.toBeDisabled();
+      const select = document.getElementById("demo-role-select") as HTMLSelectElement;
+      expect([...select.options].map((o) => o.textContent)).toEqual([
+        "Admin",
+        "Dispatcher",
+        "Ops manager",
+        "Supervisor",
+        "Driver",
+      ]);
+      expect([...select.options].some((o) => o.disabled)).toBe(false);
+      expect(screen.queryByRole("option", { name: /Employee|Client portal/ })).toBeNull();
     });
   });
 });

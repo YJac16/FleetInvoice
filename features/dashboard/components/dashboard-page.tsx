@@ -205,8 +205,11 @@ export function DashboardPage({
     }))
     .filter((group) => group.items.length > 0);
 
-  const opsGrid = (o: NonNullable<typeof ops>) => (
-  <div className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+  const opsGrid = (o: NonNullable<typeof ops>, extra?: React.ReactNode) => (
+  <div
+    className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]"
+    data-testid="dashboard-kpi-strip"
+  >
     <StatCard
       compact
       title="In progress"
@@ -247,6 +250,7 @@ export function DashboardPage({
             : undefined
       }
     />
+    {extra}
   </div>
   );
   const orgGrid = () => (
@@ -273,6 +277,19 @@ export function DashboardPage({
       href={can("companies:view") ? "/companies" : undefined}
     />
   </div>
+  );
+
+  const showOpsPeriod = (can("trips:view") || can("dispatch:view")) && can("dashboard:view");
+  const periodPicker = (
+    <div className="w-full sm:w-auto sm:max-w-2xl" data-testid="dashboard-period">
+      <DateRangeFilter
+        range={range}
+        onPresetChange={setPreset}
+        onCustomChange={setCustomRange}
+        updating={opsRefreshing}
+        className="sm:items-end"
+      />
+    </div>
   );
 
   if (layout.order !== null) {
@@ -302,7 +319,7 @@ export function DashboardPage({
         case "ops_counts":
           return ops ? (
             <div>
-              <h2 className="mb-3 font-heading text-lg">Operations · {rangeLabel}</h2>
+              <h2 className="mb-3 font-sans font-semibold text-lg">Operations · {rangeLabel}</h2>
               {opsGrid(ops)}
             </div>
           ) : showOpsSkeleton ? (
@@ -313,7 +330,7 @@ export function DashboardPage({
         case "org_counts":
           return counts ? (
             <div>
-              <h2 className="mb-3 font-heading text-lg">Organisation</h2>
+              <h2 className="mb-3 font-sans font-semibold text-lg">Organisation</h2>
               {orgGrid()}
             </div>
           ) : showCountsSkeleton ? (
@@ -335,15 +352,8 @@ export function DashboardPage({
         <PageHeader
           title={firstName ? `${greetingWord()}, ${firstName}` : "Dashboard"}
           description="Overview of your organisation operations."
+          actions={needsRange ? periodPicker : undefined}
         />
-        {needsRange ? (
-          <DateRangeFilter
-            range={range}
-            onPresetChange={setPreset}
-            onCustomChange={setCustomRange}
-            updating={opsRefreshing}
-          />
-        ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           {order.map((id) => {
             const n = node(id);
@@ -369,7 +379,7 @@ export function DashboardPage({
         ) : null}
         {browseGroups.length ? (
           <details className="group space-y-6 md:hidden">
-            <summary className="cursor-pointer list-none font-heading text-lg">All modules</summary>
+            <summary className="cursor-pointer list-none font-sans font-semibold text-lg">All modules</summary>
             {browseGroups.map((group) => (
               <div key={group.id}>
                 <h3 className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.label}</h3>
@@ -396,31 +406,64 @@ export function DashboardPage({
     );
   }
 
+  const sdata = summaryQuery.data;
+  const hasCharts =
+    Boolean(ops && showOpsPeriod) ||
+    Boolean(
+      sdata &&
+        ((sdata.invoiceStatusTotals && summaryAccess.invoices) ||
+          (sdata.maintenanceCosts && summaryAccess.maintenanceCosts) ||
+          (sdata.driverTrips && summaryAccess.trips))
+    );
+
   return (
     <div className="space-y-8">
       <PageHeader
         title={firstName ? `${greetingWord()}, ${firstName}` : "Dashboard"}
         description="Overview of your organisation operations."
+        actions={showOpsPeriod ? periodPicker : undefined}
       />
 
-      {summaryQuery.data ? (
-        <DashboardSummaryCards summary={summaryQuery.data} />
+      {/* One KPI strip above the charts: operations for the period + summary cards. */}
+      {showOpsPeriod ? (
+        <AdminQueryGate
+          label="Loading operations"
+          isLoading={showOpsSkeleton}
+          isFetching={opsQuery.isFetching}
+          isError={opsQuery.isError}
+          data={opsQuery.data}
+          error={opsQuery.error}
+          onRetry={() => {
+            void opsQuery.refetch();
+          }}
+          skeleton={
+            <CardGridSkeleton
+              cards={5}
+              className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-5"
+            />
+          }
+        >
+          {ops ? (
+            <RangeQueryBody query={opsQuery} refreshing={opsRefreshing}>
+              <section aria-label="Key figures">
+                <h2 className="mb-3 font-sans font-semibold text-lg">
+                  Operations · {formatRangeLabel(range)}
+                </h2>
+                {opsGrid(ops, sdata ? <DashboardSummaryCards inline summary={sdata} /> : null)}
+              </section>
+            </RangeQueryBody>
+          ) : null}
+        </AdminQueryGate>
+      ) : sdata ? (
+        <DashboardSummaryCards summary={sdata} />
       ) : null}
 
-      {summaryQuery.data &&
-      ((summaryQuery.data.invoiceStatusTotals && summaryAccess.invoices) ||
-        (summaryQuery.data.maintenanceCosts && summaryAccess.maintenanceCosts) ||
-        (summaryQuery.data.driverTrips && summaryAccess.trips)) ? (
+      {hasCharts ? (
         <div className="grid gap-3 sm:grid-cols-2" data-testid="dashboard-visuals">
-          {summaryAccess.trips && summaryQuery.data.driverTrips ? (
-            <DriverTripsChart drivers={summaryQuery.data.driverTrips} />
-          ) : null}
-          {summaryAccess.invoices && summaryQuery.data.invoiceStatusTotals ? (
-            <InvoiceTotalsChart totals={summaryQuery.data.invoiceStatusTotals} />
-          ) : null}
-          {summaryAccess.maintenanceCosts && summaryQuery.data.maintenanceCosts ? (
-            <MaintenanceCostsChart months={summaryQuery.data.maintenanceCosts} />
-          ) : null}
+          {ops && showOpsPeriod ? <TripsByStatusChart ops={ops} rangeLabel={formatRangeLabel(range)} /> : null}
+          {sdata && summaryAccess.trips && sdata.driverTrips ? <DriverTripsChart drivers={sdata.driverTrips} /> : null}
+          {sdata && summaryAccess.invoices && sdata.invoiceStatusTotals ? <InvoiceTotalsChart totals={sdata.invoiceStatusTotals} /> : null}
+          {sdata && summaryAccess.maintenanceCosts && sdata.maintenanceCosts ? <MaintenanceCostsChart months={sdata.maintenanceCosts} /> : null}
         </div>
       ) : null}
 
@@ -441,48 +484,6 @@ export function DashboardPage({
         </>
       ) : null}
 
-      {(can("trips:view") || can("dispatch:view")) && can("dashboard:view") ? (
-        <>
-        <DateRangeFilter
-          range={range}
-          onPresetChange={setPreset}
-          onCustomChange={setCustomRange}
-          updating={opsRefreshing}
-        />
-        <AdminQueryGate
-          label="Loading operations"
-          isLoading={showOpsSkeleton}
-          isFetching={opsQuery.isFetching}
-          isError={opsQuery.isError}
-          data={opsQuery.data}
-          error={opsQuery.error}
-          onRetry={() => {
-            void opsQuery.refetch();
-          }}
-          skeleton={
-            <CardGridSkeleton
-              cards={5}
-              className="go-stagger grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-5"
-            />
-          }
-        >
-        {ops ? (
-        <RangeQueryBody query={opsQuery} refreshing={opsRefreshing}>
-          <div>
-          <h2 className="mb-3 font-heading text-lg">
-            Operations · {formatRangeLabel(range)}
-          </h2>
-          {opsGrid(ops)}
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <TripsByStatusChart ops={ops} rangeLabel={formatRangeLabel(range)} />
-          </div>
-          </div>
-        </RangeQueryBody>
-        ) : null}
-        </AdminQueryGate>
-        </>
-      ) : null}
-
       <AdminQueryGate
         label="Loading organisation"
         isLoading={showCountsSkeleton}
@@ -497,7 +498,7 @@ export function DashboardPage({
       >
         <RangeQueryBody query={countsQuery}>
         <div>
-          <h2 className="mb-3 font-heading text-lg">Organisation</h2>
+          <h2 className="mb-3 font-sans font-semibold text-lg">Organisation</h2>
           {orgGrid()}
         </div>
         </RangeQueryBody>
@@ -505,7 +506,7 @@ export function DashboardPage({
 
       {browseGroups.length ? (
         <details className="group space-y-6 md:hidden">
-          <summary className="cursor-pointer list-none font-heading text-lg">
+          <summary className="cursor-pointer list-none font-sans font-semibold text-lg">
             All modules
           </summary>
           {browseGroups.map((group) => (

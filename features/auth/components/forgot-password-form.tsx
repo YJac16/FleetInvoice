@@ -47,7 +47,7 @@ export function ForgotPasswordForm() {
   return (
     <Card className="w-full max-w-md rounded-2xl border-border/80 shadow-none">
       <CardHeader className="space-y-2">
-        <CardTitle className="font-heading text-3xl">Reset password</CardTitle>
+        <CardTitle className="font-sans font-semibold text-3xl">Reset password</CardTitle>
         <CardDescription>
           Enter your account email and we will send a secure reset link.
         </CardDescription>

@@ -27,20 +27,24 @@ const root = path.resolve(__dirname, "../..");
 const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
 
 describe("root layout start-up splash", () => {
-  it("renders theme script, critical style and #goops-splash before the page content", async () => {
+  it("puts the theme script and critical style in <head>, then #goops-splash before the page content in <body>", async () => {
     const { default: RootLayout } = await import("@/app/layout");
     const html = renderToStaticMarkup(<RootLayout><main id="page">page</main></RootLayout>);
+    const headStart = html.indexOf("<head");
+    const headEnd = html.indexOf("</head>");
+    const head = html.slice(headStart, headEnd);
     const body = html.slice(html.indexOf("<body"));
-    const script = body.indexOf("<script");
-    const style = body.indexOf("<style");
+    expect(headStart).toBeGreaterThan(-1);
+    // Script then style, both before first paint (head), and nothing of either left in the body.
+    expect(head.indexOf("<script")).toBeGreaterThan(-1);
+    expect(head.indexOf("<script")).toBeLessThan(head.indexOf("<style"));
+    expect(head).toContain("#goops-splash");
+    expect(body).not.toContain("<style");
+    expect(body.slice(body.indexOf(">") + 1).startsWith("<script")).toBe(false);
     const splash = body.indexOf('id="goops-splash"');
     const page = body.indexOf('id="page"');
-    expect(script).toBeGreaterThan(-1);
-    expect(script).toBeLessThan(style);
-    expect(style).toBeLessThan(splash);
+    expect(splash).toBeGreaterThan(-1);
     expect(splash).toBeLessThan(page);
-    // first child of <body> is the theme bootstrap
-    expect(body.slice(body.indexOf(">") + 1).startsWith("<script")).toBe(true);
     expect(body).toContain('aria-hidden="true"');
     expect(SPLASH_CSS).toMatch(/#goops-splash,\.goops-splash\{[^}]*pointer-events:none/);
     expect(SPLASH_CSS).toMatch(/position:fixed;inset:0;z-index:9999/);

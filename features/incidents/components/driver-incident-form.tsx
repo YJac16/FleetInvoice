@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { formatDateTimeParts, formatSastDateTime } from "@/lib/incidents/deadline";
 import { IncidentDeadlineBanner } from "@/features/incidents/components/incident-deadline-banner";
 import { Field, FormSection, RepeatCard, TextInput, YesNo } from "@/features/incidents/components/incident-form-parts";
 import { NearestSapsPanel } from "@/features/incidents/components/nearest-saps-panel";
@@ -277,6 +278,7 @@ export function DriverIncidentForm({ incidentId, listPath = "/driver/incidents" 
 
   const busy = save.isPending;
   const gotGps = form.latitude !== null && form.longitude !== null;
+  const formDateTime = formatDateTimeParts(form.date, form.time);
   const next = (n: number) => () => setOpen(n);
   const toggle = (n: number) => () => setOpen((o) => (o === n ? 0 : n));
 
@@ -313,6 +315,11 @@ export function DriverIncidentForm({ incidentId, listPath = "/driver/incidents" 
             <Input id="inc-time" type="time" value={form.time} onChange={(e) => set("time", e.target.value)} className="min-h-11" />
           </Field>
         </div>
+        {formDateTime ? (
+          <p className="-mt-1 text-xs text-muted-foreground tabular-nums" data-testid="incident-when">
+            {formDateTime} SAST
+          </p>
+        ) : null}
 
         <div className="space-y-2">
           <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => void locate()} disabled={geoBusy}>
@@ -352,7 +359,7 @@ export function DriverIncidentForm({ incidentId, listPath = "/driver/incidents" 
               <option value="">No trip</option>
               {(tripsQuery.data ?? []).map((t) => (
                 <option key={t.id} value={t.id}>
-                  {dayjs(t.planned_start).format("DD/MM/YYYY HH:mm")}
+                  {formatSastDateTime(t.planned_start)}
                   {t.area_text ? ` · ${t.area_text}` : ""}
                 </option>
               ))}
@@ -674,7 +681,7 @@ export function DriverIncidentForm({ incidentId, listPath = "/driver/incidents" 
         ) : null}
       </FormSection>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="driver-incident-actions grid grid-cols-2 gap-3" data-testid="incident-actions">
         <Button type="button" variant="outline" className="min-h-12" disabled={busy} onClick={() => save.mutate(false)}>
           {busy ? "Saving…" : "Save draft"}
         </Button>

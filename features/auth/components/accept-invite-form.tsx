@@ -177,7 +177,7 @@ export function AcceptInviteForm({ token }: { token: string }) {
   return (
     <Card className="w-full max-w-md rounded-2xl border-border/80 shadow-none">
       <CardHeader className="space-y-2">
-        <CardTitle className="font-heading text-3xl">Accept invite</CardTitle>
+        <CardTitle className="font-sans font-semibold text-3xl">Accept invite</CardTitle>
         <CardDescription>
           Join{" "}
           <span className="font-medium text-foreground">{invite.org_name}</span> as{" "}

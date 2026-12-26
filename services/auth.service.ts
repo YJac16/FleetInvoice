@@ -5,6 +5,7 @@ import {
   createClient,
   resetBrowserClientCache,
 } from "@/lib/supabase/client";
+import { removeThisDevice } from "@/lib/push/client";
 import { normalizeSingleRpcRow } from "@/lib/supabase/normalize-single-rpc-row";
 import { env } from "@/lib/env";
 
@@ -44,6 +45,8 @@ export async function signOut() {
   } catch {
     // storage unavailable
   }
+  // Needs the session, so it runs first; best effort and never blocks sign-out.
+  await removeThisDevice();
   const supabase = createClient();
   const { error } = await supabase.auth.signOut();
   if (error) throw error;

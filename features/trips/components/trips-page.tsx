@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Bus, Plus } from "lucide-react";
+import { Bus, MapPin, Plus, UserPlus, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -12,6 +12,8 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { DateRangeFilter } from "@/components/shared/date-range-filter";
+import { MobileFilters } from "@/components/shared/mobile-filters";
+import { RowActionsMenu, type RowAction } from "@/components/shared/row-actions-menu";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchBar } from "@/components/shared/search-bar";
 import { useDateRangeFilter } from "@/hooks/use-date-range-filter";
@@ -50,6 +52,7 @@ import { getErrorMessage } from "@/utils/errors";
 import { formatDateTime } from "@/utils/format";
 import { queryKeys } from "@/utils/query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 export function TripsPage() {
   const { can, activeRole, isPlatformOwner } = useOrg();
@@ -72,6 +75,7 @@ export function TripsPage() {
   );
   const { range, setPreset, setCustomRange } = useDateRangeFilter("this_week");
   const rangeHref = usePreservedRangeHref();
+  const router = useRouter();
 
   const tripsQuery = useTripsListQuery(organisationId, range);
 
@@ -197,45 +201,21 @@ export function TripsPage() {
           const canAssign = canManage && (status === "planned" || status === "assigned");
           const canEditLocations = canManage && status !== "cancelled";
           const canCancel = canManage && canTransition(status, "cancelled");
+          const trip = row.original;
+          const candidates: (RowAction & { primary?: boolean })[] = [];
+          if (canAssign) candidates.push({ key: "assign", label: "Assign", icon: <UserPlus aria-hidden />, onSelect: () => setAssigningTripId(trip.id) });
+          if (canViewAttendance) candidates.push({ key: "passengers", label: "Passengers", icon: <Users aria-hidden />, onSelect: () => setPassengersTrip(trip) });
+          if (canEditLocations) candidates.push({ key: "locations", label: "Locations", icon: <MapPin aria-hidden />, onSelect: () => setLocationsTrip(trip) });
+          // One clear primary action (first available); the rest go in the overflow menu.
+          const [first, ...rest] = candidates;
+          const actions: RowAction[] = rest.map(({ primary: _p, ...a }) => a);
+          if (canCancel) actions.push({ key: "cancel", label: "Cancel trip", destructive: true, onSelect: () => setCancelling(trip) });
           return (
-            <div className="flex flex-wrap justify-end gap-1">
-              {canEditLocations ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setLocationsTrip(row.original)}
-                >
-                  Locations
-                </Button>
-              ) : null}
-              {canViewAttendance ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setPassengersTrip(row.original)}
-                >
-                  Passengers
-                </Button>
-              ) : null}
-              {canAssign ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setAssigningTripId(row.original.id)}
-                >
-                  Assign
-                </Button>
-              ) : null}
-              {canCancel ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setCancelling(row.original)}
-                >
-                  Cancel
-                </Button>
-              ) : null}
-            </div>
+            <RowActionsMenu
+              label={`More actions for ${tripRouteLabel(trip)}`}
+              primary={first ? { label: first.label, onClick: first.onSelect } : null}
+              actions={actions}
+            />
           );
         },
       },
@@ -265,20 +245,30 @@ export function TripsPage() {
         description="Planned trips generated from route schedules."
         actions={
           canManage ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
+                className="hidden md:inline-flex"
                 render={<Link href={rangeHref("/staff-transport")} />}
               >
                 Monitor
               </Button>
-              <Button variant="secondary" onClick={() => setAssignStaffOpen(true)}>
+              <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setAssignStaffOpen(true)}>
                 Create waybill
               </Button>
-              <Button onClick={() => setGenerateOpen(true)}>
+              <Button className="min-h-11 md:min-h-8" onClick={() => setGenerateOpen(true)}>
                 <Plus className="size-4" />
                 Generate trips
               </Button>
+              <div className="md:hidden">
+                <RowActionsMenu
+                  label="More trip actions"
+                  actions={[
+                    { key: "monitor", label: "Monitor", onSelect: () => router.push(rangeHref("/staff-transport")) },
+                    { key: "waybill", label: "Create waybill", onSelect: () => setAssignStaffOpen(true) },
+                  ]}
+                />
+              </div>
               <CsvExportButton
                 organisationId={organisationId}
                 filename="trips"
@@ -305,6 +295,7 @@ export function TripsPage() {
           <Button
             type="button"
             size="sm"
+            className="max-md:min-h-11"
             variant={tripsTab === "scheduled" ? "default" : "outline"}
             onClick={() => setTripsTab("scheduled")}
           >
@@ -313,6 +304,7 @@ export function TripsPage() {
           <Button
             type="button"
             size="sm"
+            className="max-md:min-h-11"
             variant={tripsTab === "driver_pending" ? "default" : "outline"}
             onClick={() => setTripsTab("driver_pending")}
           >
@@ -336,14 +328,24 @@ export function TripsPage() {
 
       {tripsTab === "scheduled" ? (
         <>
-          <div className="mb-4 space-y-4">
-            <DateRangeFilter
-              range={range}
-              onPresetChange={setPreset}
-              onCustomChange={setCustomRange}
-              updating={rangeRefreshing}
-            />
-            <SearchBar value={search} onChange={setSearch} />
+          <div className="mb-4 flex flex-col gap-4 md:flex-col">
+            <div className="flex items-center gap-2 md:contents">
+              <div className="min-w-0 flex-1 md:order-2 md:flex-none [&_input]:max-md:min-h-11 [&_input]:max-md:max-w-none">
+                <SearchBar value={search} onChange={setSearch} />
+              </div>
+              <MobileFilters
+                className="md:order-1"
+                activeCount={range.preset === "this_week" ? 0 : 1}
+                onReset={() => setPreset("this_week")}
+              >
+                <DateRangeFilter
+                  range={range}
+                  onPresetChange={setPreset}
+                  onCustomChange={setCustomRange}
+                  updating={rangeRefreshing}
+                />
+              </MobileFilters>
+            </div>
           </div>
 
           <AdminQueryGate
@@ -453,6 +455,7 @@ export function TripsPage() {
         title="Cancel trip?"
         description="This marks the trip as cancelled. It will remain visible in the trip list."
         confirmLabel="Cancel trip"
+        destructive
         loading={cancelMutation.isPending}
         onConfirm={() => cancelling && cancelMutation.mutate(cancelling.id)}
       />

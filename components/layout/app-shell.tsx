@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
-import { AppSidebar, PhoneRail } from "@/components/layout/app-sidebar";
+import { AppSidebar } from "@/components/layout/app-sidebar";
 import { NavBadgesProvider } from "@/components/layout/nav-badges";
 import { OrgProvider } from "@/components/layout/org-context";
 import { BrandAccentApplier } from "@/features/settings/components/brand-accent-applier";
@@ -41,7 +41,6 @@ export function AppShell({
       <LandingRedirect />
       {/* overflow-x-clip: nothing wider than the screen can scroll the page sideways and slide the header under the fixed rail. */}
       <div className="invoice-print-flow flex min-h-screen overflow-x-clip bg-background">
-        <PhoneRail />
         <div className="hidden shrink-0 self-stretch md:flex print:hidden">
           <AppSidebar />
         </div>

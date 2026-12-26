@@ -177,7 +177,7 @@ describe("Driver settings", () => {
     role = "driver";
     const { container } = wrap(<ProfilePage variant="driver" />);
     await screen.findByText("Notifications");
-    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Profile" })).toBeTruthy();
     expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Profile", "Password", "Two-step login", "Notifications", "Display", "Dashboard", "My documents"]);
     expect(screen.getByRole("link", { name: "Open my documents" }).getAttribute("href")).toBe("/driver/documents");
     expect(screen.getByRole("group", { name: "Theme" })).toBeTruthy();
