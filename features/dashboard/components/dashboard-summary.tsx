@@ -11,7 +11,14 @@ function plural(n: number, one: string, many = `${one}s`) {
 }
 
 /** Morning summary: real numbers; small charts sit beside it (dashboard-visuals). */
-export function DashboardSummaryCards({ summary }: { summary: DashboardSummary }) {
+export function DashboardSummaryCards({
+  summary,
+  inline = false,
+}: {
+  summary: DashboardSummary;
+  /** Render the cards as direct grid items of the parent KPI strip (no grid of their own). */
+  inline?: boolean;
+}) {
   const { invoices, vehiclesDue } = summary;
   const items: Array<{
     key: string;
@@ -45,7 +52,10 @@ export function DashboardSummaryCards({ summary }: { summary: DashboardSummary }
   if (items.length === 0) return null;
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="dashboard-summary">
+    <div
+      className={inline ? "contents" : "grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3 sm:gap-4"}
+      data-testid="dashboard-summary"
+    >
       {items.map((item, index) => {
         const Icon = item.icon;
         const card = (

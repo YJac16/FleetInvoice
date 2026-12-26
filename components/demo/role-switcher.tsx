@@ -1,13 +1,11 @@
 import "server-only";
 
 import {
-  DEMO_ORG_SLUG,
   demoRoleOptions,
   findDemoAccountByEmail,
   isDemoEmail,
 } from "@/lib/demo/accounts";
 import { isDemoEnabled } from "@/lib/demo/guard";
-import { isAppModule, type AppModule } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
 
 import { DemoRoleSwitcherPanel } from "./role-switcher-panel";
@@ -27,43 +25,11 @@ export async function DemoRoleSwitcher() {
   // Extra demo sign-ins (e.g. demo@goops.co.za) have no mapped role: no current role.
   const account = findDemoAccountByEmail(user.email);
 
-  const entitledModules = await demoOrgEntitledModules(supabase);
-
   return (
     <DemoRoleSwitcherPanel
       options={demoRoleOptions()}
       currentEmail={user.email ?? ""}
       currentRole={account?.role}
-      entitledModules={entitledModules}
     />
   );
-}
-
-type UserClient = Awaited<ReturnType<typeof createClient>>;
-
-/**
- * The demo org's modules via org_entitled_modules (user client, so RLS and the
- * RPC's own membership check apply). Any failure, or an empty result, falls
- * closed: no modules.
- */
-async function demoOrgEntitledModules(supabase: UserClient): Promise<AppModule[]> {
-  try {
-    const { data: org } = await supabase
-      .from("organisations")
-      .select("id")
-      .eq("slug", DEMO_ORG_SLUG)
-      .maybeSingle();
-    const orgId = (org as { id?: string } | null)?.id;
-    if (!orgId) return [];
-    const { data, error } = await supabase.rpc("org_entitled_modules", {
-      p_organisation_id: orgId,
-    });
-    if (error) return [];
-    const modules = ((data ?? []) as unknown[]).filter(
-      (m): m is AppModule => typeof m === "string" && isAppModule(m)
-    );
-    return modules;
-  } catch {
-    return [];
-  }
 }

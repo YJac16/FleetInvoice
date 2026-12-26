@@ -148,10 +148,18 @@ describe("driver incident form", () => {
     expect(svc.getIncidentDetail).not.toHaveBeenCalled();
   });
 
-  it("shows the legal deadline banner and the 24h nudge", () => {
+  it("shows ONE merged deadline banner with the 24h guidance as secondary detail", () => {
     wrap(<DriverIncidentForm />);
-    expect(screen.getAllByTestId("legal-deadline-banner").length).toBeGreaterThan(0);
-    expect(screen.getAllByTestId("nudge-banner")[0]).toHaveTextContent("Report within 24 hours");
+    const primary = screen.getAllByTestId("legal-deadline-banner");
+    expect(primary.length).toBeGreaterThan(0);
+    expect(primary[0]).toHaveTextContent(/Police report (due in|overdue by)|Reported to police/);
+    // no second competing banner
+    expect(screen.queryAllByTestId("nudge-banner")).toHaveLength(0);
+    const detail = screen.getAllByTestId("deadline-detail")[0];
+    expect(detail).toHaveTextContent("within 24 hours");
+    // detail sits inside the same banner as the primary line
+    expect(detail.parentElement).toBe(primary[0].parentElement);
+    expect(detail.textContent).toMatch(/\d{1,2} [A-Z][a-z]{2} \d{4} · \d{2}:\d{2}/);
   });
 });
 
@@ -166,7 +174,7 @@ describe("incident form helpers", () => {
     const { rerender } = render(<ul><IncidentCard incident={inc()} vehicleLabel="CA 123" /></ul>);
     expect(screen.getByText("INC-2026-0007")).toBeInTheDocument();
     expect(screen.getByText(/CA 123/)).toBeInTheDocument();
-    expect(screen.getByText(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} SAST/)).toBeInTheDocument();
+    expect(screen.getByText(/\d{1,2} [A-Z][a-z]{2} \d{4} · \d{2}:\d{2} SAST/)).toBeInTheDocument();
     expect(screen.getByTestId("deadline-badge")).toHaveTextContent(/police report/i);
     rerender(<ul><IncidentCard incident={inc({ police_reported: true, status: "police_reported" })} vehicleLabel="CA 123" /></ul>);
     expect(screen.queryByTestId("deadline-badge")).toBeNull();

@@ -225,7 +225,7 @@ export function SubscriptionsPage({
                 <CardTitle className="text-sm font-medium text-muted-foreground">
                   Current plan
                 </CardTitle>
-                <p className="font-heading text-2xl tracking-tight">
+                <p className="font-sans font-semibold text-2xl tracking-tight">
                   {currentPlan?.name ?? "No plan assigned"}
                 </p>
                 {currentPlan?.tagline ? (
@@ -285,7 +285,7 @@ export function SubscriptionsPage({
       {canManage ? (
         <section className="space-y-4">
           <div>
-            <h2 className="font-heading text-lg tracking-tight">
+            <h2 className="font-sans font-semibold text-lg tracking-tight">
               Assign plans
             </h2>
             <p className="text-sm text-muted-foreground">

@@ -9,7 +9,8 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-heading);
+  --font-heading: var(--font-sans);
+  --color-field: var(--field);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -67,9 +68,6 @@
   --rail-focus: #006dff;
   --rail-logo-fg: #0b1f3b;
   --rail-dot: #b45309;
-  /* Phone rail width: the rail and its in-flow spacer both use this, so they cannot drift apart. */
-  --phone-rail-w: 3.5rem;
-  --phone-rail-total: calc(var(--phone-rail-w) + env(safe-area-inset-left, 0px));
   --background: #e8edf2;
   --foreground: #0b1f3b;
   --card: #ffffff;
@@ -121,25 +119,33 @@
   --rail-focus: #ffffff;
   --rail-logo-fg: #ffffff;
   --rail-dot: #ffb020;
+  /* Dark surface steps: page (#071428) -> card (#0e2646) -> field (#17325a). Each step is visibly lighter. */
   --background: #071428;
   --foreground: #e8edf2;
-  --card: #0b1f3b;
+  --card: #0e2646;
   --card-foreground: #e8edf2;
-  --popover: #0b1f3b;
+  --popover: #0e2646;
   --popover-foreground: #e8edf2;
   --primary: #e8edf2;
   --primary-foreground: #0b1f3b;
-  --secondary: #152a47;
+  --secondary: #17325a;
   --secondary-foreground: #e8edf2;
-  --muted: #152a47;
-  --muted-foreground: #9ca3af;
+  --muted: #17325a;
+  --muted-foreground: #aebbd0;
   --accent: #006dff;
   --accent-foreground: #ffffff;
+  /* Inputs, selects and textareas: lighter than the card, with a crisp border. */
+  --field: #17325a;
+  /* Primary call to action: Go Blue with white text (5.2:1), not a solid white button. */
+  --cta: #2563eb;
+  --cta-foreground: #ffffff;
+  --cta-hover: #1d4ed8;
+  --cta-ring: rgba(147, 180, 255, 0.6);
   --destructive: #ef4444;
   --success: #00d68f;
   --warning: #f59e0b;
-  --border: #152a47;
-  --input: #152a47;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.2);
   --ring: #006dff;
   --chart-1: #006dff;
   --chart-2: #e8edf2;
@@ -152,7 +158,7 @@
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #006dff;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #152a47;
+  --sidebar-border: rgba(255, 255, 255, 0.12);
   --sidebar-ring: #006dff;
 }
 
@@ -165,12 +171,23 @@
     @apply bg-background text-foreground antialiased;
   }
 
+  /* One heading style everywhere: Geist sans, semibold (no serif). */
   h1,
   h2,
   h3,
   h4 {
-    font-family: var(--font-heading);
+    font-family: var(--font-sans);
+    font-weight: 600;
   }
+}
+
+/*
+  Dark mode: every bordered text input, select and textarea uses the field fill, so a native <select>
+  (e.g. Vehicle on /driver/incidents/new) always matches the text inputs. Unlayered on purpose: it must
+  beat per-component bg-background utilities. Disabled controls keep their own muted fill.
+*/
+.dark :is(input, select, textarea)[class*="border-input"]:not(:disabled):not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  background-color: var(--field);
 }
 
 @media print {
@@ -303,6 +320,32 @@
   .driver-incident-page {
     padding-bottom: calc(66px + 12px + 1rem + env(safe-area-inset-bottom, 0px));
   }
+  /*
+    Form routes (e.g. /driver/incidents/new) hide the floating dock so it can never
+    cover a field. Content then only needs the sticky action bar's clearance.
+  */
+  .driver-portal[data-dock-hidden] .driver-tab-clearance {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(.driver-portal[data-dock-hidden]) {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  .driver-portal[data-dock-hidden] .driver-incident-page {
+    padding-bottom: 0;
+  }
+  .driver-portal[data-dock-hidden] .driver-incident-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    margin-inline: -1rem;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border);
+    background: color-mix(in oklch, var(--background) 96%, transparent);
+    backdrop-filter: blur(8px);
+  }
+  .driver-portal[data-dock-hidden] .driver-tab-clearance :is(input, select, textarea, button, a, summary, [tabindex]) {
+    scroll-margin-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  }
   /* Focused or tapped fields scroll clear of the floating dock, not just the page end. */
   .driver-tab-clearance :is(input, select, textarea, button, a, summary, [tabindex]) {
     scroll-margin-bottom: calc(66px + 12px + 1.5rem + env(safe-area-inset-bottom, 0px));
@@ -338,19 +381,47 @@
   }
 }
 
-/* Sonner's close control is 20px. On a phone it needs a 44px target and must stay inside the toast. */
-@media (max-width: 767px) {
-  [data-sonner-toast][data-styled="true"] {
-    padding-right: 52px !important;
-  }
+/*
+ * Sonner's close control: a clean borderless × (no ring, fill or shadow) in light and dark,
+ * with a 44px invisible tap target kept inside the toast on desktop and phone.
+ */
+[data-sonner-toast][data-styled="true"] {
+  padding-right: 52px !important;
+}
 
+[data-sonner-toast][data-styled="true"] [data-close-button] {
+  top: 8px !important;
+  right: 4px !important;
+  left: auto !important;
+  width: 44px !important;
+  height: 44px !important;
+  transform: none !important;
+  border: none !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: var(--muted-foreground) !important;
+  opacity: 1 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 150ms, color 150ms;
+}
+
+[data-sonner-toast][data-styled="true"] [data-close-button]:hover {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent) !important;
+  color: var(--foreground) !important;
+}
+
+[data-sonner-toast][data-styled="true"] [data-close-button]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  box-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
   [data-sonner-toast][data-styled="true"] [data-close-button] {
-    top: 8px !important;
-    right: 4px !important;
-    left: auto !important;
-    width: 44px !important;
-    height: 44px !important;
-    transform: none !important;
+    transition: none;
   }
 }
 

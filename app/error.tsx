@@ -27,7 +27,7 @@ export default function Error({
 
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-6 text-center">
-      <h2 className="font-heading text-2xl tracking-tight">Something went wrong</h2>
+      <h2 className="font-sans font-semibold text-2xl tracking-tight">Something went wrong</h2>
       <p className="max-w-md text-sm text-muted-foreground">
         {/SESSION_TIMEOUT/.test(error.message)
           ? "This is taking too long. You are still signed in. Please try again."

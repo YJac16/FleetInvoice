@@ -38,7 +38,7 @@ export default async function NoAccessPage() {
         <GoOpsLogo size="lg" showTagline />
         <Card className="rounded-2xl shadow-none">
           <CardHeader>
-            <CardTitle className="font-heading text-3xl">Not on your plan</CardTitle>
+            <CardTitle className="font-sans font-semibold text-3xl">Not on your plan</CardTitle>
             <CardDescription>
               This feature isn&apos;t included in {orgName}&apos;s plan. Ask your
               organisation admin if you need it.

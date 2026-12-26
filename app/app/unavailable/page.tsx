@@ -38,7 +38,7 @@ export default async function UnavailablePage() {
         <GoOpsLogo size="lg" showTagline />
         <Card className="rounded-2xl shadow-none">
           <CardHeader>
-            <CardTitle className="font-heading text-2xl sm:text-3xl">Temporarily unavailable</CardTitle>
+            <CardTitle className="font-sans font-semibold text-2xl sm:text-3xl">Temporarily unavailable</CardTitle>
             <CardDescription>
               This part of GoOps is temporarily unavailable. Please try again shortly.
             </CardDescription>

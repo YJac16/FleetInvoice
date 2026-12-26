@@ -31,7 +31,7 @@ vi.mock("@/components/layout/org-context", () => ({
   }),
 }));
 
-import { AppSidebar, PhoneRail, SIDEBAR_COLLAPSED_STORAGE_KEY } from "@/components/layout/app-sidebar";
+import { AppSidebar, SIDEBAR_COLLAPSED_STORAGE_KEY } from "@/components/layout/app-sidebar";
 import { buildSections } from "@/lib/nav-model";
 import { MAIN_NAV, isNavItemVisible } from "@/lib/navigation";
 
@@ -222,26 +222,6 @@ describe("badges", () => {
   });
 });
 
-describe("phone rail", () => {
-  it("is always-visible slim rail (56px), no hamburger drawer; sections open pop-outs; Settings at the bottom", () => {
-    const { container } = render(<PhoneRail />);
-    const aside = container.querySelector("aside") as HTMLElement;
-    expect(aside.className).toContain("w-[var(--phone-rail-total)]");
-    expect(aside.className).toContain("md:hidden");
-    expect(screen.queryByRole("button", { name: /open menu/i })).toBeNull();
-    expect(screen.getByRole("link", { name: "Dashboard" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
-    // Every page stays reachable through its section pop-out.
-    for (const [section, page] of [["People", "Drivers"], ["Fleet", "Maintenance"], ["Operations", "Staff transport"], ["Finance", "Reports"]]) {
-      fireEvent.click(screen.getByRole("button", { name: section }));
-      expect(within(screen.getByRole("group", { name: `${section} pages` })).getByRole("link", { name: page })).toBeTruthy();
-      fireEvent.pointerDown(document.body);
-    }
-    const btns = [...aside.querySelectorAll("a, button")];
-    for (const b of btns.filter((x) => x.className.includes("size-11"))) expect(b.className).toContain("size-11");
-  });
-});
-
 describe("rail colour tokens", () => {
   const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
   const block = (sel: string) => css.slice(css.indexOf(sel), css.indexOf("}", css.indexOf(sel)));
@@ -256,26 +236,5 @@ describe("rail colour tokens", () => {
     for (const [k, v] of Object.entries({ bg: "#0b1f3b", fg: "#dbe4f0", muted: "#9fb3cc", hover: "#16304f", "active-bg": "rgba(0, 109, 255, 0.22)", "active-fg": "#ffffff", accent: "#006dff", border: "rgba(255, 255, 255, 0.1)", focus: "#ffffff", "logo-fg": "#ffffff", dot: "#ffb020" })) {
       expect(d).toContain(`--rail-${k}: ${v};`);
     }
-  });
-  it("phone rail and rows use the tokens", () => {
-    const { container } = render(<PhoneRail />);
-    const aside = container.querySelector("aside[data-phone-rail]") as HTMLElement;
-    expect(aside.style.background).toBe("");
-    expect(aside.className).toContain("bg-[var(--rail-bg)]");
-  });
-});
-
-describe("phone rail width token", () => {
-  it("the rail and its spacer share --phone-rail-total, defined once from --phone-rail-w", () => {
-    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
-    expect(css).toContain("--phone-rail-w: 3.5rem;");
-    expect(css).toContain("--phone-rail-total: calc(var(--phone-rail-w) + env(safe-area-inset-left, 0px));");
-    const { container } = render(<PhoneRail />);
-    const rail = container.querySelector("aside[data-phone-rail]") as HTMLElement;
-    const spacer = container.querySelector("[data-nav-spacer]") as HTMLElement;
-    expect(rail.className).toContain("w-[var(--phone-rail-total)]");
-    expect(spacer.className).toContain("w-[var(--phone-rail-total)]");
-    // Above the sticky header (z-30) so the header can never paint over the rail.
-    expect(rail.className).toContain("z-40");
   });
 });

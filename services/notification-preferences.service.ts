@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import { isMissingColumnError } from "@/lib/postgrest-errors";
 import type {
   Frequency,
   OrgDefaultRow,
@@ -6,16 +7,18 @@ import type {
   UserSettings,
 } from "@/features/notifications/lib/alert-types";
 
+export const PHONE_UNAVAILABLE_MESSAGE = "Phone alerts are not available yet.";
+
 /** All reads/writes use the signed-in user's session; RLS limits them to their own rows (org defaults: admin writes). */
 
 export async function listMyPrefs(orgId: string, userId: string): Promise<PrefRow[]> {
-  const { data, error } = await createClient()
-    .from("notification_user_prefs")
-    .select("alert_type, in_app, email")
-    .eq("organisation_id", orgId)
-    .eq("user_id", userId);
-  if (error) throw error;
-  return (data ?? []) as PrefRow[];
+  const read = (cols: string) =>
+    createClient().from("notification_user_prefs").select(cols).eq("organisation_id", orgId).eq("user_id", userId);
+  let res = await read("alert_type, in_app, email, push");
+  // Before migration 00121 there is no push column: read without it (phone stays off).
+  if (res.error && isMissingColumnError(res.error)) res = await read("alert_type, in_app, email");
+  if (res.error) throw res.error;
+  return (res.data ?? []) as unknown as PrefRow[];
 }
 
 export async function getMySettings(orgId: string, userId: string): Promise<Partial<UserSettings> | null> {
@@ -30,21 +33,36 @@ export async function getMySettings(orgId: string, userId: string): Promise<Part
 }
 
 export async function listOrgDefaults(orgId: string): Promise<OrgDefaultRow[]> {
-  const { data, error } = await createClient()
-    .from("notification_org_defaults")
-    .select("alert_type, in_app, email, email_frequency")
-    .eq("organisation_id", orgId);
-  if (error) throw error;
-  return (data ?? []) as OrgDefaultRow[];
+  const read = (cols: string) => createClient().from("notification_org_defaults").select(cols).eq("organisation_id", orgId);
+  let res = await read("alert_type, in_app, email, push, email_frequency");
+  if (res.error && isMissingColumnError(res.error)) res = await read("alert_type, in_app, email, email_frequency");
+  if (res.error) throw res.error;
+  return (res.data ?? []) as unknown as OrgDefaultRow[];
+}
+
+/**
+ * Without the push column (00121 not applied) a save that leaves phone off still works (the column is
+ * simply left out); turning phone on reports that it is not available yet.
+ */
+function withoutPushColumn<T extends { push?: boolean | null }>(row: T): Omit<T, "push"> {
+  const { push: _push, ...rest } = row;
+  void _push;
+  return rest;
 }
 
 export async function saveMyPref(orgId: string, userId: string, row: PrefRow): Promise<void> {
-  const { error } = await createClient()
-    .from("notification_user_prefs")
-    .upsert(
-      { organisation_id: orgId, user_id: userId, ...row, updated_at: new Date().toISOString() },
-      { onConflict: "organisation_id,user_id,alert_type" }
-    );
+  const write = (r: Record<string, unknown>) =>
+    createClient()
+      .from("notification_user_prefs")
+      .upsert(
+        { organisation_id: orgId, user_id: userId, ...r, updated_at: new Date().toISOString() },
+        { onConflict: "organisation_id,user_id,alert_type" }
+      );
+  let { error } = await write({ ...row, push: row.push ?? false });
+  if (error && isMissingColumnError(error)) {
+    if (row.push) throw new Error(PHONE_UNAVAILABLE_MESSAGE);
+    ({ error } = await write(withoutPushColumn(row)));
+  }
   if (error) throw error;
 }
 
@@ -81,20 +99,22 @@ export async function saveOrgDefault(
   userId: string,
   row: PrefRow & { email_frequency?: Frequency | null }
 ): Promise<void> {
-  const { error } = await createClient()
-    .from("notification_org_defaults")
-    .upsert(
-      {
-        organisation_id: orgId,
-        alert_type: row.alert_type,
-        in_app: row.in_app,
-        email: row.email,
-        email_frequency: row.email_frequency ?? null,
-        updated_by: userId,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "organisation_id,alert_type" }
-    );
+  const base = {
+    organisation_id: orgId,
+    alert_type: row.alert_type,
+    in_app: row.in_app,
+    email: row.email,
+    email_frequency: row.email_frequency ?? null,
+    updated_by: userId,
+    updated_at: new Date().toISOString(),
+  };
+  const write = (r: Record<string, unknown>) =>
+    createClient().from("notification_org_defaults").upsert(r, { onConflict: "organisation_id,alert_type" });
+  let { error } = await write({ ...base, push: row.push ?? false });
+  if (error && isMissingColumnError(error)) {
+    if (row.push) throw new Error(PHONE_UNAVAILABLE_MESSAGE);
+    ({ error } = await write(base));
+  }
   if (error) throw error;
 }
 
@@ -109,6 +129,7 @@ export async function setOrgDefaultFrequency(orgId: string, userId: string, freq
       alert_type: t,
       in_app: e?.in_app ?? true,
       email: e?.email ?? false,
+      ...(e?.push != null ? { push: e.push } : {}),
       email_frequency: freq,
       updated_by: userId,
       updated_at: new Date().toISOString(),

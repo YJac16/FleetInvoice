@@ -27,12 +27,15 @@ function FilterChipRow<T extends string>({
   onChange,
   ariaLabel,
   selectLabel,
+  rowLabel,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
   ariaLabel: string;
   selectLabel: string;
+  /** Visible label for the desktop chip row. */
+  rowLabel: string;
 }) {
   return (
     <>
@@ -43,8 +46,12 @@ function FilterChipRow<T extends string>({
       options={options}
       onChange={onChange}
     />
+    <div className="hidden items-center gap-3 lg:flex">
+    <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground" data-testid="chip-row-label">
+      {rowLabel}
+    </span>
     <div
-      className="hidden gap-2 pb-1 lg:flex lg:flex-wrap"
+      className="flex flex-wrap gap-2 pb-1"
       role="group"
       aria-label={ariaLabel}
     >
@@ -56,7 +63,7 @@ function FilterChipRow<T extends string>({
             type="button"
             size="sm"
             variant={selected ? "default" : "outline"}
-            className={cn("shrink-0 rounded-full", selected && "shadow-sm")}
+            className={cn("shrink-0 rounded-full max-md:min-h-11", selected && "shadow-sm")}
             aria-pressed={selected}
             onClick={() => onChange(option.value)}
           >
@@ -64,6 +71,7 @@ function FilterChipRow<T extends string>({
           </Button>
         );
       })}
+    </div>
     </div>
     </>
   );
@@ -90,7 +98,7 @@ export function InvoiceSortToggle({
             type="button"
             size="sm"
             variant={selected ? "default" : "ghost"}
-            className="min-w-[4.5rem] rounded-md capitalize"
+            className="min-w-[4.5rem] rounded-md capitalize max-md:min-h-11"
             aria-pressed={selected}
             onClick={() => onChange(option)}
           >
@@ -118,14 +126,16 @@ export function InvoiceListFilters({
       <FilterChipRow
         ariaLabel="Filter by invoice status"
         selectLabel="Status"
+        rowLabel="Status"
         options={STATUS_OPTIONS}
         value={statusFilter}
         onChange={onStatusFilterChange}
       />
       {ownerFilter && onOwnerFilterChange ? (
         <FilterChipRow
-          ariaLabel="Filter by owner"
-          selectLabel="Owner"
+          ariaLabel="Filter by company"
+          selectLabel="Company"
+          rowLabel="Company"
           options={OWNER_OPTIONS}
           value={ownerFilter}
           onChange={onOwnerFilterChange}

@@ -3,13 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { AppRole } from "@/lib/constants";
-import type { AppModule } from "@/lib/entitlements";
 
 type Option = {
   role: AppRole;
   label: string;
-  requiresModule?: AppModule;
-  unavailableLabel?: string;
 };
 
 export const DEMO_BAR_STORAGE_KEY = "demo-role-switcher:collapsed";
@@ -19,13 +16,10 @@ export function DemoRoleSwitcherPanel({
   options,
   currentEmail,
   currentRole,
-  entitledModules,
 }: {
   options: Option[];
   currentEmail: string;
   currentRole?: AppRole;
-  /** Demo org's modules; omitted -> every option enabled. */
-  entitledModules?: readonly AppModule[];
 }) {
   const [role, setRole] = useState<AppRole>(
     currentRole ?? options[0]?.role ?? "organisation_admin"
@@ -88,8 +82,6 @@ export function DemoRoleSwitcherPanel({
     };
   }, []); // wrapper is stable; its height follows whichever variant CSS shows
 
-  const isAvailable = (o: Option) =>
-    !o.requiresModule || !entitledModules || entitledModules.includes(o.requiresModule);
   const shownRole = currentRole ?? role;
   const roleLabel = options.find((o) => o.role === shownRole)?.label ?? shownRole;
 
@@ -159,8 +151,8 @@ export function DemoRoleSwitcherPanel({
         disabled={pending}
       >
         {options.map((o) => (
-          <option key={o.role} value={o.role} disabled={!isAvailable(o)}>
-            {isAvailable(o) ? o.label : (o.unavailableLabel ?? o.label)}
+          <option key={o.role} value={o.role}>
+            {o.label}
           </option>
         ))}
       </select>

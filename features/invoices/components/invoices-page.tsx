@@ -31,6 +31,8 @@ import {
 import { voidInvoiceDescription } from "@/features/invoices/lib/void-invoice-confirm";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
+import { MobileFilters } from "@/components/shared/mobile-filters";
+import { RowActionsMenu } from "@/components/shared/row-actions-menu";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -703,11 +705,17 @@ export function InvoicesPage({
           organisationId ? (
             <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:items-end">
               {canManage ? (
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" onClick={() => setDriverWeekOpen(true)}>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button variant="outline" className="hidden md:inline-flex" onClick={() => setDriverWeekOpen(true)}>
                     Generate driver week
                   </Button>
-                  <Button onClick={() => setOpen(true)}>Generate period</Button>
+                  <Button className="min-h-11 md:min-h-8" onClick={() => setOpen(true)}>Generate period</Button>
+                  <div className="md:hidden">
+                    <RowActionsMenu
+                      label="More invoice actions"
+                      actions={[{ key: "driver-week", label: "Generate driver week", onSelect: () => setDriverWeekOpen(true) }]}
+                    />
+                  </div>
                 </div>
               ) : null}
               <CsvExportButton
@@ -729,28 +737,47 @@ export function InvoicesPage({
                   )
                 }
               />
-              <InvoiceSortToggle value={sortOrder} onChange={setSortOrder} />
+              <div className="hidden md:block">
+                <InvoiceSortToggle value={sortOrder} onChange={setSortOrder} />
+              </div>
             </div>
           ) : null
         }
       />
 
       {organisationId && canView ? (
-        <div className="mb-4 space-y-4">
-          <DateRangeFilter
-            range={range}
-            onPresetChange={setPreset}
-            onCustomChange={setCustomRange}
-            updating={rangeRefreshing}
-          />
-          {!showInvoicesSkeleton ? (
-            <InvoiceListFilters
-              statusFilter={statusFilter}
-              onStatusFilterChange={setStatusFilter}
-              ownerFilter={ownerFilter}
-              onOwnerFilterChange={setOwnerFilter}
+        <div className="mb-4 flex justify-end md:block">
+          <MobileFilters
+            className="space-y-4"
+            activeCount={
+              (range.preset === "this_week" ? 0 : 1) +
+              (statusFilter === DEFAULT_INVOICE_LIST_FILTERS.statusFilter ? 0 : 1) +
+              (ownerFilter === "all" ? 0 : 1)
+            }
+            onReset={() => {
+              setPreset("this_week");
+              setStatusFilter(DEFAULT_INVOICE_LIST_FILTERS.statusFilter);
+              setOwnerFilter("all");
+            }}
+          >
+            <DateRangeFilter
+              range={range}
+              onPresetChange={setPreset}
+              onCustomChange={setCustomRange}
+              updating={rangeRefreshing}
             />
-          ) : null}
+            {!showInvoicesSkeleton ? (
+              <InvoiceListFilters
+                statusFilter={statusFilter}
+                onStatusFilterChange={setStatusFilter}
+                ownerFilter={ownerFilter}
+                onOwnerFilterChange={setOwnerFilter}
+              />
+            ) : null}
+            <div className="md:hidden">
+              <InvoiceSortToggle value={sortOrder} onChange={setSortOrder} />
+            </div>
+          </MobileFilters>
         </div>
       ) : null}
 
@@ -794,7 +821,7 @@ export function InvoicesPage({
       {selectedId ? (
         <div className="mt-8 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-heading text-xl">Invoice lines</h2>
+            <h2 className="font-sans font-semibold text-xl">Invoice lines</h2>
             <div className="flex items-center gap-1">
               <Button
                 variant="outline"

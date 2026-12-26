@@ -99,11 +99,11 @@ describe("DriverShell theme", () => {
     expect(root?.className).toContain("bg-background");
     const name = screen.getByText("YASEEN JACOBS");
     const clock = screen.getByLabelText(/\d{2}:\d{2}/);
-    const signOut = screen.getByRole("button", { name: "Sign out" });
+    // Logout lives in Profile now, not in the cramped header cluster.
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
     const theme = screen.getByRole("button", { name: /theme: dark/i });
     expect(name.parentElement).toBe(clock.parentElement);
-    expect(signOut.parentElement).not.toBe(clock.parentElement);
-    expect(signOut.parentElement).toBe(theme.parentElement);
+    expect(theme.parentElement).not.toBe(clock.parentElement);
     expect(screen.getByRole("link", { name: "Log" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Fuel" })).toHaveAttribute(
       "href",
