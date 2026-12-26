@@ -9,6 +9,7 @@ import { NavBadgesProvider } from "@/components/layout/nav-badges";
 import { OrgProvider } from "@/components/layout/org-context";
 import { BrandAccentApplier } from "@/features/settings/components/brand-accent-applier";
 import { LandingRedirect, PreferencesApplier } from "@/features/settings/components/preferences-applier";
+import { NavigationPendingRegion } from "@/components/navigation/navigation-pending";
 import { PageFadeIn } from "@/components/shared/page-fade-in";
 import type { MembershipWithOrg, Profile } from "@/types";
 
@@ -50,7 +51,9 @@ export function AppShell({
           </div>
           <main className="invoice-print-flow flex-1 px-4 py-8 md:px-8 print:p-0">
             {/* key = route: the content area re-animates on each navigation, the nav and rail do not. */}
-            <PageFadeIn key={pathname}>{children}</PageFadeIn>
+            <NavigationPendingRegion>
+              <PageFadeIn key={pathname}>{children}</PageFadeIn>
+            </NavigationPendingRegion>
           </main>
         </div>
       </div>

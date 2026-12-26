@@ -17,6 +17,7 @@ import { GoOpsLogo } from "@/components/brand/goops-logo";
 import { OrgProvider } from "@/components/layout/org-context";
 import { PortalClock } from "@/components/layout/portal-clock";
 import { PreferencesApplier } from "@/features/settings/components/preferences-applier";
+import { NavigationPendingRegion } from "@/components/navigation/navigation-pending";
 import { PageFadeIn } from "@/components/shared/page-fade-in";
 import { DriverThemeControl } from "@/features/driver-portal/components/driver-theme-control";
 import { AlertsBell } from "@/features/notifications/components/alerts-bell";
@@ -174,7 +175,9 @@ export function DriverShell({
           <DriverHeader profile={profile} />
           <main className="driver-tab-clearance mx-auto w-full min-w-0 max-w-lg flex-1 px-4 pt-4 md:px-6">
             <StaffTripGpsTracker />
-            <PageFadeIn key={pathname}>{children}</PageFadeIn>
+            <NavigationPendingRegion>
+              <PageFadeIn key={pathname}>{children}</PageFadeIn>
+            </NavigationPendingRegion>
           </main>
           {dockHidden ? null : <DriverBottomNav />}
         </DriverPresenceProvider>
