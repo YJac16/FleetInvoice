@@ -302,7 +302,7 @@ export function DashboardPage({
         case "ops_counts":
           return ops ? (
             <div>
-              <h2 className="mb-3 font-heading text-lg">Operations · {rangeLabel}</h2>
+              <h2 className="mb-3 font-sans font-semibold text-lg">Operations · {rangeLabel}</h2>
               {opsGrid(ops)}
             </div>
           ) : showOpsSkeleton ? (
@@ -313,7 +313,7 @@ export function DashboardPage({
         case "org_counts":
           return counts ? (
             <div>
-              <h2 className="mb-3 font-heading text-lg">Organisation</h2>
+              <h2 className="mb-3 font-sans font-semibold text-lg">Organisation</h2>
               {orgGrid()}
             </div>
           ) : showCountsSkeleton ? (
@@ -369,7 +369,7 @@ export function DashboardPage({
         ) : null}
         {browseGroups.length ? (
           <details className="group space-y-6 md:hidden">
-            <summary className="cursor-pointer list-none font-heading text-lg">All modules</summary>
+            <summary className="cursor-pointer list-none font-sans font-semibold text-lg">All modules</summary>
             {browseGroups.map((group) => (
               <div key={group.id}>
                 <h3 className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.label}</h3>
@@ -469,7 +469,7 @@ export function DashboardPage({
         {ops ? (
         <RangeQueryBody query={opsQuery} refreshing={opsRefreshing}>
           <div>
-          <h2 className="mb-3 font-heading text-lg">
+          <h2 className="mb-3 font-sans font-semibold text-lg">
             Operations · {formatRangeLabel(range)}
           </h2>
           {opsGrid(ops)}
@@ -497,7 +497,7 @@ export function DashboardPage({
       >
         <RangeQueryBody query={countsQuery}>
         <div>
-          <h2 className="mb-3 font-heading text-lg">Organisation</h2>
+          <h2 className="mb-3 font-sans font-semibold text-lg">Organisation</h2>
           {orgGrid()}
         </div>
         </RangeQueryBody>
@@ -505,7 +505,7 @@ export function DashboardPage({
 
       {browseGroups.length ? (
         <details className="group space-y-6 md:hidden">
-          <summary className="cursor-pointer list-none font-heading text-lg">
+          <summary className="cursor-pointer list-none font-sans font-semibold text-lg">
             All modules
           </summary>
           {browseGroups.map((group) => (

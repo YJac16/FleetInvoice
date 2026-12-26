@@ -182,7 +182,7 @@ export function ProfilePage({ variant = "ops", embedded = false }: ProfilePagePr
           <LoadingSkeleton rows={3} />
         )
       ) : (
-        <div className="max-w-lg space-y-6">
+        <div className="max-w-2xl space-y-6">
           <h2 className="font-sans text-base font-semibold">Profile</h2>
           <div className="flex items-center gap-4">
             <Avatar className="size-20">

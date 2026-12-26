@@ -105,7 +105,7 @@ export function EmployeeSchedulePage() {
       )}
 
       <div>
-        <h2 className="mb-3 font-heading text-lg">Recent attendance</h2>
+        <h2 className="mb-3 font-sans font-semibold text-lg">Recent attendance</h2>
         {eventsQuery.isLoading ? (
           <LoadingSkeleton rows={2} />
         ) : recentEvents.length === 0 ? (

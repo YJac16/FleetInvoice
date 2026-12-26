@@ -1,4 +1,4 @@
-import { Geist, Geist_Mono, Source_Serif_4 } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import type { Metadata, Viewport } from "next";
 
 import { SPLASH_CSS, StartupSplashMarkup, THEME_BOOTSTRAP_SCRIPT } from "@/components/brand/goops-splash";
@@ -17,11 +17,6 @@ const sans = Geist({
 const mono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-geist-mono",
-});
-
-const heading = Source_Serif_4({
-  subsets: ["latin"],
-  variable: "--font-heading",
 });
 
 export const metadata: Metadata = {
@@ -63,11 +58,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en-ZA" suppressHydrationWarning>
-      <body
-        className={`${sans.variable} ${mono.variable} ${heading.variable} font-sans antialiased`}
-      >
+      <head>
+        {/* In <head> so the theme class and splash colours are in place before first paint (no dark-mode flash). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
         <style dangerouslySetInnerHTML={{ __html: SPLASH_CSS }} />
+      </head>
+      <body className={`${sans.variable} ${mono.variable} font-sans antialiased`}>
         <StartupSplashMarkup />
         <Providers>
           <StartupSplash />

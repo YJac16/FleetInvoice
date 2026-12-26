@@ -304,7 +304,7 @@ export function PayrollPage() {
       {selectedId ? (
         <div className="mt-8 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-heading text-xl">Payroll lines</h2>
+            <h2 className="font-sans font-semibold text-xl">Payroll lines</h2>
             <Button variant="ghost" size="sm" onClick={() => setSelectedId(null)}>
               Close
             </Button>

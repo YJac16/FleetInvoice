@@ -446,7 +446,7 @@ export function UsersPage({ embedded = false }: { embedded?: boolean } = {}) {
       ) : null}
 
       <section className="mb-10 space-y-4">
-        <h2 className="font-heading text-xl tracking-tight">Members</h2>
+        <h2 className="font-sans font-semibold text-xl tracking-tight">Members</h2>
         <AdminQueryGate
           label="Loading members"
           isLoading={membersQuery.isLoading}
@@ -474,7 +474,7 @@ export function UsersPage({ embedded = false }: { embedded?: boolean } = {}) {
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-heading text-xl tracking-tight">Pending invitations</h2>
+        <h2 className="font-sans font-semibold text-xl tracking-tight">Pending invitations</h2>
         <AdminQueryGate
           label="Loading invitations"
           isLoading={invitationsQuery.isLoading}

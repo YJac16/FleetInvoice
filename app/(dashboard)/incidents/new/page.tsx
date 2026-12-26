@@ -11,7 +11,7 @@ export default async function Page() {
   if (!session || !hasPermission(session.activeRole, "incidents:manage", session.isPlatformOwner)) redirect("/incidents");
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="font-heading text-2xl">Log incident</h1>
+      <h1 className="font-sans font-semibold text-2xl">Log incident</h1>
       <DriverIncidentForm listPath="/incidents" />
     </div>
   );

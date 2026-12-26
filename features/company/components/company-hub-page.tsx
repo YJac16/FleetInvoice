@@ -91,7 +91,7 @@ export function CompanyHubPage() {
           <Card>
             <CardHeader>
               <CardDescription>Open invoices</CardDescription>
-              <CardTitle className="font-heading text-3xl tabular-nums">
+              <CardTitle className="font-sans font-semibold text-3xl tabular-nums">
                 {can("invoices:view") ? openInvoices : "—"}
               </CardTitle>
             </CardHeader>

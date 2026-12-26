@@ -115,7 +115,7 @@ export function LoginForm() {
       ) : null}
       <Card className="w-full rounded-2xl border-border/80 shadow-none">
         <CardHeader className="space-y-2">
-          <CardTitle className="font-heading text-3xl">Sign in</CardTitle>
+          <CardTitle className="font-sans font-semibold text-3xl">Sign in</CardTitle>
           <CardDescription>
             Invite-only access. Use the credentials from your organisation invitation.
           </CardDescription>

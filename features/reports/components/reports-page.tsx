@@ -285,7 +285,7 @@ function CommercialResults({
         )}
       </div>
       <div className="space-y-2">
-        <h3 className="font-heading text-lg">Invoices</h3>
+        <h3 className="font-sans font-semibold text-lg">Invoices</h3>
         <DataTable
           columns={invoiceColumns}
           data={report.invoiceRows}
@@ -294,7 +294,7 @@ function CommercialResults({
       </div>
       {hidePayroll ? null : (
         <div className="space-y-2">
-          <h3 className="font-heading text-lg">Payroll</h3>
+          <h3 className="font-sans font-semibold text-lg">Payroll</h3>
           <DataTable
             columns={payrollColumns}
             data={report.payrollRows}

@@ -27,7 +27,7 @@ export default async function AwaitingInvitePage() {
         <GoOpsLogo size="lg" showTagline />
         <Card className="rounded-2xl shadow-none">
           <CardHeader>
-            <CardTitle className="font-heading text-3xl">Awaiting invite</CardTitle>
+            <CardTitle className="font-sans font-semibold text-3xl">Awaiting invite</CardTitle>
           <CardDescription>
             You are signed in as {session.email}, but you are not a member of any
             organisation yet. Ask your administrator to send an invitation.
