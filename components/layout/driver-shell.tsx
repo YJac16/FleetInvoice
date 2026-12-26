@@ -28,6 +28,7 @@ import {
 } from "@/features/driver-portal/hooks/use-driver-heartbeat";
 import { driverHeaderName } from "@/features/driver-portal/lib/driver-header-name";
 import { presenceStateLabel } from "@/features/driver-portal/lib/presence";
+import { removeThisDevice } from "@/lib/push/client";
 import { createClient } from "@/lib/supabase/client";
 import type { MembershipWithOrg, Profile } from "@/types";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,7 @@ function DriverHeader({ profile }: { profile: Profile }) {
 
   async function signOut() {
     markSigningOut();
+    await removeThisDevice();
     const supabase = createClient();
     await supabase.auth.signOut();
     window.location.href = "/login";

@@ -33,6 +33,7 @@ export const metadata: Metadata = {
     "GoOps — operations platform for transport operators to manage jobs, trips, vehicles, invoices and payments.",
   manifest: "/manifest.webmanifest",
   applicationName: APP_NAME,
+  appleWebApp: { capable: true, title: "GoOps", statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

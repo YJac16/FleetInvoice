@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useOrg } from "@/components/layout/org-context";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { PhoneNotificationsCard } from "@/features/notifications/components/phone-notifications-card";
 import {
   ALERT_GROUPS,
   hhmm,
@@ -293,6 +294,7 @@ export function NotificationSection({ mode }: { mode: "user" | "org" }) {
             : "Defaults for everyone in the organisation. People can override these on their profile."}
         </p>
       </div>
+      {mode === "user" ? <PhoneNotificationsCard /> : null}
       <NotificationPreferences mode={mode} />
     </section>
   );
