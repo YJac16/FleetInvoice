@@ -1,5 +1,6 @@
 "use client";
 
+import { DriverIncidentsLink } from "@/features/incidents/components/driver-incidents-link";
 import {
   keepPreviousData,
   useMutation,
@@ -14,6 +15,7 @@ import { toast } from "sonner";
 
 import { useOrg } from "@/components/layout/org-context";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { useShowListSkeleton } from "@/hooks/use-list-query-skeleton";
 import { RangeQueryBody } from "@/components/shared/range-query-body";
@@ -31,6 +33,9 @@ import {
   canStartStaffTrip,
   staffTripActionLabel,
 } from "@/features/driver-portal/lib/staff-transitions";
+import { DriverWeekSummaryCard } from "@/features/dashboard/components/extra-cards";
+import { useDashboardLayout } from "@/features/dashboard/hooks/use-dashboard-layout";
+import { cardsToRender } from "@/features/dashboard/lib/card-catalogue";
 import { DriverComplianceBanner } from "@/features/driver-portal/components/driver-documents-page";
 import { StaffTripStatusTimeline } from "@/features/trips/components/staff-trip-status-timeline";
 import {
@@ -55,6 +60,8 @@ import { cn } from "@/lib/utils";
 export function DriverTodayPage() {
   const { can } = useOrg();
   const organisationId = useActiveOrgId();
+  const { role: layoutRole, layout } = useDashboardLayout();
+  const driverCards = cardsToRender(layoutRole, layout);
   const queryClient = useQueryClient();
   const canSelf = can("trips:self");
   const sastDayKey = useSastDayKey();
@@ -71,7 +78,6 @@ export function DriverTodayPage() {
       .add(1, "day")
       .format("YYYY-MM-DD");
   }, [sastDayKey]);
-  const nowLabel = nowInDriverTz().format("HH:mm");
   const todayRange = useMemo(
     () => resolveDateRange("today", null, null, new Date(`${sastDayKey}T12:00:00+02:00`)),
     [sastDayKey]
@@ -173,8 +179,8 @@ export function DriverTodayPage() {
 
   const tripCountLabel = useMemo(() => {
     const n = trips.length;
-    return `${n} trip${n === 1 ? "" : "s"} · ${nowLabel} SAST`;
-  }, [trips.length, nowLabel]);
+    return `${n} trip${n === 1 ? "" : "s"} today`;
+  }, [trips.length]);
 
   if (!canSelf) {
     return (
@@ -196,19 +202,28 @@ export function DriverTodayPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
+      <DriverIncidentsLink />
       <div className="flex min-w-0 items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="font-sans font-semibold text-2xl font-semibold tracking-tight text-foreground">
             Today
           </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">{tripCountLabel}</p>
+          {showTripsSkeleton ? (
+            <Skeleton className="mt-1 h-3 w-28" aria-label="Loading trips" />
+          ) : (
+            <p className="mt-0.5 text-xs text-muted-foreground">{tripCountLabel}</p>
+          )}
         </div>
-        <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium tabular-nums text-muted-foreground">
-          {nowLabel}
-        </span>
       </div>
 
-      <DriverComplianceBanner />
+      {/* Cards follow the driver's saved order (00119), else the app default. Driver cards never show money. */}
+      {driverCards.map((id) =>
+        id === "driver_docs_attention" ? (
+          <DriverComplianceBanner key={id} />
+        ) : id === "driver_week_summary" && organisationId ? (
+          <DriverWeekSummaryCard key={id} organisationId={organisationId} />
+        ) : null
+      )}
 
       <div className="relative pl-4">
         <div className="absolute bottom-0 left-[5px] top-0 w-px bg-border" />
@@ -295,16 +310,13 @@ export function DriverTodayPage() {
             <p className="text-sm font-medium text-foreground">
               No trips assigned
             </p>
-            <p className="text-xs text-muted-foreground">
-              If you are not driving today, record it below.
-            </p>
             <Button
               variant="outline"
               size="sm"
               disabled={noTripMutation.isPending}
               onClick={() => noTripMutation.mutate()}
             >
-              {noTripMutation.isPending ? "Saving…" : "No trip today"}
+              {noTripMutation.isPending ? "Saving…" : "Not driving today"}
             </Button>
           </div>
         ) : null}

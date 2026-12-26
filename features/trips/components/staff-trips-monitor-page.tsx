@@ -14,11 +14,14 @@ import { toast } from "sonner";
 import { useOrg } from "@/components/layout/org-context";
 import { AssignStaffTripDialog } from "@/features/trips/components/assign-staff-trip-dialog";
 import { EditWaybillDialog } from "@/features/trips/components/edit-waybill-dialog";
+import { TripActorLine } from "@/features/trips/components/trip-actor-line";
+import { useOrgActorNames } from "@/hooks/use-org-actor-names";
+import { canSeeActorNames } from "@/lib/permissions/actor-names";
+import { AdminQueryGate } from "@/components/admin/admin-loading";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { EmptyState } from "@/components/shared/empty-state";
 import { KanbanSkeleton } from "@/components/shared/card-grid-skeleton";
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { PageHeader } from "@/components/shared/page-header";
 import { useDateRangeFilter } from "@/hooks/use-date-range-filter";
 import {
@@ -93,8 +96,9 @@ function canVoidCompletedWaybill(status: StaffTrip["status"]): boolean {
 }
 
 export function StaffTripsMonitorPage() {
-  const { can } = useOrg();
+  const { can, activeRole, isPlatformOwner } = useOrg();
   const organisationId = useActiveOrgId();
+  const actorNames = useOrgActorNames(organisationId, canSeeActorNames(activeRole, isPlatformOwner));
   const canManage = can("trips:manage");
   const canAdminEdit = can("trips:admin_edit");
   const canViewGps = can("gps:view") || can("dispatch:view") || canManage;
@@ -280,7 +284,7 @@ export function StaffTripsMonitorPage() {
         <section className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h2 className="font-heading text-base font-semibold">Live map</h2>
+              <h2 className="font-sans font-semibold text-base font-semibold">Live map</h2>
               {!playbackTripId && summary.liveDrivers > 0 ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
                   <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
@@ -303,9 +307,19 @@ export function StaffTripsMonitorPage() {
               </p>
             )}
           </div>
-          {playbackTripId && playbackQuery.isLoading ? (
-            <LoadingSkeleton rows={2} />
-          ) : (
+          <AdminQueryGate
+            label="Loading trip path"
+            isLoading={Boolean(playbackTripId) && playbackQuery.isLoading}
+            isFetching={Boolean(playbackTripId) && playbackQuery.isFetching}
+            isError={Boolean(playbackTripId) && playbackQuery.isError}
+            data={playbackTripId ? playbackQuery.data : []}
+            error={playbackQuery.error}
+            onRetry={() => {
+              void playbackQuery.refetch();
+            }}
+            rows={2}
+            size="md"
+          >
             <StaffTripGpsMap
               markers={mapMarkers}
               paths={mapPaths}
@@ -317,7 +331,7 @@ export function StaffTripsMonitorPage() {
                   : "No en-route drivers reporting GPS. Positions appear when trips are en route."
               }
             />
-          )}
+          </AdminQueryGate>
           {playbackTripId ? (
             <p className="text-xs text-muted-foreground">
               Path playback for completed trip
@@ -329,9 +343,18 @@ export function StaffTripsMonitorPage() {
         </section>
       ) : null}
 
-      {showTripsSkeleton ? (
-        <KanbanSkeleton columns={MONITOR_COLUMNS.length} />
-      ) : (
+      <AdminQueryGate
+        label="Loading staff transport"
+        isLoading={showTripsSkeleton}
+        isFetching={tripsQuery.isFetching}
+        isError={tripsQuery.isError}
+        data={tripsQuery.data}
+        error={tripsQuery.error}
+        onRetry={() => {
+          void tripsQuery.refetch();
+        }}
+        skeleton={<KanbanSkeleton columns={MONITOR_COLUMNS.length} />}
+      >
         <RangeQueryBody query={tripsQuery} refreshing={rangeRefreshing}>
         {trips.length === 0 ? (
           <EmptyState
@@ -414,6 +437,11 @@ export function StaffTripsMonitorPage() {
                                     ? ` · ${trip.opening_km} km`
                                     : ""}
                               </p>
+                              <TripActorLine
+                                trip={trip}
+                                names={actorNames}
+                                className="mt-0.5 truncate text-[10px] text-muted-foreground"
+                              />
                             </div>
                           </div>
                           <StaffTripStatusTimeline
@@ -485,7 +513,7 @@ export function StaffTripsMonitorPage() {
         </div>
         )}
         </RangeQueryBody>
-      )}
+      </AdminQueryGate>
 
       {!canManage ? (
         <p className="text-xs text-muted-foreground">

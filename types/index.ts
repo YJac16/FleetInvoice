@@ -1,3 +1,4 @@
+import type { OwnerTag } from "@/lib/owner-tag";
 import type {
   AppRole,
   EntityStatus,
@@ -146,7 +147,10 @@ export type Driver = {
   pdp_categories: string | null;
   pdp_expires_on: string | null;
   status: EntityStatus;
+  /** 00088 owner dimension (null = unassigned). */
+  owner_tag?: OwnerTag | null;
   created_by: string | null;
+  updated_by?: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -287,7 +291,10 @@ export type Vehicle = {
   vehicle_type: VehicleType;
   capacity: number | null;
   status: EntityStatus;
+  /** 00088 owner dimension (null = unassigned). */
+  owner_tag?: OwnerTag | null;
   created_by: string | null;
+  updated_by?: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -313,9 +320,41 @@ export type FuelFillup = {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  /** 00107: optional fuel type (diesel_50ppm, ...); null on legacy rows. */
+  fuel_type?: string | null;
+  /**
+   * 00107 billing status (generated from the money columns). Finance-only
+   * (list_fuel_fillup_amounts); null when masked. 'needs_price' rows carry
+   * null money (no slip amount yet) and are never totalled as R0.
+   */
+  price_status?: FuelPriceStatus | null;
+  /** 00107: 'slip' (amount read from the slip at review) or 'legacy' (pre-release). Finance only. */
+  price_source?: FuelPriceSource | null;
+  priced_at?: string | null;
+  /** 00107 slip read-out (finance only). */
+  slip_litres?: number | null;
+  slip_price_per_litre?: number | null;
+  slip_total?: number | null;
+  reviewed_at?: string | null;
+  has_slip_photo?: boolean | null;
   vehicles?: Pick<Vehicle, "id" | "name" | "registration_number"> | null;
   companies?: Pick<Company, "id" | "name"> | null;
   drivers?: Pick<Driver, "id" | "full_name"> | null;
+};
+
+export type FuelPriceStatus = "priced" | "needs_price";
+
+export type FuelPriceSource = "slip" | "legacy";
+
+/** 00107 admin checklist row (list_unpriced_fuel_fillups); no money. */
+export type UnpricedFuelFillup = {
+  fillup_id: string;
+  slip_date: string;
+  vehicle_registration: string | null;
+  litres: number;
+  fuel_type: string | null;
+  reason: "awaiting_slip_amount" | "no_slip_photo" | "awaiting_review";
+  has_slip_photo: boolean;
 };
 
 export type Invoice = {
@@ -332,13 +371,23 @@ export type Invoice = {
   total: number;
   notes: string | null;
   generated_by: string | null;
+  updated_by?: string | null;
+  /** Owner for invoices without a driver, or an explicit override (00088). */
+  owner_tag?: OwnerTag | null;
   issued_at: string | null;
   paid_at: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  /** Issue snapshot (00118). NULL = issued before 00118 or still a draft; prints as before. */
+  invoice_number?: string | null;
+  vat_enabled?: boolean | null;
+  vat_rate?: number | null;
+  vat_inclusive?: boolean | null;
+  vat_amount?: number | null;
+  total_incl_vat?: number | null;
   companies?: Pick<Company, "id" | "name"> | null;
-  drivers?: Pick<Driver, "id" | "full_name"> | null;
+  drivers?: (Pick<Driver, "id" | "full_name"> & { owner_tag?: OwnerTag | null }) | null;
 };
 
 export type InvoiceLine = {
@@ -349,6 +398,8 @@ export type InvoiceLine = {
   fuel_fillup_id: string | null;
   rate_card_id: string | null;
   trip_id: string | null;
+  /** Trip this line billed before its invoice was voided (00097). */
+  voided_trip_id?: string | null;
   trip_company_id: string | null;
   rate_effective_on: string | null;
   description: string;
@@ -540,6 +591,8 @@ export type Trip = {
   notes: string | null;
   service_locations: string | null;
   created_by: string | null;
+  /** Last editor (00088 set_audit_user). */
+  updated_by?: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;

@@ -1,6 +1,9 @@
-import { Geist, Geist_Mono, Source_Serif_4 } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import type { Metadata, Viewport } from "next";
 
+import { SPLASH_CSS, StartupSplashMarkup, THEME_BOOTSTRAP_SCRIPT } from "@/components/brand/goops-splash";
+import { StartupSplash } from "@/components/brand/startup-splash";
+import { DemoRoleSwitcher } from "@/components/demo/role-switcher";
 import { Providers } from "@/components/shared/providers";
 import { APP_NAME } from "@/lib/constants";
 
@@ -16,11 +19,6 @@ const mono = Geist_Mono({
   variable: "--font-geist-mono",
 });
 
-const heading = Source_Serif_4({
-  subsets: ["latin"],
-  variable: "--font-heading",
-});
-
 export const metadata: Metadata = {
   title: {
     default: APP_NAME,
@@ -30,6 +28,7 @@ export const metadata: Metadata = {
     "GoOps — operations platform for transport operators to manage jobs, trips, vehicles, invoices and payments.",
   manifest: "/manifest.webmanifest",
   applicationName: APP_NAME,
+  appleWebApp: { capable: true, title: "GoOps", statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -43,8 +42,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  colorScheme: "light dark",
+  // Lets env(safe-area-inset-*) report the notch/home-indicator insets (rail, header, dock).
+  viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0B1F3B" },
+    { media: "(prefers-color-scheme: light)", color: "#E8EDF2" },
     { media: "(prefers-color-scheme: dark)", color: "#0B1F3B" },
   ],
 };
@@ -56,10 +58,18 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en-ZA" suppressHydrationWarning>
-      <body
-        className={`${sans.variable} ${mono.variable} ${heading.variable} font-sans antialiased`}
-      >
-        <Providers>{children}</Providers>
+      <head>
+        {/* In <head> so the theme class and splash colours are in place before first paint (no dark-mode flash). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
+        <style dangerouslySetInnerHTML={{ __html: SPLASH_CSS }} />
+      </head>
+      <body className={`${sans.variable} ${mono.variable} font-sans antialiased`}>
+        <StartupSplashMarkup />
+        <Providers>
+          <StartupSplash />
+          {children}
+        </Providers>
+        <DemoRoleSwitcher />
       </body>
     </html>
   );

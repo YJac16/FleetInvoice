@@ -13,6 +13,7 @@ import {
 } from "@/lib/time/portal-clock";
 import type { MembershipWithOrg, Profile } from "@/types";
 
+vi.mock("@/features/notifications/actions", () => ({ getServerAlertData: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }),

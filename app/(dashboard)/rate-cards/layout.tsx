@@ -1,13 +1,17 @@
-import { requirePermissionOrNotFound } from "@/lib/auth/require-permission";
+import { guardModulePage } from "@/lib/auth/module-guard";
 
 export const dynamic = "force-dynamic";
 
-/** Server guard for /rate-cards: roles without rate_cards:view get a 404. */
+/**
+ * Server guard for /rate-cards. Role without rate_cards:view -> 404 first (main #87 finance
+ * isolation), then the billing entitlement: not entitled -> /app/no-access
+ * (lib/auth/module-guard.ts guardModulePage).
+ */
 export default async function RateCardsLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  await requirePermissionOrNotFound("rate_cards:view");
+  await guardModulePage("billing", undefined, "rate_cards:view");
   return <>{children}</>;
 }

@@ -121,16 +121,21 @@ export function invoicePrintSettingsToOrganisationSettings(
       : {}),
   };
 
-  const invoicePrint: Record<string, unknown> = {
-    ...(Object.keys(banking).length > 0 ? { banking } : {}),
-    ...(Object.keys(contact).length > 0 ? { contact } : {}),
-    ...(trimOrUndefined(values.vehicle_reg)
-      ? { vehicle_reg: values.vehicle_reg.trim() }
-      : {}),
-    ...(trimOrUndefined(values.driver_label)
-      ? { driver_label: values.driver_label.trim() }
-      : {}),
-  };
+  const existingPrint = isRecord(existingSettings.invoice_print)
+    ? existingSettings.invoice_print
+    : {};
+  // Full invoice_print object: keep every existing key (owners and anything else),
+  // then replace the ones this form edits. Banking is set aside here and split out
+  // by invoicePrintSavePayload (it is saved only through settings_update_invoice_banking).
+  const invoicePrint: Record<string, unknown> = { ...existingPrint };
+  delete invoicePrint.banking;
+  delete invoicePrint.contact;
+  delete invoicePrint.vehicle_reg;
+  delete invoicePrint.driver_label;
+  if (Object.keys(banking).length > 0) invoicePrint.banking = banking;
+  if (Object.keys(contact).length > 0) invoicePrint.contact = contact;
+  if (trimOrUndefined(values.vehicle_reg)) invoicePrint.vehicle_reg = values.vehicle_reg.trim();
+  if (trimOrUndefined(values.driver_label)) invoicePrint.driver_label = values.driver_label.trim();
 
   if (Object.keys(supplier).length > 0) {
     next.invoice = {
@@ -152,4 +157,43 @@ export function invoicePrintSettingsToOrganisationSettings(
   }
 
   return next;
+}
+
+export type InvoicePrintSavePayload = {
+  /** FULL invoice_print object, without any banking (settings_update_invoice_print ignores banking keys). */
+  invoicePrint: Record<string, unknown>;
+  supplier: Record<string, unknown>;
+  /** Org-default banking block; an empty object clears it (settings_update_invoice_banking). */
+  banking: Record<string, unknown>;
+};
+
+/** Split the form into the three safe-path RPC payloads (00118). */
+export function invoicePrintSavePayload(
+  values: InvoicePrintSettingsFormValues,
+  existingSettings: Record<string, unknown> = {}
+): InvoicePrintSavePayload {
+  const next = invoicePrintSettingsToOrganisationSettings(values, existingSettings);
+  const print = isRecord(next.invoice_print) ? { ...next.invoice_print } : {};
+  const banking = isRecord(print.banking) ? { ...print.banking } : {};
+  delete print.banking;
+  if (isRecord(print.owners)) {
+    print.owners = Object.fromEntries(
+      Object.entries(print.owners).map(([tag, block]) => {
+        if (!isRecord(block)) return [tag, block];
+        const rest = { ...block };
+        delete rest.banking;
+        return [tag, rest];
+      })
+    );
+  }
+  const invoice = isRecord(next.invoice) ? next.invoice : {};
+  const supplier = isRecord(invoice.supplier) ? { ...invoice.supplier } : {};
+  return { invoicePrint: print, supplier, banking };
+}
+
+/** "**** 1234": never show more than the last 4 characters. */
+export function maskAccountNumber(value: string): string {
+  const v = value.trim();
+  if (!v) return "";
+  return `**** ${v.slice(-4)}`;
 }

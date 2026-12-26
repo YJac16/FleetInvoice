@@ -1,10 +1,5 @@
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
-export default function TripsLoading() {
-  return (
-    <div className="space-y-4">
-      <LoadingSkeleton rows={1} />
-      <LoadingSkeleton rows={6} />
-    </div>
-  );
+export default function Loading() {
+  return <PageSkeleton />;
 }

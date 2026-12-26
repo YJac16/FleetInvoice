@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 
 import { useOrg } from "@/components/layout/org-context";
 import { EntityCrudPage } from "@/components/shared/entity-crud-page";
+import { OwnerBadge } from "@/components/shared/owner-badge";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { CsvImportDialog } from "@/features/import/components/csv-import-dialog";
@@ -15,12 +16,16 @@ import { vehicleImportSchema } from "@/features/import/schemas/import-schemas";
 import { ComplianceExpiryBadge } from "@/features/compliance/components/compliance-expiry-badge";
 import { formatVehicleLabel } from "@/features/vehicles/lib/vehicle-label";
 import { VehicleCaptureForm } from "@/features/vehicles/components/vehicle-capture-form";
+import { OffRoadBadge, useVehicleIncidentAccess } from "@/features/vehicles/components/vehicle-incident-history";
+import { offRoadVehicleIds, sastToday } from "@/features/vehicles/lib/incident-off-road";
+import { listVehicleIncidentSummaries } from "@/services/incidents.service";
 import { VehicleDocumentsDialog } from "@/features/vehicles/components/vehicle-documents-dialog";
 import { useComplianceScanAssist } from "@/hooks/use-compliance-scan-assist";
 import { listOpenDriverVehicleAssignments } from "@/services/driver-vehicle-assignment.service";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
 import { useEntityOptions } from "@/hooks/use-entity-options";
 import { VEHICLE_TYPE_LABELS } from "@/lib/constants";
+import { ownerLabel } from "@/lib/owner-tag";
 import {
   createVehicle,
   createVehiclesBulk,
@@ -76,6 +81,14 @@ export function VehiclesPage() {
     enabled: Boolean(organisationId),
   });
 
+  const incidentView = useVehicleIncidentAccess();
+  const incidentsQuery = useQuery({
+    queryKey: ["vehicle-incidents", organisationId, "all"],
+    queryFn: () => listVehicleIncidentSummaries(organisationId!),
+    enabled: Boolean(organisationId) && incidentView,
+  });
+  const offRoad = useMemo(() => offRoadVehicleIds(incidentsQuery.data ?? [], sastToday()), [incidentsQuery.data]);
+
   const assignmentByVehicle = useMemo(() => {
     const map = new Map<
       string,
@@ -89,7 +102,16 @@ export function VehiclesPage() {
 
   const columns = useMemo<ColumnDef<Vehicle, unknown>[]>(
     () => [
-      { accessorKey: "registration_number", header: "Registration" },
+      {
+        accessorKey: "registration_number",
+        header: "Registration",
+        cell: ({ row }) => (
+          <span>
+            {row.original.registration_number}
+            <OffRoadBadge active={offRoad.has(row.original.id)} />
+          </span>
+        ),
+      },
       {
         id: "make_model",
         header: "Make / model",
@@ -128,12 +150,17 @@ export function VehiclesPage() {
           row.original.vehicle_type,
       },
       {
+        accessorKey: "owner_tag",
+        header: "Owner",
+        cell: ({ row }) => <OwnerBadge owner={row.original.owner_tag} />,
+      },
+      {
         accessorKey: "status",
         header: "Status",
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
       },
     ],
-    [assignmentByVehicle]
+    [assignmentByVehicle, offRoad]
   );
 
   return (
@@ -148,6 +175,8 @@ export function VehiclesPage() {
             : ["vehicles", "none"]
         }
         columns={columns}
+        // Other columns wrap so the Capture / Docs / Edit / Archive cell keeps its full width at 1440 (no clipping, no table scroll).
+        wrapCells
         list={listVehicles}
         create={
           canManage
@@ -168,7 +197,7 @@ export function VehiclesPage() {
         restore={canManage ? restoreVehicle : undefined}
         canManage={canManage}
         searchFilter={(row, query) =>
-          [row.name, row.registration_number, row.vehicle_type]
+          [row.name, row.registration_number, row.vehicle_type, ownerLabel(row.owner_tag)]
             .filter(Boolean)
             .join(" ")
             .toLowerCase()
@@ -230,6 +259,7 @@ export function VehiclesPage() {
               { key: "registration_number", label: "Registration" },
               { key: "vehicle_type", label: "Type" },
               { key: "capacity", label: "Capacity" },
+              { key: "owner_tag", label: "Owner (yaseen / fadia / blank)" },
               { key: "status", label: "Status" },
             ]}
             schema={vehicleImportSchema}
@@ -241,6 +271,7 @@ export function VehiclesPage() {
                   registration_number: row.registration_number || null,
                   vehicle_type: row.vehicle_type,
                   capacity: row.capacity,
+                  owner_tag: row.owner_tag,
                   status: row.status,
                 }))
               );

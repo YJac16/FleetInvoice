@@ -7,9 +7,10 @@ import { toast } from "sonner";
 
 import { useOrg } from "@/components/layout/org-context";
 import { EmptyState } from "@/components/shared/empty-state";
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
+import { AdminLoadError, AdminLoading } from "@/components/admin/admin-loading";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { CustomFieldsPanel } from "@/features/settings/components/custom-fields-panel";
 import { VehicleCaptureForm } from "@/features/vehicles/components/vehicle-capture-form";
 import { useComplianceScanAssist } from "@/hooks/use-compliance-scan-assist";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
@@ -80,14 +81,23 @@ export function VehicleCaptureScreen({ vehicleId }: { vehicleId?: string }) {
   }
 
   if (!organisationId) {
-    return <LoadingSkeleton rows={6} />;
-  }
-
-  if (vehicleId && vehicleQuery.isLoading) {
-    return <LoadingSkeleton rows={8} />;
+    return <AdminLoading label="Loading vehicle" rows={6} />;
   }
 
   if (vehicleId && !vehicleQuery.data) {
+    if (vehicleQuery.isLoading || (vehicleQuery.isFetching && vehicleQuery.isError)) {
+      return <AdminLoading label="Loading vehicle" rows={8} />;
+    }
+    if (vehicleQuery.isError) {
+      return (
+        <AdminLoadError
+          error={vehicleQuery.error}
+          onRetry={() => {
+            void vehicleQuery.refetch();
+          }}
+        />
+      );
+    }
     return (
       <EmptyState title="Vehicle not found" description="This vehicle may belong to another organisation." />
     );
@@ -112,6 +122,9 @@ export function VehicleCaptureScreen({ vehicleId }: { vehicleId?: string }) {
         submitLabel={vehicleId ? "Save changes" : "Create vehicle"}
         onSubmit={(values) => saveMutation.mutate(values)}
       />
+      <div className="mx-auto w-full max-w-md px-1 pb-8">
+        <CustomFieldsPanel organisationId={organisationId} entity="vehicle" entityId={vehicleId} />
+      </div>
     </div>
   );
 }

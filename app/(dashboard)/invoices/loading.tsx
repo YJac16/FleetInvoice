@@ -1,10 +1,5 @@
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
+import { SummaryRowsSkeleton } from "@/components/shared/page-skeleton";
 
-export default function InvoicesLoading() {
-  return (
-    <div className="space-y-4">
-      <LoadingSkeleton rows={1} />
-      <LoadingSkeleton rows={5} />
-    </div>
-  );
+export default function Loading() {
+  return <SummaryRowsSkeleton label="Loading invoices" />;
 }

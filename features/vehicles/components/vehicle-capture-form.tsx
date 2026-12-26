@@ -12,13 +12,15 @@ import {
   type VehicleValues,
 } from "@/features/vehicles/schemas/vehicle";
 import { SelectField, TextField } from "@/components/forms/form-fields";
-import { Button } from "@/components/ui/button";
+import { SastDateField } from "@/components/shared/sast-date-input";
+import { BusyButton } from "@/components/ui/busy-button";
 import {
   ENTITY_STATUSES,
   STATUS_LABELS,
   VEHICLE_TYPE_LABELS,
   VEHICLE_TYPES,
 } from "@/lib/constants";
+import { ownerOptions } from "@/features/drivers/components/driver-capture-form";
 import type { Vehicle } from "@/types";
 
 const statusOptions = ENTITY_STATUSES.map((status) => ({
@@ -72,6 +74,7 @@ export function VehicleCaptureForm({
           ? ""
           : String(initial.capacity),
       company_id: initial?.company_id ?? "none",
+      owner_tag: initial?.owner_tag ?? "",
       status: initial?.status ?? "active",
     },
   });
@@ -111,12 +114,7 @@ export function VehicleCaptureForm({
           type="number"
           placeholder="e.g. 2022"
         />
-        <TextField
-          control={form.control}
-          name="license_disc_expires_on"
-          label="Licence disc expiry"
-          type="date"
-        />
+        <SastDateField control={form.control} name="license_disc_expires_on" label="Licence disc expiry" />
       </CaptureSection>
 
       <CaptureSection title="Operating permit">
@@ -125,12 +123,7 @@ export function VehicleCaptureForm({
           name="operating_permit_number"
           label="Operating permit number"
         />
-        <TextField
-          control={form.control}
-          name="operating_permit_expires_on"
-          label="Operating permit expiry"
-          type="date"
-        />
+        <SastDateField control={form.control} name="operating_permit_expires_on" label="Operating permit expiry" />
       </CaptureSection>
 
       {subjectId ? (
@@ -198,15 +191,22 @@ export function VehicleCaptureForm({
         />
         <SelectField
           control={form.control}
+          name="owner_tag"
+          label="Owner"
+          options={ownerOptions}
+          placeholder="Unassigned"
+        />
+        <SelectField
+          control={form.control}
           name="status"
           label="Status"
           options={statusOptions}
         />
       </CaptureSection>
 
-      <Button type="submit" disabled={submitting} className="w-full">
-        {submitting ? "Saving…" : submitLabel}
-      </Button>
+      <BusyButton type="submit" pending={submitting} pendingLabel="Saving…" className="w-full">
+        {submitLabel}
+      </BusyButton>
     </form>
   );
 }

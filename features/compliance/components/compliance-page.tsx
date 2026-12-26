@@ -6,12 +6,12 @@ import { AlertTriangle, ChevronDown, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { AdminQueryGate } from "@/components/admin/admin-loading";
 import { useOrg } from "@/components/layout/org-context";
 import { ComplianceExpiryBadge } from "@/features/compliance/components/compliance-expiry-badge";
 import { PRDP_SHORT_LABEL } from "@/features/compliance/lib/prdp-label";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import {
   type ComplianceMissingRow,
   type ComplianceRenewalRow,
 } from "@/services/compliance.service";
+import { listMissingRequiredDocs } from "@/services/org-extras.service";
 import { formatDate } from "@/utils/format";
 import { queryKeys } from "@/utils/query";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,7 @@ const MISSING_LABELS: Record<string, string> = {
   missing_disc_expiry: "Missing licence disc expiry",
   missing_driver_assignment: "Active drivers without a vehicle",
   missing_vehicle_assignment: "Active vehicles without a driver",
+  missing_required_doc: "Missing required document",
 };
 
 type WindowFilter = 30 | 60 | 90;
@@ -79,8 +81,19 @@ export function CompliancePage() {
     enabled: Boolean(organisationId && canView),
   });
 
+  // Required-documents checklist (N4): [] unless feature_required_driver_docs is on, so nothing changes by default.
+  const requiredDocsQuery = useQuery({
+    queryKey: ["compliance-missing-required-docs", organisationId ?? "none"],
+    queryFn: () => listMissingRequiredDocs(organisationId!),
+    enabled: Boolean(organisationId && canView),
+    retry: false,
+  });
+
   const rows = useMemo(() => renewalsQuery.data ?? [], [renewalsQuery.data]);
-  const missing = missingQuery.data ?? [];
+  const missing = useMemo(
+    () => [...(missingQuery.data ?? []), ...(requiredDocsQuery.data ?? [])],
+    [missingQuery.data, requiredDocsQuery.data]
+  );
 
   const missingSummary = useMemo(() => {
     const drivers = new Set(
@@ -204,9 +217,20 @@ export function CompliancePage() {
         </button>
         {missingOpen ? (
           <div className="mt-3 space-y-4">
-            {missingQuery.isLoading ? (
-              <LoadingSkeleton rows={2} />
-            ) : missing.length === 0 ? (
+            <AdminQueryGate
+              label="Loading compliance gaps"
+              isLoading={missingQuery.isLoading}
+              isFetching={missingQuery.isFetching}
+              isError={missingQuery.isError}
+              data={missingQuery.data}
+              error={missingQuery.error}
+              onRetry={() => {
+                void missingQuery.refetch();
+              }}
+              rows={2}
+              size="md"
+            >
+            {missing.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 All tracked fields are captured for active drivers and vehicles.
               </p>
@@ -221,7 +245,7 @@ export function CompliancePage() {
                     </p>
                     <ul className="mt-1 space-y-1">
                       {items.slice(0, 8).map((item) => (
-                        <li key={`${category}-${item.entity_id}`}>
+                        <li key={`${category}-${item.entity_id}-${item.entity_name}`}>
                           {canManage ? (
                             <Link
                               href={item.link_path}
@@ -239,6 +263,7 @@ export function CompliancePage() {
                 );
               })
             )}
+            </AdminQueryGate>
           </div>
         ) : null}
       </div>
@@ -256,11 +281,20 @@ export function CompliancePage() {
         ))}
       </div>
 
-      {renewalsQuery.isLoading ? (
-        <LoadingSkeleton rows={4} />
-      ) : (
+      <AdminQueryGate
+        label="Loading renewals"
+        isLoading={renewalsQuery.isLoading}
+        isFetching={renewalsQuery.isFetching}
+        isError={renewalsQuery.isError}
+        data={renewalsQuery.data}
+        error={renewalsQuery.error}
+        onRetry={() => {
+          void renewalsQuery.refetch();
+        }}
+        rows={4}
+      >
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="go-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               title="Overdue"
               value={counts.expired}
@@ -298,7 +332,7 @@ export function CompliancePage() {
             />
           )}
         </>
-      )}
+      </AdminQueryGate>
     </div>
   );
 }

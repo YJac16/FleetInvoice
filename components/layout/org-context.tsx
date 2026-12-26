@@ -17,6 +17,7 @@ import {
   hasModule,
   type AppModule,
 } from "@/lib/entitlements";
+import { MATRIX_ROLES, narrowModules } from "@/features/settings/lib/role-modules";
 import { hasPermission, type Permission } from "@/lib/permissions";
 import { listEntitledModules } from "@/services/subscriptions.service";
 import type { MembershipWithOrg, Profile } from "@/types";
@@ -85,9 +86,31 @@ export function OrgProvider({
     staleTime: 60_000,
   });
 
-  const entitledModules = isPlatformOwner
-    ? ALL_MODULES
-    : (modulesQuery.data ?? ALL_MODULES);
+  // Per-role narrowing (org_settings.feature_role_modules, default off, answered by the server).
+  // Only office roles are asked; the answer is [] while the flag is off, so nothing changes today.
+  const roleModulesQuery = useQuery({
+    queryKey: ["role-modules", activeOrganisationId, activeRole],
+    queryFn: async (): Promise<AppModule[]> => {
+      const res = await fetch(`/api/org/role-modules?organisationId=${encodeURIComponent(activeOrganisationId!)}`, { cache: "no-store" });
+      if (!res.ok) return [];
+      const json = (await res.json()) as { disabled?: AppModule[] };
+      return Array.isArray(json.disabled) ? json.disabled : [];
+    },
+    enabled:
+      Boolean(activeOrganisationId) &&
+      !isPlatformOwner &&
+      (MATRIX_ROLES as readonly string[]).includes(activeRole ?? ""),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const planModules = modulesQuery.data ?? [];
+  const roleDisabled = roleModulesQuery.data;
+  const narrowed = useMemo(
+    () => narrowModules(planModules, roleDisabled ?? []),
+    [planModules, roleDisabled]
+  );
+  const entitledModules = isPlatformOwner ? ALL_MODULES : narrowed;
 
   const value = useMemo<OrgContextValue>(
     () => ({

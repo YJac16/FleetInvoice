@@ -16,9 +16,6 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().min(1).optional(),
   RESEND_FROM_EMAIL: z.string().min(1).optional(),
   NEXT_PUBLIC_MAPBOX_TOKEN: z.string().min(1).optional(),
-  STRIPE_SECRET_KEY: z.string().min(1).optional(),
-  STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
-  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().min(1).optional(),
 });
 
 const parsed = envSchema.safeParse({
@@ -41,11 +38,6 @@ const parsed = envSchema.safeParse({
   NEXT_PUBLIC_MAPBOX_TOKEN: emptyToUndefined(
     process.env.NEXT_PUBLIC_MAPBOX_TOKEN
   ),
-  STRIPE_SECRET_KEY: emptyToUndefined(process.env.STRIPE_SECRET_KEY),
-  STRIPE_WEBHOOK_SECRET: emptyToUndefined(process.env.STRIPE_WEBHOOK_SECRET),
-  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: emptyToUndefined(
-    process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
-  ),
 });
 
 export const env = parsed.success
@@ -60,9 +52,6 @@ export const env = parsed.success
       RESEND_API_KEY: undefined,
       RESEND_FROM_EMAIL: undefined,
       NEXT_PUBLIC_MAPBOX_TOKEN: undefined,
-      STRIPE_SECRET_KEY: undefined,
-      STRIPE_WEBHOOK_SECRET: undefined,
-      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: undefined,
     };
 
 export function isSupabaseConfigured(): boolean {
@@ -80,8 +69,4 @@ export function isEmailDeliveryConfigured(): boolean {
 
 export function isMapboxConfigured(): boolean {
   return Boolean(env.NEXT_PUBLIC_MAPBOX_TOKEN);
-}
-
-export function isStripeConfigured(): boolean {
-  return Boolean(env.STRIPE_SECRET_KEY);
 }

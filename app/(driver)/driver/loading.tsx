@@ -1,5 +1,5 @@
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
+import { DriverSkeleton } from "@/components/shared/page-skeleton";
 
-export default function DriverTodayLoading() {
-  return <LoadingSkeleton rows={4} />;
+export default function DriverLoading() {
+  return <DriverSkeleton />;
 }

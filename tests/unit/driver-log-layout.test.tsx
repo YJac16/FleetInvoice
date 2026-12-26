@@ -55,9 +55,10 @@ describe("DriverLogTripPage layout", () => {
     const date = screen.getByLabelText("Date");
     const time = screen.getByLabelText("Time");
 
-    expect(date).toHaveAttribute("type", "date");
+    // Shows DD/MM/YYYY text whatever the browser locale; the stored value stays ISO.
+    expect(date).toHaveAttribute("type", "text");
+    expect(date).toHaveAttribute("placeholder", "DD/MM/YYYY");
     expect(time).toHaveAttribute("type", "time");
-    expect(date.className).toContain("driver-datetime");
     expect(time.className).toContain("driver-datetime");
     expect(date.className).not.toContain("bg-zinc-900");
 

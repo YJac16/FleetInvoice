@@ -106,6 +106,22 @@ describe("00086 fuel cost is finance only", () => {
     });
   });
 
+  // Demo 00094 was deferred (fuel rate table dropped); 00107 now carries the rule.
+  it("00107 keeps the driver branch tight: drivers never get amounts", () => {
+    // 00107 drops and recreates list_fuel_fillup_amounts (new return columns).
+    const m107 = strip(read("supabase/migrations/00107_fuel_slips.sql")).replace(
+      "create function public.list_fuel_fillup_amounts(",
+      "create or replace function public.list_fuel_fillup_amounts("
+    );
+    const list107 = fn(m107, "list_fuel_fillup_amounts");
+    expect(list107).not.toMatch(/current_driver_id|elsif/);
+    expect(list107.match(/return query/g)).toHaveLength(1);
+    const log107 = fn(m107, "log_fuel_fillup");
+    expect(log107).toMatch(/if not is_finance then\s+row\.unit_price := null;/);
+    expect(log107).toMatch(/if p_unit_price is not null and not is_finance then\s+raise exception/);
+    expect(log107).not.toMatch(/or is_self_driver\s*\)\s*then\s+row\./);
+  });
+
   it("does not touch generate_weekly_fuel_invoice", () => {
     expect(sql).not.toMatch(/generate_weekly_fuel_invoice/);
   });
@@ -135,12 +151,22 @@ describe("no client queries * on fuel_fillups", () => {
   }
   it("fuel_fillups is only read via the safe column list", () => {
     const users = walk(root).filter((f) => /["'`]fuel_fillups["'`]/.test(readFileSync(f, "utf8")));
-    expect(users.map((f) => path.relative(root, f))).toEqual(["services/fuel-fillups.service.ts"]);
+    // insights-queries reads odometer_km (Due, safe column) and, for the
+    // admin-only Worth keeping page, total_amount through the service client
+    // after assertMaintenanceAdminAccess. Never `select *`.
+    expect(users.map((f) => path.relative(root, f)).sort()).toEqual([
+      "features/maintenance/lib/insights-queries.ts",
+      "services/fuel-fillups.service.ts",
+    ]);
+    expect(read("features/maintenance/lib/insights-queries.ts")).not.toMatch(/select\(\s*["'`]\*/);
     const svc = read("services/fuel-fillups.service.ts");
     expect(svc).not.toMatch(/select\(\s*["'`]\*/);
     expect(svc).not.toMatch(/["'`]\*,/);
     const safe = svc.match(/FUEL_FILLUP_SAFE_COLUMNS =\s*"([^"]+)"/)![1];
-    expect(safe).not.toMatch(/unit_price|total_amount|currency|\*/);
+    expect(safe).not.toMatch(/unit_price|total_amount|currency|price_status|price_source|priced_at|slip_|\*/);
+    expect(safe).toMatch(/\bfuel_type\b/);
+    // GoOps v2 fuel simplification: region belonged to the deferred rate table.
+    expect(safe).not.toMatch(/\bregion\b/);
     expect(svc).toMatch(/FUEL_FILLUP_SELECT = `\$\{FUEL_FILLUP_SAFE_COLUMNS\}/);
   });
 });

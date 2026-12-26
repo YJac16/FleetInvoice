@@ -8,9 +8,10 @@ import { toast } from "sonner";
 
 import { useOrg } from "@/components/layout/org-context";
 import { EmptyState } from "@/components/shared/empty-state";
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
+import { AdminLoadError, AdminLoading } from "@/components/admin/admin-loading";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { CustomFieldsPanel } from "@/features/settings/components/custom-fields-panel";
 import { DriverCaptureForm } from "@/features/drivers/components/driver-capture-form";
 import { useComplianceScanAssist } from "@/hooks/use-compliance-scan-assist";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
@@ -96,14 +97,23 @@ export function DriverCaptureScreen({ driverId }: { driverId?: string }) {
   }
 
   if (!organisationId) {
-    return <LoadingSkeleton rows={6} />;
-  }
-
-  if (driverId && driverQuery.isLoading) {
-    return <LoadingSkeleton rows={8} />;
+    return <AdminLoading label="Loading driver" rows={6} />;
   }
 
   if (driverId && !driverQuery.data) {
+    if (driverQuery.isLoading || (driverQuery.isFetching && driverQuery.isError)) {
+      return <AdminLoading label="Loading driver" rows={8} />;
+    }
+    if (driverQuery.isError) {
+      return (
+        <AdminLoadError
+          error={driverQuery.error}
+          onRetry={() => {
+            void driverQuery.refetch();
+          }}
+        />
+      );
+    }
     return (
       <EmptyState title="Driver not found" description="This driver may belong to another organisation." />
     );
@@ -128,6 +138,9 @@ export function DriverCaptureScreen({ driverId }: { driverId?: string }) {
         submitLabel={driverId ? "Save changes" : "Create driver"}
         onSubmit={(values) => saveMutation.mutate(values)}
       />
+      <div className="mx-auto w-full max-w-md px-1 pb-8">
+        <CustomFieldsPanel organisationId={organisationId} entity="driver" entityId={driverId} />
+      </div>
     </div>
   );
 }

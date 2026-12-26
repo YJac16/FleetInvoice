@@ -1,5 +1,6 @@
 "use client";
 
+import { formatMoney } from "@/lib/money";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +12,7 @@ import { useOrg } from "@/components/layout/org-context";
 import { EntityCrudPage } from "@/components/shared/entity-crud-page";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { SelectField, TextAreaField, TextField } from "@/components/forms/form-fields";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/ui/busy-button";
 import {
   defaultEffectiveFromDate,
   pickDefaultEffectiveFrom,
@@ -180,7 +181,7 @@ export function CompanyForm({
             </p>
             {initial && latestRate ? (
               <p className="mt-1 text-xs text-muted-foreground">
-                Current trip rate: ZAR {Number(latestRate.unit_amount).toFixed(2)} effective{" "}
+                Current trip rate: {formatMoney(latestRate.unit_amount, "ZAR")} effective{" "}
                 {latestRate.effective_from}
               </p>
           ) : null}
@@ -201,9 +202,9 @@ export function CompanyForm({
       </div>
       ) : null}
 
-      <Button type="submit" disabled={submitting} className="w-full">
-        {submitting ? "Saving…" : "Save"}
-      </Button>
+      <BusyButton type="submit" pending={submitting} pendingLabel="Saving…" className="w-full">
+        Save
+      </BusyButton>
     </form>
   );
 }

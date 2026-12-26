@@ -51,3 +51,10 @@ export function formatIsoDateEnZa(iso: string): string | null {
   const d = dayjs.tz(iso, LIST_FILTER_TZ);
   return new Intl.DateTimeFormat("en-ZA", SA_DATE_FORMAT).format(d.toDate());
 }
+
+/** Any ISO date or timestamp → dd/MM/yyyy for display (calendar part only); unparseable input is returned as is. */
+export function formatIsoDateDisplay(value: string | null | undefined): string {
+  if (!value) return "";
+  const shown = isoDateToDisplay(value.slice(0, 10));
+  return shown || value;
+}

@@ -147,6 +147,15 @@ begin
       'Dock Road, V&A Waterfront, 8002', 'active', v_admin_id
     );
 
+  -- Bill-to company for staff-trip invoicing (00022 resolve_invoice_bill_to_company_id).
+  -- Harbor Logistics, not Acme: the demo company_manager is scoped to Acme and
+  -- company_user_can_see() hides the bill-to company (00057).
+  update public.organisations
+  set settings = coalesce(settings, '{}'::jsonb) || jsonb_build_object(
+    'invoice_bill_to_company_id', v_hbr
+  )
+  where id = v_org_id;
+
   -- -------------------------------------------------------------------------
   -- Areas
   -- -------------------------------------------------------------------------
@@ -401,3 +410,19 @@ begin
 
   raise notice 'Cape Shuttle Ops demo seeded for % (org %).', v_admin_email, v_org_id;
 end $$;
+
+-- -----------------------------------------------------------------------------
+-- Plan: put the demo org on the active 'growth' plan (includes maintenance).
+-- Outside the block above so it also runs when the org already exists.
+-- Idempotent: one subscription per organisation (subscriptions_org_unique).
+-- -----------------------------------------------------------------------------
+insert into public.subscriptions (organisation_id, plan_id, status)
+select o.id, p.id, 'active'
+from public.organisations o
+join public.plans p on p.code = 'growth'
+where o.slug = 'cape-shuttle-ops' and o.deleted_at is null
+on conflict (organisation_id) do update
+  set plan_id = excluded.plan_id,
+      status = 'active',
+      cancel_at_period_end = false,
+      updated_at = timezone('utc', now());

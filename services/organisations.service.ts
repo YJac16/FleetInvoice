@@ -1,3 +1,4 @@
+import { mergeOrgSettings } from "@/features/settings/lib/org-settings-merge";
 import { createClient } from "@/lib/supabase/client";
 import { writeAuditLog } from "@/services/audit.service";
 import type { Organisation } from "@/types";
@@ -128,4 +129,69 @@ export async function getOrganisation(
     .maybeSingle();
   if (error) throw error;
   return data as Organisation | null;
+}
+
+/**
+ * Organisation row with invoice banking restored through the safe path
+ * (00118). Only call with canReadBanking for platform owner, organisation_admin
+ * and manager; everyone else gets the row with no banking. An RPC error or NULL
+ * means no bank details, never a fallback to organisations.settings.
+ */
+export async function getOrganisationWithBanking(
+  id: string,
+  canReadBanking: boolean
+): Promise<Organisation | null> {
+  const org = await getOrganisation(id);
+  if (!org) return null;
+  let rpc: unknown = null;
+  if (canReadBanking) {
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc("settings_get_org_settings", {
+      p_organisation_id: id,
+    });
+    rpc = error ? null : data;
+  }
+  return { ...org, settings: mergeOrgSettings(org.settings, rpc) } as Organisation;
+}
+
+export async function updateOrgProfile(id: string, name: string): Promise<void> {
+  const { error } = await createClient().rpc("settings_update_org_profile", {
+    p_organisation_id: id,
+    p_name: name,
+  });
+  if (error) throw error;
+}
+
+export async function updateOrgLogo(id: string, logoUrl: string | null): Promise<void> {
+  const { error } = await createClient().rpc("settings_update_org_logo", {
+    p_organisation_id: id,
+    p_logo_url: logoUrl,
+  });
+  if (error) throw error;
+}
+
+export async function updateInvoicePrint(
+  id: string,
+  invoicePrint: Record<string, unknown>,
+  supplier: Record<string, unknown>
+): Promise<void> {
+  const { error } = await createClient().rpc("settings_update_invoice_print", {
+    p_organisation_id: id,
+    p_invoice_print: invoicePrint,
+    p_supplier: supplier,
+  });
+  if (error) throw error;
+}
+
+export async function updateInvoiceBanking(
+  id: string,
+  banking: Record<string, unknown>,
+  ownerTag: string | null = null
+): Promise<void> {
+  const { error } = await createClient().rpc("settings_update_invoice_banking", {
+    p_organisation_id: id,
+    p_banking: banking,
+    p_owner_tag: ownerTag,
+  });
+  if (error) throw error;
 }

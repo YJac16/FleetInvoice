@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  isMissingRpcError,
-  waybillBillingProblems,
-} from "@/features/trips/lib/waybill-billing-readiness";
+import { waybillBillingProblems } from "@/features/trips/lib/waybill-billing-readiness";
+import { isMissingRpcError } from "@/lib/postgrest-errors";
 
 const rpc = vi.fn();
 vi.mock("@/lib/supabase/client", () => ({
@@ -43,7 +41,9 @@ describe("isMissingRpcError", () => {
   it("detects PostgREST / Postgres missing-function errors only", () => {
     expect(isMissingRpcError({ code: "PGRST202", message: "x" })).toBe(true);
     expect(isMissingRpcError({ code: "42883", message: "x" })).toBe(true);
-    expect(isMissingRpcError({ message: "Could not find the function public.foo" })).toBe(true);
+    // Codes only: message text alone is not enough.
+    expect(isMissingRpcError({ message: "Could not find the function public.foo" })).toBe(false);
+    expect(isMissingRpcError({ code: "P0001", message: "Could not find the function" })).toBe(false);
     expect(isMissingRpcError({ code: "P0001", message: "Not authorised" })).toBe(false);
     expect(isMissingRpcError(null)).toBe(false);
   });

@@ -182,7 +182,7 @@ function StaffTripGpsMapInner({
           "flex h-[320px] items-center justify-center rounded-md border bg-muted/40 text-sm text-muted-foreground"
         }
       >
-        Set NEXT_PUBLIC_MAPBOX_TOKEN to show the map.
+        Map not available
       </div>
     );
   }

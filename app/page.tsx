@@ -1,33 +1,16 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-
-import { APP_NAME } from "@/lib/constants";
 import { isSupabaseConfigured } from "@/lib/env";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/server";
 
-export default function HomePage() {
-  const router = useRouter();
+export const dynamic = "force-dynamic";
 
-  useEffect(() => {
-    async function redirect() {
-      if (!isSupabaseConfigured()) {
-        router.replace("/login");
-        return;
-      }
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      router.replace(user ? "/hub" : "/login");
-    }
-    void redirect();
-  }, [router]);
-
-  return (
-    <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
-      Loading {APP_NAME}…
-    </div>
-  );
+/** Server redirect (same targets as before): no client auth round trip, no "Loading" page. */
+export default async function HomePage() {
+  if (!isSupabaseConfigured()) redirect("/login");
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  redirect(user ? "/hub" : "/login");
 }

@@ -24,7 +24,7 @@ const read = (p: string) => readFileSync(path.join(root, p), "utf8");
 afterEach(() => cleanup());
 
 describe("DriverFuelPage shows no prices", () => {
-  it("has no unit price field and says admin/manager add the price later", () => {
+  it("has no unit price field and tells the driver the office handles the rest", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <DriverFuelPage />
@@ -35,7 +35,8 @@ describe("DriverFuelPage shows no prices", () => {
     expect(screen.getByLabelText(/Station \/ receipt/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/price/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Amounts are optional/)).not.toBeInTheDocument();
-    expect(screen.getByText(/admin or manager adds the\s+price later/)).toBeInTheDocument();
+    // Option B (demo 00094): the office prices every fill-up; the driver never does.
+    expect(screen.getByText(/the office handles the rest/)).toBeInTheDocument();
   });
 
   it("never sends a unit price to logFuelFillup", () => {
@@ -43,9 +44,11 @@ describe("DriverFuelPage shows no prices", () => {
     expect(src).not.toMatch(/unitPrice|unit_price|parseOptionalNumber|total_amount|currency/);
   });
 
-  it("the admin fuel page and schema keep unit_price", () => {
-    expect(read("features/fuel/schemas/fuel-fillup.ts")).toMatch(/unit_price: z\.string\(\)\.optional\(\)/);
-    expect(read("features/fuel/components/fuel-fillups-page.tsx")).toMatch(/unitPrice: parseOptionalNumber\(values\.unit_price\)/);
+  // Rule deliberately changed (GoOps v2 fuel option B): the admin page no
+  // longer collects a unit price either; the rate table / slip review prices.
+  it("the admin fuel page and schema no longer collect a unit price", () => {
+    expect(read("features/fuel/schemas/fuel-fillup.ts")).not.toMatch(/unit_price/);
+    expect(read("features/fuel/components/fuel-fillups-page.tsx")).not.toMatch(/unitPrice: parseOptionalNumber/);
   });
 });
 

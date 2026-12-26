@@ -1,3 +1,6 @@
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+
 import { AppShell } from "@/components/layout/app-shell";
 import { requireRole } from "@/lib/auth/require-permission";
 
@@ -8,6 +11,13 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const path = (await headers()).get("x-goops-path") ?? "";
+  if (path === "/incidents" || path.startsWith("/incidents/")) {
+    // Drivers report from their own portal; everyone else falls through to the role guard below.
+    const { getSessionContext } = await import("@/lib/auth/session");
+    const s = await getSessionContext();
+    if (s && !s.isPlatformOwner && s.activeRole === "driver") redirect("/driver/incidents");
+  }
   const session = await requireRole(
     "organisation_admin",
     "manager",

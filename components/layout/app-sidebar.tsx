@@ -2,206 +2,206 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-import { usePreservedRangeHref } from "@/hooks/use-preserved-range-href";
-import { useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { GoOpsLogo } from "@/components/brand/goops-logo";
-import { useOrg } from "@/components/layout/org-context";
-import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
+import { GoOpsSymbol } from "@/components/brand/goops-symbol";
 import {
-  MAIN_NAV,
-  NAV_GROUPS,
-  SECONDARY_NAV,
-  type NavGroupId,
-  type NavItem,
-} from "@/lib/navigation";
+  NavGroups,
+  NavRow,
+  useVisibleNav,
+} from "@/components/layout/nav-parts";
+import {
+  RAIL_BTN,
+  RailSections,
+  RailSettingsLink,
+} from "@/components/layout/rail-nav";
+import { useNavBadges } from "@/components/layout/nav-badges";
+import type { NavBadgeMap } from "@/lib/nav-model";
 import { cn } from "@/lib/utils";
+
+/** Desktop collapse preference. Not used by the phone drawer. */
+export const SIDEBAR_COLLAPSED_STORAGE_KEY = "goops.sidebar.collapsed.v1";
 
 type AppSidebarProps = {
   onNavigate?: () => void;
+  /**
+   * Attention counts keyed by href. Fill only from counts the app already
+   * loads for the viewer's role; empty means no badges are drawn.
+   */
+  badges?: NavBadgeMap;
 };
 
-function NavLink({
-  item,
-  active,
-  onNavigate,
-}: {
-  item: NavItem;
-  active: boolean;
-  onNavigate?: () => void;
-}) {
-  const rangeHref = usePreservedRangeHref();
-  const Icon = item.icon;
+function useRailCollapsed(enabled: boolean) {
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+    try {
+      setCollapsed(window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "1");
+    } catch {
+      /* storage unavailable: stay expanded */
+    }
+  }, [enabled]);
+
+  const toggle = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
+
+  // Ctrl/Cmd+B toggles; ignored while typing in a field.
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      if (e.key.toLowerCase() !== "b") return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      )
+        return;
+      e.preventDefault();
+      toggle();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [enabled]);
+
+  return enabled ? ([collapsed, toggle] as const) : ([false, toggle] as const);
+}
+
+
+const ICON_BTN = RAIL_BTN;
+
+function DesktopSidebar({ onNavigate, badges }: AppSidebarProps) {
+  const pathname = usePathname();
+  const [collapsed, toggle] = useRailCollapsed(true);
+  const nav = useVisibleNav(pathname);
+  const { active } = nav;
+  const settings = nav.settings[0];
+
   return (
-    <Link
-      href={rangeHref(item.href)}
-      onClick={onNavigate}
-      className={cn(
-        "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors",
-        active
-          ? "bg-sidebar-accent text-sidebar-accent-foreground"
-          : "text-sidebar-foreground/70 hover:bg-sidebar-accent/25 hover:text-sidebar-foreground"
-      )}
-    >
-      <Icon className="size-4 shrink-0" />
-      {item.title}
-    </Link>
+    <>
+      {/* In-flow spacer: the sidebar itself is fixed so it never moves when the page scrolls. */}
+      <div
+        aria-hidden
+        data-nav-spacer=""
+        className={cn("shrink-0 print:hidden", collapsed ? "w-16" : "w-60")}
+      />
+      <aside
+        data-collapsed={collapsed ? "true" : undefined}
+        className={cn(
+          "fixed inset-y-0 left-0 z-30 flex h-dvh flex-col border-r border-[var(--rail-border)] bg-[var(--rail-bg)] font-sans text-[var(--rail-fg)] print:hidden",
+          "motion-safe:transition-[width] motion-safe:duration-200 motion-reduce:transition-none",
+          collapsed ? "w-16" : "w-60"
+        )}
+      >
+        <div
+          className={cn(
+            "flex h-14 shrink-0 items-center",
+            collapsed ? "justify-center" : "justify-between pr-1.5 pl-4"
+          )}
+        >
+          {collapsed ? (
+            <Link
+              href="/dashboard"
+              onClick={onNavigate}
+              aria-label="GoOps dashboard"
+              className="inline-flex rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rail-focus)]"
+            >
+              <GoOpsSymbol size={24} />
+            </Link>
+          ) : (
+            <>
+              <GoOpsLogo variant="on-dark" href="/dashboard" onClick={onNavigate} />
+              <button
+                type="button"
+                onClick={toggle}
+                aria-label="Collapse sidebar"
+                aria-expanded
+                title="Collapse sidebar (Ctrl+B)"
+                className={ICON_BTN}
+              >
+                <PanelLeftClose className="size-[18px]" aria-hidden />
+              </button>
+            </>
+          )}
+        </div>
+
+        <nav
+          aria-label="Main"
+          className={cn(
+            "min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-2 [scrollbar-width:thin]",
+            collapsed ? "flex flex-col items-center gap-1 px-0 pt-1" : "px-2"
+          )}
+        >
+          {collapsed ? (
+            <RailSections
+              sections={nav.sections}
+              active={active}
+              badges={badges}
+              onNavigate={onNavigate}
+            />
+          ) : (
+            <NavGroups
+              sections={nav.sections}
+              active={active}
+              badges={badges}
+              onNavigate={onNavigate}
+              idPrefix="nav"
+            />
+          )}
+        </nav>
+
+        <div
+          className={cn(
+            "flex shrink-0 flex-col gap-1 border-t border-[var(--rail-border)] p-2",
+            collapsed && "items-center"
+          )}
+        >
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label="Expand sidebar"
+              aria-expanded={false}
+              title="Expand sidebar (Ctrl+B)"
+              className={ICON_BTN}
+            >
+              <PanelLeftOpen className="size-[18px]" aria-hidden />
+            </button>
+          ) : null}
+          {settings ? (
+            collapsed ? (
+              <RailSettingsLink item={settings} active={active} onNavigate={onNavigate} />
+            ) : (
+              <NavRow
+                item={settings}
+                active={active.href === settings.href}
+                onNavigate={onNavigate}
+              />
+            )
+          ) : null}
+        </div>
+      </aside>
+    </>
   );
 }
 
-export function AppSidebar({ onNavigate }: AppSidebarProps) {
-  const pathname = usePathname();
-  const { can, canModule } = useOrg();
-  const [collapsed, setCollapsed] = useState<Partial<Record<NavGroupId, boolean>>>(
-    {}
-  );
-  const [filter, setFilter] = useState("");
-
-  const primary = useMemo(
-    () =>
-      MAIN_NAV.filter(
-        (item) => can(item.permission) && canModule(item.module)
-      ),
-    [can, canModule]
-  );
-  const secondary = useMemo(
-    () =>
-      SECONDARY_NAV.filter(
-        (item) => can(item.permission) && canModule(item.module)
-      ),
-    [can, canModule]
-  );
-
-  const filterQuery = filter.trim().toLowerCase();
-
-  const grouped = useMemo(() => {
-    const filtered = filterQuery
-      ? primary.filter((item) => item.title.toLowerCase().includes(filterQuery))
-      : primary;
-    return NAV_GROUPS.map((group) => ({
-      ...group,
-      items: filtered.filter((item) => item.group === group.id),
-    })).filter((group) => group.items.length > 0);
-  }, [primary, filterQuery]);
-
-  const filteredSecondary = useMemo(() => {
-    if (!filterQuery) return secondary;
-    return secondary.filter((item) =>
-      item.title.toLowerCase().includes(filterQuery)
-    );
-  }, [secondary, filterQuery]);
-
-  const activeGroupId = useMemo(() => {
-    for (const group of grouped) {
-      for (const item of group.items) {
-        if (pathname === item.href || pathname.startsWith(`${item.href}/`)) {
-          return group.id;
-        }
-      }
-    }
-    return null;
-  }, [grouped, pathname]);
-
-  function isGroupOpen(groupId: NavGroupId) {
-    if (filterQuery) return true;
-    if (collapsed[groupId] !== undefined) return !collapsed[groupId];
-    return groupId === "overview" || groupId === activeGroupId;
-  }
-
-  function toggleGroup(groupId: NavGroupId) {
-    setCollapsed((prev) => {
-      const wasCollapsed = prev[groupId] === true;
-      return { ...prev, [groupId]: !wasCollapsed };
-    });
-  }
-
-  return (
-    <aside className="flex min-h-screen w-64 flex-1 flex-col border-r bg-sidebar text-sidebar-foreground">
-      <div className="flex h-14 items-center px-5">
-        <GoOpsLogo
-          variant="sidebar"
-          href="/dashboard"
-          onClick={onNavigate}
-        />
-      </div>
-      <Separator />
-      <div className="px-3 pt-3">
-        <Input
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          placeholder="Filter pages…"
-          aria-label="Filter pages"
-          className="h-9"
-        />
-      </div>
-      <ScrollArea className="flex-1 px-3 py-4">
-        <nav className="space-y-3">
-          {grouped.map((group) => {
-            const open = isGroupOpen(group.id);
-            return (
-              <div key={group.id}>
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(group.id)}
-                  className="mb-1 flex w-full items-center justify-between px-3 text-[11px] font-medium tracking-wide text-sidebar-foreground/60 uppercase"
-                >
-                  {group.label}
-                  <ChevronDown
-                    className={cn(
-                      "size-3.5 transition-transform",
-                      open ? "rotate-0" : "-rotate-90"
-                    )}
-                  />
-                </button>
-                {open ? (
-                  <div className="space-y-0.5">
-                    {group.items.map((item) => {
-                      const active =
-                        pathname === item.href ||
-                        pathname.startsWith(`${item.href}/`);
-                      return (
-                        <NavLink
-                          key={item.href}
-                          item={item}
-                          active={active}
-                          onNavigate={onNavigate}
-                        />
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </nav>
-        {filteredSecondary.length ? (
-          <>
-            <Separator className="my-4" />
-            <nav className="space-y-1">
-              {filteredSecondary.map((item) => {
-                const active = pathname === item.href;
-                return (
-                  <NavLink
-                    key={item.href}
-                    item={item}
-                    active={active}
-                    onNavigate={onNavigate}
-                  />
-                );
-              })}
-            </nav>
-          </>
-        ) : null}
-        {filterQuery && !grouped.length && !filteredSecondary.length ? (
-          <p className="px-3 py-6 text-sm text-muted-foreground">
-            No pages match “{filter.trim()}”.
-          </p>
-        ) : null}
-      </ScrollArea>
-    </aside>
-  );
+/** Desktop sidebar (md and up): expanded navy list, or the collapsed icon rail with pop-outs. */
+export function AppSidebar({ onNavigate, badges: override }: AppSidebarProps) {
+  const live = useNavBadges();
+  return <DesktopSidebar onNavigate={onNavigate} badges={override ?? live} />;
 }

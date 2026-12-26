@@ -39,12 +39,16 @@ describe("00103-00105 file hygiene", () => {
     expect(text.match(/\bbegin;/g)).toHaveLength(1);
   });
 
-  it("does not use demo numbers 00088-00102", () => {
+  // Rule changed by the GoOps v2 release (GO.md section 2): the demo numbers
+  // that ship are reviewed and listed; anything else in 00088-00102 is refused.
+  // 00093-00095 (fuel rate table) were deferred by the fuel simplification.
+  it("uses only the release-approved demo numbers in 00088-00102", () => {
+    // 00098 = maintenance service intervals, restored with Maintenance in Pass B.
+    const allowed = new Set(["00088", "00097", "00098", "00099", "00101"]);
     const files = readdirSync(path.join(root, "supabase/migrations"));
-    // 00099 is a deliberate reuse: same SQL as demo's 00099 (live fast lane).
-    const allowed = "00099_security_privilege_and_billing.sql";
     for (const n of Array.from({ length: 15 }, (_, i) => String(88 + i).padStart(5, "0"))) {
-      expect(files.some((f) => f.startsWith(n) && f !== allowed)).toBe(false);
+      if (allowed.has(n)) continue;
+      expect(files.filter((f) => f.startsWith(n)), n).toEqual([]);
     }
   });
 
