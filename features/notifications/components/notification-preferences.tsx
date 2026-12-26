@@ -110,8 +110,8 @@ export function NotificationPreferences({ mode }: { mode: "user" | "org" }) {
   const onError = (e: unknown) => toast.error(getErrorMessage(e));
 
   const toggle = useMutation({
-    mutationFn: async (v: { type: string; inApp: boolean; email: boolean }) => {
-      const row = { alert_type: v.type, in_app: v.inApp, email: v.email };
+    mutationFn: async (v: { type: string; inApp: boolean; email: boolean; push: boolean }) => {
+      const row = { alert_type: v.type, in_app: v.inApp, email: v.email, push: v.push };
       if (mode === "org") await saveOrgDefault(orgId!, userId!, { ...row, email_frequency: org.find((r) => r.alert_type === v.type)?.email_frequency ?? null });
       else await saveMyPref(orgId!, userId!, row);
     },
@@ -165,7 +165,7 @@ export function NotificationPreferences({ mode }: { mode: "user" | "org" }) {
                   mode === "org"
                     ? (() => {
                         const r = org.find((x) => x.alert_type === t.id);
-                        return { inApp: r?.in_app ?? true, email: r?.email ?? false, source: r ? ("org" as const) : ("app" as const) };
+                        return { inApp: r?.in_app ?? true, email: r?.email ?? false, push: r?.push ?? false, source: r ? ("org" as const) : ("app" as const) };
                       })()
                     : resolveChannels(t.id, own, org);
                 const inherited = c.source !== "user" && mode === "user";
@@ -178,7 +178,7 @@ export function NotificationPreferences({ mode }: { mode: "user" | "org" }) {
                       checked={c.inApp}
                       inherited={inherited}
                       disabled={toggle.isPending || loading}
-                      onChange={(v) => toggle.mutate({ type: t.id, inApp: v, email: c.email })}
+                      onChange={(v) => toggle.mutate({ type: t.id, inApp: v, email: c.email, push: c.push })}
                     />
                     <SwitchRow
                       label={t.label}
@@ -186,7 +186,15 @@ export function NotificationPreferences({ mode }: { mode: "user" | "org" }) {
                       checked={c.email}
                       inherited={inherited}
                       disabled={toggle.isPending || loading}
-                      onChange={(v) => toggle.mutate({ type: t.id, inApp: c.inApp, email: v })}
+                      onChange={(v) => toggle.mutate({ type: t.id, inApp: c.inApp, email: v, push: c.push })}
+                    />
+                    <SwitchRow
+                      label={t.label}
+                      name="Phone"
+                      checked={c.push}
+                      inherited={inherited}
+                      disabled={toggle.isPending || loading}
+                      onChange={(v) => toggle.mutate({ type: t.id, inApp: c.inApp, email: c.email, push: v })}
                     />
                   </div>
                 );
@@ -261,6 +269,7 @@ export function NotificationPreferences({ mode }: { mode: "user" | "org" }) {
           </div>
         ) : null}
         <p className="text-xs text-muted-foreground">Email digests are logged only for now; nothing is sent.</p>
+        <p className="text-xs text-muted-foreground">Phone alerts follow this frequency and your quiet hours (SAST).</p>
       </fieldset>
 
       <div className="flex flex-wrap gap-2">

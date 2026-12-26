@@ -65,6 +65,7 @@ export const ALERT_TYPES: readonly AlertTypeDef[] = [
 
   { id: "user_invitation", label: "Invitations", group: "users", roles: [A] },
   { id: "member_deactivated", label: "Member deactivated", group: "users", roles: [A] },
+  { id: "admin_message", label: "Message from your office", group: "trips", roles: [DR] },
   { id: "email_failed", label: "Email delivery failed", group: "system", roles: [A] },
   { id: "subscription_ending", label: "Subscription ending", group: "system", roles: [A] },
 ];
@@ -116,23 +117,28 @@ export function alertTypeOf(a: { key: string; severity: string }): string | null
 
 /* ---------------- preference resolution ---------------- */
 
-export type Channels = { inApp: boolean; email: boolean };
-export type PrefRow = { alert_type: string; in_app: boolean; email: boolean };
+export type Channels = { inApp: boolean; email: boolean; push: boolean };
+/** `push` is absent on rows read before migration 00121 (and null when never set): no override. */
+export type PrefRow = { alert_type: string; in_app: boolean; email: boolean; push?: boolean | null };
 export type OrgDefaultRow = PrefRow & { email_frequency: Frequency | null };
 export type Frequency = "instant" | "daily" | "weekly" | "off";
 
-export const APP_DEFAULT: Channels = { inApp: true, email: false };
+export const APP_DEFAULT: Channels = { inApp: true, email: false, push: false };
 
-/** user override -> org default -> app default (in app on, email off). */
+/**
+ * user override -> org default -> app default (in app on, email off, phone off).
+ * Phone resolves on its own: a user row that never set it falls through to the org default, then off.
+ */
 export function resolveChannels(
   type: string,
   userRows: readonly PrefRow[],
   orgRows: readonly PrefRow[]
 ): Channels & { source: "user" | "org" | "app" } {
   const u = userRows.find((r) => r.alert_type === type);
-  if (u) return { inApp: u.in_app, email: u.email, source: "user" };
   const o = orgRows.find((r) => r.alert_type === type);
-  if (o) return { inApp: o.in_app, email: o.email, source: "org" };
+  const push = u?.push ?? o?.push ?? APP_DEFAULT.push;
+  if (u) return { inApp: u.in_app, email: u.email, push, source: "user" };
+  if (o) return { inApp: o.in_app, email: o.email, push, source: "org" };
   return { ...APP_DEFAULT, source: "app" };
 }
 
@@ -223,7 +229,7 @@ export function digestDue(settings: UserSettings, now: Date, windowMin = DIGEST_
 
 /* ---------------- digest filtering ---------------- */
 
-const MONEY_RE = /\bR\s?\d|\brand\b|\bZAR\b|\bprice|\bamount|\btotal\b/i;
+export const MONEY_RE = /\bR\s?\d|\brand\b|\bZAR\b|\bprice|\bamount|\btotal\b/i;
 
 export type DigestAlert = { key: string; severity: string; tag: string; title: string; body: string; href: string };
 
