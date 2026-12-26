@@ -1,10 +1,29 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+
+import { getSessionContext } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/permissions";
+
+export const dynamic = "force-dynamic";
 
 /**
- * Demo focus pass: the admin Employees UI is hidden, so /employees 404s.
- * features/employees/** and services/employees.service.ts stay in the repo
- * (attendance dialogs use the service). The /employee/* portal is separate.
+ * Admin Passengers (/employees, nav label "Passengers"). Platform owner,
+ * organisation admin and manager only, on EVERY plan (no module requirement,
+ * so Starter keeps it). Dispatcher, supervisor and everyone else get a 404;
+ * drivers never reach this layout (the dashboard layout redirects them to
+ * their hub first).
+ * Row access is enforced again by RLS (00115).
+ * The /employee and /company portals stay hidden (lib/hidden-routes.ts).
  */
-export default function EmployeesLayout() {
-  notFound();
+export default async function EmployeesLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const session = await getSessionContext();
+  if (!session) redirect("/login");
+  if (!hasPermission(session.activeRole, "employees:view", session.isPlatformOwner)) {
+    notFound();
+  }
+  if (!session.activeOrganisationId) notFound();
+  return <>{children}</>;
 }

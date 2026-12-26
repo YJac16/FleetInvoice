@@ -84,11 +84,15 @@ function DriverFormDialog({
 }
 
 export function DriversPage() {
-  const { can } = useOrg();
+  const { can, activeRole, isPlatformOwner } = useOrg();
   const organisationId = useActiveOrgId();
   const canManage = can("drivers:manage");
-  // Issuer/banking override: org admins only (RPC enforces organisation_admin).
-  const canManageIssuer = canManage && can("invoices:manage");
+  // Issuer/banking override: organisation_admin or platform owner only, not
+  // managers (the RPC enforces the same).
+  const canManageIssuer =
+    canManage &&
+    can("invoices:manage") &&
+    (isPlatformOwner || activeRole === "organisation_admin");
   const queryClient = useQueryClient();
   const [importOpen, setImportOpen] = useState(false);
   const [assignDriver, setAssignDriver] = useState<Driver | null>(null);

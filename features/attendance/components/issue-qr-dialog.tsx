@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { FormDialog } from "@/components/forms/form-dialog";
+import { BusyButton } from "@/components/ui/busy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,7 +20,7 @@ import {
 import { boardingUrl } from "@/features/attendance/lib/qr";
 import { env } from "@/lib/env";
 import { issueQrToken } from "@/services/attendance.service";
-import { listEmployees } from "@/services/employees.service";
+import { listPassengerDirectory } from "@/services/employees.service";
 import { listTrips } from "@/services/trips.service";
 import { getErrorMessage } from "@/utils/errors";
 import { formatDateTime } from "@/utils/format";
@@ -74,8 +75,8 @@ export function IssueQrDialog({
   });
 
   const employeesQuery = useQuery({
-    queryKey: queryKeys.employees(organisationId),
-    queryFn: () => listEmployees(organisationId),
+    queryKey: ["passenger-directory", organisationId],
+    queryFn: () => listPassengerDirectory(organisationId),
     enabled: open,
   });
 
@@ -203,14 +204,20 @@ export function IssueQrDialog({
                 ))}
               </SelectContent>
             </Select>
+            {employeesQuery.isError ? (
+              <p className="text-sm text-destructive">
+                Could not load the passenger list. Close and try again.
+              </p>
+            ) : null}
           </div>
-          <Button
+          <BusyButton
             type="button"
-            disabled={issueMutation.isPending}
+            pending={issueMutation.isPending}
+            pendingLabel="Issuing…"
             onClick={() => issueMutation.mutate()}
           >
-            {issueMutation.isPending ? "Issuing…" : "Issue QR"}
-          </Button>
+            Issue QR
+          </BusyButton>
         </div>
       )}
     </FormDialog>

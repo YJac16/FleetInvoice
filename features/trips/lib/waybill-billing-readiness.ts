@@ -32,11 +32,3 @@ export function waybillBillingProblems(
   }
   return problems;
 }
-
-/** PostgREST / Postgres "function does not exist" (migration not applied yet). */
-export function isMissingRpcError(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const { code, message } = error as { code?: string; message?: string };
-  if (code === "PGRST202" || code === "42883") return true;
-  return typeof message === "string" && /could not find the function/i.test(message);
-}

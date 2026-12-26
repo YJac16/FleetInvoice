@@ -3,7 +3,6 @@
 import { MapPin, Users } from "lucide-react";
 
 import { StatusBadge } from "@/components/shared/status-badge";
-import { STAFF_TRANSPORT_FLAT_RATE_ZAR } from "@/lib/constants";
 import type { StaffTrip } from "@/types";
 import { cn } from "@/lib/utils";
 import {
@@ -17,7 +16,6 @@ import { tripCompanyLabel } from "@/features/trips/lib/trip-display";
 type StaffTripCardProps = {
   trip: StaffTrip;
   compact?: boolean;
-  showRate?: boolean;
   /** Hide status badge when a timeline is shown elsewhere */
   hideStatus?: boolean;
   onClick?: () => void;
@@ -27,7 +25,6 @@ type StaffTripCardProps = {
 export function StaffTripCard({
   trip,
   compact,
-  showRate,
   hideStatus,
   onClick,
   className,
@@ -89,9 +86,6 @@ export function StaffTripCard({
             ) : null}
             {trip.total_km != null ? (
               <span className="text-foreground">Total {trip.total_km} km</span>
-            ) : null}
-            {showRate ? (
-              <span>R{STAFF_TRANSPORT_FLAT_RATE_ZAR}</span>
             ) : null}
           </div>
         </div>

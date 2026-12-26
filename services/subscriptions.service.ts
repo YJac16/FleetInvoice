@@ -1,9 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
-import {
-  FAIL_OPEN_MODULES,
-  isAppModule,
-  type AppModule,
-} from "@/lib/entitlements";
+import { isAppModule, type AppModule } from "@/lib/entitlements";
 import { mapPlanWithModules } from "@/lib/plans";
 import type { Plan, PlanWithModules, Subscription } from "@/types";
 
@@ -118,11 +114,12 @@ export async function listEntitledModules(
     p_organisation_id: organisationId,
   });
   if (error) {
-    // Before migration applied: fail open so ops UI stays usable.
+    // Fail closed: an unreadable entitlement set grants nothing.
     console.warn("org_entitled_modules unavailable", error.message);
-    return FAIL_OPEN_MODULES;
+    return [];
   }
-  const raw = (data ?? []) as string[];
-  const modules = raw.filter(isAppModule);
-  return modules.length ? modules : FAIL_OPEN_MODULES;
+  const raw = Array.isArray(data) ? (data as unknown[]) : [];
+  return raw.filter(
+    (m): m is AppModule => typeof m === "string" && isAppModule(m)
+  );
 }

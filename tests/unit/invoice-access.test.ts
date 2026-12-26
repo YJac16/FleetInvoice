@@ -51,4 +51,28 @@ describe("assertInvoiceManageAccess", () => {
       assertInvoiceManageAccess(supabase(false, true) as never, invoice)
     ).resolves.toBeUndefined();
   });
+
+  it("asks has_org_role_names for admin/manager only", async () => {
+    const client = supabase(true);
+    await assertInvoiceManageAccess(client as never, invoice);
+    const call = client.rpc.mock.calls.find((c) => c[0] === "has_org_role_names");
+    expect((call?.[1] as { allowed: string[] }).allowed).toEqual([
+      "organisation_admin",
+      "manager",
+    ]);
+  });
+
+  it("rejects a dispatcher", async () => {
+    const rpc = vi.fn(async (name: string, args?: { allowed?: string[] }) => {
+      if (name === "is_platform_owner") return { data: false, error: null };
+      if (name === "has_org_role_names") {
+        // dispatcher holds only the dispatcher role
+        return { data: (args?.allowed ?? []).includes("dispatcher"), error: null };
+      }
+      return { data: null, error: { message: `unexpected ${name}` } };
+    });
+    await expect(
+      assertInvoiceManageAccess({ rpc } as never, invoice)
+    ).rejects.toThrow("Not authorised to manage this invoice");
+  });
 });

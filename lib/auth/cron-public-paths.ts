@@ -4,8 +4,9 @@ export const PUBLIC_BEARER_API_PATHS = new Set([
   "/api/cron/notifications",
   "/api/cron/compliance-alerts",
   "/api/cron/compliance-digest",
+  "/api/cron/notification-digest",
+  "/api/cron/push-dispatch",
   "/api/cron/compliance-doc-retention",
-  "/api/cron/fuel-prices",
 ]);
 
 function normalizeBearerApiPath(pathname: string): string {

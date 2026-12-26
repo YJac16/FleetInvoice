@@ -67,6 +67,8 @@ export type BillFormOptions = {
   suppliers: MaintenanceOption[];
   categories: MaintenanceOption[];
   vehicles: MaintenanceOption[];
+  /** Active service types (N7). Only present when feature_preferred_workshops is on and some exist. */
+  serviceTypes?: string[];
 };
 
 export type BillExportOptions = {

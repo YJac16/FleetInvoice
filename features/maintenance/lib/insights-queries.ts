@@ -11,6 +11,7 @@ import {
   type OwnerFilter,
   type Verdict,
 } from "@/features/maintenance/lib/worth-keeping";
+import { resolveInterval, type VehicleOverride } from "@/features/maintenance/lib/interval-resolution";
 import { formatVehicleLabel } from "@/features/vehicles/lib/vehicle-label";
 import { createClient } from "@/lib/supabase/server";
 
@@ -116,12 +117,15 @@ export type DueRow = {
   dateBasis: "months" | "km" | null;
   overdue: boolean;
   hasEstimate: boolean;
+  /** Odometer on the last Final bill and the latest known reading (from data already read). */
+  lastOdometerKm: number | null;
+  currentKm: number | null;
   /** Last paid incl. VAT. null for managers (no rand) or when unknown. */
   cost: number | null;
 };
 
-export async function listIntervals(organisationId: string): Promise<IntervalRow[]> {
-  const supabase = await createClient();
+export async function listIntervals(organisationId: string, client?: SupabaseClient): Promise<IntervalRow[]> {
+  const supabase = client ?? (await createClient());
   const [cats, ints] = await Promise.all([
     supabase
       .from("maintenance_categories")
@@ -150,11 +154,19 @@ export async function listIntervals(organisationId: string): Promise<IntervalRow
 
 export async function listDue(
   organisationId: string,
-  opts: { today: string; includeCost: boolean }
+  opts: { today: string; includeCost: boolean; client?: SupabaseClient }
 ): Promise<DueRow[]> {
-  const supabase = await createClient();
-  const intervals = (await listIntervals(organisationId)).filter(
-    (i) => i.interval_km != null || i.interval_months != null
+  // `client` lets the log-only digest cron run the same forecast with the service client (no session there).
+  const supabase = opts.client ?? (await createClient());
+  const allIntervals = await listIntervals(organisationId, supabase);
+  // Per-vehicle overrides (admin and manager can read; any failure = no overrides = today's result).
+  const ovRes = await supabase
+    .from("maintenance_vehicle_intervals")
+    .select("vehicle_id, category_id, interval_km, interval_months")
+    .eq("organisation_id", organisationId);
+  const overrides: VehicleOverride[] = ovRes.error ? [] : ((ovRes.data ?? []) as VehicleOverride[]);
+  const intervals = allIntervals.filter(
+    (i) => i.interval_km != null || i.interval_months != null || overrides.some((o) => o.category_id === i.category_id)
   );
   if (intervals.length === 0) return [];
 
@@ -210,12 +222,14 @@ export async function listDue(
       if (!cur || l.bill_date > cur.bill_date) best.set(l.vehicle_id, l);
     }
     for (const [vehicleId, last] of best) {
+      const resolved = resolveInterval(vehicleId, interval.category_id, overrides, interval);
+      if (!resolved) continue;
       const vr = readings.get(vehicleId) ?? [];
       const currentKm = vr.length ? Math.max(...vr.map((r) => r.km)) : null;
       const due = computeDue({
         today: opts.today,
-        intervalKm: interval.interval_km,
-        intervalMonths: interval.interval_months,
+        intervalKm: resolved.interval_km,
+        intervalMonths: resolved.interval_months,
         lastBillDate: last.bill_date,
         lastOdometerKm: last.odometer_km,
         currentKm,
@@ -228,6 +242,8 @@ export async function listDue(
         category_name: interval.category_name,
         last_bill_date: last.bill_date,
         ...due,
+        lastOdometerKm: last.odometer_km,
+        currentKm,
         cost: opts.includeCost ? last.line_incl : null,
       });
     }

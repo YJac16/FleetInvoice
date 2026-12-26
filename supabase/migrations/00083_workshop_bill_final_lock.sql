@@ -1,3 +1,4 @@
+-- Not applied to any remote database.
 -- 00083: defence-in-depth lock for Final (status 'approved') workshop bills.
 -- The app calls a bill "Final"; the DB value stays 'approved' (00074).
 -- approve_workshop_bill / save_workshop_bill / delete_workshop_bill already

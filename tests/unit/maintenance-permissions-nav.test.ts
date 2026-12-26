@@ -75,7 +75,7 @@ describe("maintenance entitlement wiring", () => {
     expect(FAIL_OPEN_MODULES).not.toContain("maintenance");
     // Step 2 of the refocus widened the exclusion list (NEVER_FAIL_OPEN).
     expect(NEVER_FAIL_OPEN).toContain("maintenance");
-    expect(FAIL_OPEN_MODULES).toEqual(ALL_MODULES.filter((m) => !NEVER_FAIL_OPEN.includes(m)));
+    expect(FAIL_OPEN_MODULES).toEqual([]);
   });
 });
 
@@ -127,6 +127,7 @@ describe("maintenance nav item", () => {
 
   it("does not change visibility of existing fleet items", () => {
     const fuel = MAIN_NAV.find((i) => i.href === "/fuel")!;
-    expect(isNavItemVisible(fuel, { role: "dispatcher", isPlatformOwner: false, entitledModules: FAIL_OPEN_MODULES })).toBe(true);
+    expect(isNavItemVisible(fuel, { role: "dispatcher", isPlatformOwner: false, entitledModules: ["core"] })).toBe(true);
+    expect(isNavItemVisible(fuel, { role: "dispatcher", isPlatformOwner: false, entitledModules: FAIL_OPEN_MODULES })).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import {
 
 type QueryError = { code?: string; message?: string } | null;
 
-/** Table not deployed yet (00089 not applied) — print must keep working. */
+/** Table not deployed yet (00106 not applied) — print must keep working. */
 export function isMissingOverrideTable(error: QueryError): boolean {
   if (!error) return false;
   // Codes only: a permission error must surface, never fall back to org banking.

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { FormDialog } from "@/components/forms/form-dialog";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/ui/busy-button";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { recordManualBoarding } from "@/services/attendance.service";
-import { listEmployees } from "@/services/employees.service";
+import { listPassengerDirectory } from "@/services/employees.service";
 import { listTrips } from "@/services/trips.service";
 import { getErrorMessage } from "@/utils/errors";
 import { formatDateTime } from "@/utils/format";
@@ -58,8 +58,8 @@ export function ManualBoardingDialog({
   });
 
   const employeesQuery = useQuery({
-    queryKey: queryKeys.employees(organisationId),
-    queryFn: () => listEmployees(organisationId),
+    queryKey: ["passenger-directory", organisationId],
+    queryFn: () => listPassengerDirectory(organisationId),
     enabled: open,
   });
 
@@ -132,6 +132,11 @@ export function ManualBoardingDialog({
               ))}
             </SelectContent>
           </Select>
+          {employeesQuery.isError ? (
+            <p className="text-sm text-destructive">
+              Could not load the passenger list. Close and try again.
+            </p>
+          ) : null}
         </div>
         <div className="space-y-2">
           <Label htmlFor="manual-notes">Reason / notes</Label>
@@ -143,14 +148,15 @@ export function ManualBoardingDialog({
             placeholder="QR unreadable, device failure, etc."
           />
         </div>
-        <Button
+        <BusyButton
           type="button"
-          disabled={mutation.isPending}
+          pending={mutation.isPending}
+          pendingLabel="Saving…"
           onClick={() => mutation.mutate()}
           className="w-full"
         >
-          {mutation.isPending ? "Saving…" : "Record boarding"}
-        </Button>
+          Record boarding
+        </BusyButton>
       </div>
     </FormDialog>
   );

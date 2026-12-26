@@ -1,12 +1,15 @@
 "use client";
 
+import { IsoDateInput } from "@/components/shared/sast-date-input";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { VehicleIncidentHistory } from "@/features/vehicles/components/vehicle-incident-history";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
+import { AdminQueryGate } from "@/components/admin/admin-loading";
+import { BusyButton } from "@/components/ui/busy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -165,10 +168,22 @@ export function VehicleDocumentsDialog({
       title={vehicle ? `Documents · ${vehicle.name}` : "Documents"}
       description="Track license disks, insurance, and other vehicle compliance files. Licence disc expiry for alerts is set on the vehicle record."
     >
-      {!vehicle ? null : docsQuery.isLoading ? (
-        <LoadingSkeleton rows={3} />
-      ) : (
+      {!vehicle ? null : (
+        <AdminQueryGate
+          label="Loading documents"
+          isLoading={docsQuery.isLoading}
+          isFetching={docsQuery.isFetching}
+          isError={docsQuery.isError}
+          data={docsQuery.data}
+          error={docsQuery.error}
+          onRetry={() => {
+            void docsQuery.refetch();
+          }}
+          rows={3}
+          size="md"
+        >
         <div className="space-y-6">
+          <VehicleIncidentHistory organisationId={organisationId} vehicleId={vehicle.id} />
           {(docsQuery.data ?? []).length === 0 ? (
             <EmptyState
               title="No documents"
@@ -188,15 +203,12 @@ export function VehicleDocumentsDialog({
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
                         />
-                        <Input
-                          type="date"
-                          value={editExpiresAt}
-                          onChange={(e) => setEditExpiresAt(e.target.value)}
-                        />
+<IsoDateInput label="Expires" value={editExpiresAt} onChange={setEditExpiresAt} />
                         <div className="flex gap-2">
-                          <Button
+                          <BusyButton
                             size="sm"
-                            disabled={updateMutation.isPending}
+                            pending={updateMutation.isPending}
+                            pendingLabel="Saving…"
                             onClick={() =>
                               updateMutation.mutate({
                                 id: doc.id,
@@ -206,7 +218,7 @@ export function VehicleDocumentsDialog({
                             }
                           >
                             Save
-                          </Button>
+                          </BusyButton>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -305,11 +317,7 @@ export function VehicleDocumentsDialog({
               </div>
               <div className="space-y-1.5">
                 <Label>Expires</Label>
-                <Input
-                  type="date"
-                  value={expiresAt}
-                  onChange={(e) => setExpiresAt(e.target.value)}
-                />
+<IsoDateInput label="Expires" value={expiresAt} onChange={setExpiresAt} />
               </div>
               <div className="space-y-1.5">
                 <Label>Notes</Label>
@@ -325,16 +333,18 @@ export function VehicleDocumentsDialog({
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 />
               </div>
-              <Button
+              <BusyButton
                 className="w-full"
-                disabled={createMutation.isPending}
+                pending={createMutation.isPending}
+                pendingLabel="Saving…"
                 onClick={() => createMutation.mutate()}
               >
-                {createMutation.isPending ? "Saving…" : "Add document"}
-              </Button>
+                Add document
+              </BusyButton>
             </div>
           ) : null}
         </div>
+        </AdminQueryGate>
       )}
     </FormDialog>
   );

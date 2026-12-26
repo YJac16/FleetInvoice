@@ -47,7 +47,7 @@ describe("last paid", () => {
   it("formats the label", () => {
     const index = buildLastPaidIndex([line({})]);
     expect(lastPaidText(resolveLastPaid(index, "tyres", "v1"), "exclusive")).toBe(
-      "Last paid R1,000.00 (excl. VAT) on 2026-01-10, Acme"
+      "Last paid R1,000.00 (excl. VAT) on 10/01/2026, Acme"
     );
     expect(lastPaidText(null, "exclusive")).toBe("No past bill");
   });

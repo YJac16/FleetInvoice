@@ -1,5 +1,5 @@
-import { GoOpsLoaderCentered } from "@/components/brand/goops-loader";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
-export default function DispatchLoading() {
-  return <GoOpsLoaderCentered />;
+export default function Loading() {
+  return <PageSkeleton />;
 }

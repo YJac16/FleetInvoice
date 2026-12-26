@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG_FULL = "a0000000-0000-4000-8000-000000000001"; // billing + gps plan
 const ORG_CORE = "b0000000-0000-4000-8000-000000000001"; // core-only plan
-const ORG_NONE = "c0000000-0000-4000-8000-000000000001"; // no subscription -> fail-open
+const ORG_NONE = "c0000000-0000-4000-8000-000000000001"; // no subscription -> fail-closed
 
 type Row = Record<string, unknown>;
 const tables: Record<string, Row[]> = {};
@@ -137,13 +137,24 @@ describe("POST /api/invoices/send (billing)", () => {
 
   it.each([
     ["entitled member", "u-full", ORG_FULL],
-    ["member under fail-open", "u-none", ORG_NONE],
     ["platform owner on a core-only org", "u-owner", ORG_CORE],
   ])("%s passes the guard and reaches the invoice lookup", async (_label, user, org) => {
     sessionUser = user;
     const res = await sendInvoice(org);
     expect(res.status).toBe(404); // fake lookup returns no invoice
     expect(userFrom).toHaveBeenCalledWith("invoices");
+  });
+});
+
+describe("no subscription fails closed", () => {
+  it("403 module_not_entitled on invoices/send and gps/ingest for a member of an org with no plan", async () => {
+    sessionUser = "u-none";
+    const a = await sendInvoice(ORG_NONE);
+    expect(a.status).toBe(403);
+    expect(await a.json()).toEqual({ error: "module_not_entitled" });
+    const b = await ingest(ORG_NONE);
+    expect(b.status).toBe(403);
+    expect(userRpc).not.toHaveBeenCalled();
   });
 });
 
@@ -172,7 +183,6 @@ describe("POST /api/gps/ingest (gps)", () => {
 
   it.each([
     ["entitled member", "u-full", ORG_FULL],
-    ["member under fail-open", "u-none", ORG_NONE],
     ["platform owner on a core-only org", "u-owner", ORG_CORE],
   ])("%s passes the guard and ingests", async (_label, user, org) => {
     sessionUser = user;

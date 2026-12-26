@@ -43,7 +43,7 @@ export function buildDriverInvoicePrintOverride(form: IssuerForm): DriverInvoice
   const supplier = clean({
     name: t(form.supplier_name),
     address_lines: form.supplier_address
-      .split(/[,\n]/)
+      .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean),
     phone: t(form.supplier_phone),
@@ -68,7 +68,7 @@ export function overrideToIssuerForm(override: DriverInvoicePrintOverride | null
   if (!override) return { ...EMPTY_ISSUER_FORM };
   return {
     supplier_name: override.supplier?.name ?? "",
-    supplier_address: (override.supplier?.address_lines ?? []).join(", "),
+    supplier_address: (override.supplier?.address_lines ?? []).join("\n"),
     supplier_phone: override.supplier?.phone ?? "",
     supplier_email: override.supplier?.email ?? "",
     contact_name: override.contact?.name ?? "",
@@ -80,4 +80,24 @@ export function overrideToIssuerForm(override: DriverInvoicePrintOverride | null
     branch_code: override.banking?.branch_code ?? "",
     account_type: override.banking?.account_type ?? "",
   };
+}
+
+/**
+ * Banking is all-or-nothing on the identity fields: when any banking field is
+ * filled, account name and account number are both required (mirrors the RPC).
+ * Returns an error message, or null when the form is valid.
+ */
+export function validateIssuerForm(form: IssuerForm): string | null {
+  const anyBanking = [
+    form.bank,
+    form.account_name,
+    form.account_number,
+    form.branch_code,
+    form.account_type,
+  ].some((v) => v.trim() !== "");
+  if (!anyBanking) return null;
+  if (!form.account_name.trim() || !form.account_number.trim()) {
+    return "Account name and account number are required when banking details are set.";
+  }
+  return null;
 }

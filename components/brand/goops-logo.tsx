@@ -32,7 +32,7 @@ export function GoOpsLogo({
   const symbolSize = symbolSizes[size];
   const opsClass =
     variant === "on-dark"
-      ? "font-sans font-bold text-white"
+      ? "font-sans font-bold text-[var(--rail-logo-fg)]"
       : variant === "sidebar"
         ? "font-sans font-bold text-sidebar-foreground"
         : "font-sans font-bold text-foreground";

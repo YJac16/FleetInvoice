@@ -98,6 +98,8 @@ export function DriverFuelPage() {
         litres: parsePositiveNumber(values.litres, "Litres"),
         companyId: vehicle?.company_id ?? null,
         fuelType: values.fuel_type,
+        // Slip upload UI is phase B (on hold); the DB requires a slip (00107).
+        slipPhotoPath: null,
         stationName: emptyToNull(values.station_name),
         notes: emptyToNull(values.notes),
       });
@@ -182,9 +184,8 @@ export function DriverFuelPage() {
         <CardHeader>
           <CardTitle>New fill-up</CardTitle>
           <CardDescription>
-            The office prices each fill-up from the official fuel rate; you
-            only record litres and odometer. Company is taken from the vehicle
-            when set.
+            Just record litres and odometer; the office handles the rest.
+            Company is taken from the vehicle when set.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -219,7 +220,7 @@ export function DriverFuelPage() {
             <TextField
               control={form.control}
               name="station_name"
-              label="Station (optional)"
+              label="Station / receipt (optional)"
             />
             <TextAreaField control={form.control} name="notes" label="Notes" />
             <Button type="submit" className="w-full" disabled={mutation.isPending}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { DriverIncidentsLink } from "@/features/incidents/components/driver-incidents-link";
 import {
   keepPreviousData,
   useMutation,
@@ -32,6 +33,9 @@ import {
   canStartStaffTrip,
   staffTripActionLabel,
 } from "@/features/driver-portal/lib/staff-transitions";
+import { DriverWeekSummaryCard } from "@/features/dashboard/components/extra-cards";
+import { useDashboardLayout } from "@/features/dashboard/hooks/use-dashboard-layout";
+import { cardsToRender } from "@/features/dashboard/lib/card-catalogue";
 import { DriverComplianceBanner } from "@/features/driver-portal/components/driver-documents-page";
 import { StaffTripStatusTimeline } from "@/features/trips/components/staff-trip-status-timeline";
 import {
@@ -56,6 +60,8 @@ import { cn } from "@/lib/utils";
 export function DriverTodayPage() {
   const { can } = useOrg();
   const organisationId = useActiveOrgId();
+  const { role: layoutRole, layout } = useDashboardLayout();
+  const driverCards = cardsToRender(layoutRole, layout);
   const queryClient = useQueryClient();
   const canSelf = can("trips:self");
   const sastDayKey = useSastDayKey();
@@ -196,9 +202,10 @@ export function DriverTodayPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
+      <DriverIncidentsLink />
       <div className="flex min-w-0 items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="font-sans font-semibold text-2xl font-semibold tracking-tight text-foreground">
             Today
           </h1>
           {showTripsSkeleton ? (
@@ -209,7 +216,14 @@ export function DriverTodayPage() {
         </div>
       </div>
 
-      <DriverComplianceBanner />
+      {/* Cards follow the driver's saved order (00119), else the app default. Driver cards never show money. */}
+      {driverCards.map((id) =>
+        id === "driver_docs_attention" ? (
+          <DriverComplianceBanner key={id} />
+        ) : id === "driver_week_summary" && organisationId ? (
+          <DriverWeekSummaryCard key={id} organisationId={organisationId} />
+        ) : null
+      )}
 
       <div className="relative pl-4">
         <div className="absolute bottom-0 left-[5px] top-0 w-px bg-border" />
@@ -296,16 +310,13 @@ export function DriverTodayPage() {
             <p className="text-sm font-medium text-foreground">
               No trips assigned
             </p>
-            <p className="text-xs text-muted-foreground">
-              Not driving today? Tap below.
-            </p>
             <Button
               variant="outline"
               size="sm"
               disabled={noTripMutation.isPending}
               onClick={() => noTripMutation.mutate()}
             >
-              {noTripMutation.isPending ? "Saving…" : "No trip today"}
+              {noTripMutation.isPending ? "Saving…" : "Not driving today"}
             </Button>
           </div>
         ) : null}

@@ -55,7 +55,7 @@ export function DispatchMap({ markers, className }: DispatchMapProps) {
           "flex h-[360px] items-center justify-center rounded-md border bg-muted/40 text-sm text-muted-foreground"
         }
       >
-        Set NEXT_PUBLIC_MAPBOX_TOKEN to show the live map.
+        Map not available
       </div>
     );
   }

@@ -100,6 +100,16 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/supabase/admin", () => ({
   createServiceClient: vi.fn(() => (serviceAvailable ? { from: (t: string) => query(t) } : null)),
 }));
+// The GoOps v2 hide package (lib/hidden-routes.ts) runs before these module
+// guards and is covered by tests/unit/hidden-routes.test.ts. Here it is turned
+// off so the module guards behind it (what a rollback of the hide config
+// restores) stay tested.
+vi.mock("@/lib/hidden-routes", () => ({
+  HIDDEN_ROUTES: [],
+  HIDDEN_REPORT_KINDS: [],
+  HIDDEN_MODULE_JOBS_ENABLED: true,
+  isHiddenRoute: () => false,
+}));
 vi.mock("@/components/layout/company-shell", () => ({ CompanyShell: () => null }));
 vi.mock("@/components/layout/employee-shell", () => ({ EmployeeShell: () => null }));
 
@@ -210,9 +220,33 @@ describe("explicit expectations", () => {
   const layout = (route: string) => LAYOUTS.find((l) => l.route === route)!;
   const render = async (route: string) => (await layout(route).load()).default({ children: "page" });
 
-  it("/employees is hidden: always 404s, whatever the org's plan", async () => {
+  it("/employees role x plan matrix: admin and manager on every plan, nobody else", async () => {
     const { default: EmployeesLayout } = await import("@/app/(dashboard)/employees/layout");
-    expect(() => EmployeesLayout()).toThrow("NEXT_NOT_FOUND");
+    // starter ~ core-only plan, growth ~ passengers/attendance plan, scale ~ full plan, none ~ no subscription
+    for (const org of [ORG.core, ORG.pass, ORG.att, ORG.full, ORG.none]) {
+      for (const role of ["organisation_admin", "manager"]) {
+        tables.organisation_members!.push({
+          organisation_id: org, user_id: `u-${role}-${org}`, role, status: "active",
+        });
+        signIn(`u-${role}-${org}`, org);
+        await expect(EmployeesLayout({ children: "page" })).resolves.toBeTruthy();
+      }
+      for (const role of ["dispatcher", "supervisor", "driver"]) {
+        tables.organisation_members!.push({
+          organisation_id: org, user_id: `u-${role}-${org}`, role, status: "active",
+        });
+        signIn(`u-${role}-${org}`, org);
+        await expect(EmployeesLayout({ children: "page" })).rejects.toThrow("NEXT_NOT_FOUND");
+      }
+    }
+  });
+
+  it("/employees: platform owner passes, signed-out goes to /login", async () => {
+    const { default: EmployeesLayout } = await import("@/app/(dashboard)/employees/layout");
+    signIn("u-owner", ORG.core);
+    await expect(EmployeesLayout({ children: "page" })).resolves.toBeTruthy();
+    signIn(null, null);
+    await expect(EmployeesLayout({ children: "page" })).rejects.toThrow("NEXT_REDIRECT:/login");
   });
 
   it.each(["/company/*", "/employee/*"])("%s never fails open", async (route) => {
@@ -221,10 +255,10 @@ describe("explicit expectations", () => {
   });
 
   it.each(["/invoices", "/payroll", "/attendance", "/reports", "/dispatch"])(
-    "%s is open under fail-open",
+    "%s is closed with no subscription (fail closed)",
     async (route) => {
       signIn("u-admin-none", ORG.none);
-      await expect(render(route)).resolves.toBeTruthy();
+      await expect(render(route)).rejects.toThrow(NO_ACCESS);
     }
   );
 

@@ -7,7 +7,7 @@
 --      invoices) or an explicit override.
 --      save_driver_capture / save_vehicle_capture persist and validate it.
 --   2. updated_by on trips, drivers, vehicles, invoices, rate_cards,
---      route_prices, workshop_bills, stamped by set_audit_user():
+--      route_prices, stamped by set_audit_user():
 --        INSERT: created_by (generated_by on invoices) := coalesce(given, auth.uid())
 --                updated_by := coalesce(auth.uid(), given, created_by)
 --        UPDATE: updated_by := coalesce(auth.uid(), given)
@@ -21,8 +21,14 @@
 --
 -- No price columns are touched; trips.updated_by gets its own column GRANT
 -- (00079 dropped the table-level trips SELECT grant).
+-- Release split (GoOps v2): every workshop_bills statement moved to
+-- supabase/migrations/00088b_workshop_bills_audit.sql, so this file
+-- applies on a DB WITHOUT the workshop_bills table (live).
+-- Not applied to any remote database (Engineering applies after review).
 -- Rollback: supabase/rollback-00088.sql
 -- =============================================================================
+
+begin;
 
 -- ---------------------------------------------------------------------------
 -- 1. owner_tag
@@ -70,8 +76,6 @@ alter table public.rate_cards
   add column if not exists updated_by uuid references auth.users (id) on delete set null;
 alter table public.route_prices
   add column if not exists updated_by uuid references auth.users (id) on delete set null;
-alter table public.workshop_bills
-  add column if not exists updated_by uuid references auth.users (id) on delete set null;
 
 create index if not exists trips_updated_by_idx on public.trips (updated_by);
 create index if not exists drivers_updated_by_idx on public.drivers (updated_by);
@@ -79,7 +83,6 @@ create index if not exists vehicles_updated_by_idx on public.vehicles (updated_b
 create index if not exists invoices_updated_by_idx on public.invoices (updated_by);
 create index if not exists rate_cards_updated_by_idx on public.rate_cards (updated_by);
 create index if not exists route_prices_updated_by_idx on public.route_prices (updated_by);
-create index if not exists workshop_bills_updated_by_idx on public.workshop_bills (updated_by);
 
 -- 00079 dropped table-level SELECT on trips; new columns need their own grant.
 grant select (updated_by) on table public.trips to authenticated;
@@ -141,11 +144,6 @@ create trigger rate_cards_set_audit_user
 drop trigger if exists route_prices_set_audit_user on public.route_prices;
 create trigger route_prices_set_audit_user
   before insert or update on public.route_prices
-  for each row execute function public.set_audit_user();
-
-drop trigger if exists workshop_bills_set_audit_user on public.workshop_bills;
-create trigger workshop_bills_set_audit_user
-  before insert or update on public.workshop_bills
   for each row execute function public.set_audit_user();
 
 -- ---------------------------------------------------------------------------
@@ -373,3 +371,5 @@ $$;
 
 revoke all on function public.list_org_actor_names(uuid) from public, anon;
 grant execute on function public.list_org_actor_names(uuid) to authenticated;
+
+commit;

@@ -2,18 +2,16 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { z } from "zod";
 
+import { AdminQueryGate } from "@/components/admin/admin-loading";
+import { BusyButton } from "@/components/ui/busy-button";
 import { useOrg } from "@/components/layout/org-context";
 import { EmptyState } from "@/components/shared/empty-state";
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { PageHeader } from "@/components/shared/page-header";
 import { TextField } from "@/components/forms/form-fields";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -21,78 +19,46 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
+import { ProfilePage } from "@/features/profile/components/profile-page";
+import { cn } from "@/lib/utils";
 import {
   organisationSchema,
   type OrganisationValues,
 } from "@/features/organisations/schemas/organisation";
-import {
-  invoicePrintSettingsFromOrganisation,
-  invoicePrintSettingsToOrganisationSettings,
-} from "@/features/settings/lib/invoice-print-settings-form";
+import { canReadInvoiceBanking } from "@/features/settings/lib/org-settings-merge";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
 import {
-  getOrganisation,
-  updateOrganisation,
+  getOrganisationWithBanking,
+  updateOrgProfile,
 } from "@/services/organisations.service";
-import {
-  removeOrganisationLogo,
-  uploadOrganisationLogo,
-} from "@/services/org-logo.service";
-import { InvoicePrintPreview } from "@/features/settings/components/invoice-print-preview";
-import { PrintsAsCard } from "@/features/settings/components/prints-as-card";
+import { DashboardRoleDefaults } from "@/features/dashboard/components/dashboard-role-defaults";
+import { NotificationPreferences } from "@/features/notifications/components/notification-preferences";
+import { InvoicesSection } from "@/features/settings/components/invoices-section";
+import { CompanyProfileCard, CurrentPlanCard, DriversCompletenessCard, VehiclesCompletenessCard } from "@/features/settings/components/org-profile-extras";
+import { CustomFieldsCard, RequiredDocsCard } from "@/features/settings/components/drivers-vehicles-extras";
+import { TripRulesCard, WorkshopsCard } from "@/features/settings/components/trips-maintenance-extras";
+import { InsightsBrandingCard } from "@/features/settings/components/insights-branding-extras";
+import { PricingExtrasCard } from "@/features/settings/components/pricing-extras";
+import { RoleModulesCard } from "@/features/settings/components/role-modules-card";
+import { RemindersCard, ServiceIntervalsCard } from "@/features/settings/components/reminders-maintenance";
+import { UsersPage } from "@/features/users/components/users-page";
+import { CollapsibleCard } from "@/features/settings/components/org-profile-extras";
 import { ServiceLocationsSettings } from "@/features/settings/components/service-locations-settings";
 import { getErrorMessage } from "@/utils/errors";
 import { queryKeys } from "@/utils/query";
 
-const invoicePrintFormSchema = z.object({
-  supplier_name: z.string(),
-  supplier_address: z.string(),
-  supplier_phone: z.string(),
-  supplier_email: z.string(),
-  bank: z.string(),
-  account_name: z.string(),
-  account_number: z.string(),
-  branch_code: z.string(),
-  account_type: z.string(),
-  contact_name: z.string(),
-  contact_phone: z.string(),
-  contact_email: z.string(),
-  vehicle_reg: z.string(),
-  driver_label: z.string(),
-});
-
-type InvoicePrintFormValues = z.infer<typeof invoicePrintFormSchema>;
-
-const EMPTY_INVOICE_PRINT: InvoicePrintFormValues = {
-  supplier_name: "",
-  supplier_address: "",
-  supplier_phone: "",
-  supplier_email: "",
-  bank: "",
-  account_name: "",
-  account_number: "",
-  branch_code: "",
-  account_type: "",
-  contact_name: "",
-  contact_phone: "",
-  contact_email: "",
-  vehicle_reg: "",
-  driver_label: "",
-};
-
-export function SettingsPage() {
-  const { can } = useOrg();
+function OrganisationSettings() {
+  const { activeRole, isPlatformOwner, canModule } = useOrg();
   const organisationId = useActiveOrgId();
-  const canManage = can("settings:manage");
+  const bankingAllowed = canReadInvoiceBanking(activeRole, isPlatformOwner);
+  const isOrgAdmin = activeRole === "organisation_admin" || isPlatformOwner;
   const queryClient = useQueryClient();
-  const logoInputRef = useRef<HTMLInputElement>(null);
 
   const orgQuery = useQuery({
     queryKey: organisationId
       ? queryKeys.organisation(organisationId)
       : ["organisations", "none"],
-    queryFn: () => getOrganisation(organisationId!),
+    queryFn: () => getOrganisationWithBanking(organisationId!, bankingAllowed),
     enabled: Boolean(organisationId),
   });
 
@@ -101,30 +67,18 @@ export function SettingsPage() {
     defaultValues: { name: "", slug: "" },
   });
 
-  const invoiceForm = useForm<InvoicePrintFormValues>({
-    resolver: zodResolver(invoicePrintFormSchema),
-    defaultValues: EMPTY_INVOICE_PRINT,
-  });
-
   useEffect(() => {
     if (!orgQuery.data) return;
     form.reset({
       name: orgQuery.data.name,
       slug: orgQuery.data.slug,
     });
-    invoiceForm.reset(
-      invoicePrintSettingsFromOrganisation(orgQuery.data)
-    );
-  }, [orgQuery.data, form, invoiceForm]);
-
-  const previewValues = invoiceForm.watch();
+  }, [orgQuery.data, form]);
 
   const updateMutation = useMutation({
+    // Safe path (00118): organisation_admin may save the name; the slug is not editable here.
     mutationFn: (values: OrganisationValues) =>
-      updateOrganisation(organisationId!, {
-        name: values.name.trim(),
-        slug: values.slug?.trim() || undefined,
-      }),
+      updateOrgProfile(organisationId!, values.name.trim()),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: queryKeys.organisation(organisationId!),
@@ -135,54 +89,9 @@ export function SettingsPage() {
     onError: (error) => toast.error(getErrorMessage(error)),
   });
 
-  const invoiceSettingsMutation = useMutation({
-    mutationFn: async (values: InvoicePrintFormValues) => {
-      const org = orgQuery.data;
-      if (!org) throw new Error("Organisation not loaded");
-      const settings = invoicePrintSettingsToOrganisationSettings(
-        values,
-        org.settings ?? {}
-      );
-      return updateOrganisation(organisationId!, { settings });
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.organisation(organisationId!),
-      });
-      toast.success("Invoice print settings saved");
-    },
-    onError: (error) => toast.error(getErrorMessage(error)),
-  });
-
-  const logoUploadMutation = useMutation({
-    mutationFn: (file: File) => uploadOrganisationLogo(organisationId!, file),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.organisation(organisationId!),
-      });
-      toast.success("Company logo updated");
-    },
-    onError: (error) => toast.error(getErrorMessage(error)),
-  });
-
-  const logoRemoveMutation = useMutation({
-    mutationFn: () => removeOrganisationLogo(organisationId!),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.organisation(organisationId!),
-      });
-      toast.success("Company logo removed");
-    },
-    onError: (error) => toast.error(getErrorMessage(error)),
-  });
-
   if (!organisationId) {
     return (
       <div>
-        <PageHeader
-          title="Settings"
-          description="Organisation settings and preferences."
-        />
         <EmptyState
           title="Select an organisation"
           description="Choose an organisation from the switcher to edit settings."
@@ -191,36 +100,26 @@ export function SettingsPage() {
     );
   }
 
-  if (!canManage) {
-    return (
-      <div>
-        <PageHeader title="Settings" />
-        <EmptyState
-          title="Access denied"
-          description="You do not have permission to manage organisation settings."
-        />
-      </div>
-    );
-  }
-
-  const logoUrl = orgQuery.data?.logo_url;
-
   return (
     <div className="space-y-8">
-      <PageHeader
-        title="Settings"
-        description="Organisation profile, invoice letterhead, and banking details for print."
-      />
-
-      {orgQuery.isLoading ? (
-        <LoadingSkeleton rows={6} />
-      ) : (
+      <AdminQueryGate
+        label="Loading settings"
+        isLoading={orgQuery.isLoading}
+        isFetching={orgQuery.isFetching}
+        isError={orgQuery.isError}
+        data={orgQuery.data}
+        error={orgQuery.error}
+        onRetry={() => {
+          void orgQuery.refetch();
+        }}
+        rows={6}
+      >
         <>
           <Card className="max-w-2xl">
             <CardHeader>
               <CardTitle>Organisation</CardTitle>
               <CardDescription>
-                Name and slug for the active organisation.
+                Name of the active organisation.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -235,226 +134,129 @@ export function SettingsPage() {
                   name="name"
                   label="Organisation name"
                 />
-                <TextField control={form.control} name="slug" label="Slug" />
-                <Button type="submit" disabled={updateMutation.isPending}>
-                  {updateMutation.isPending ? "Saving…" : "Save organisation"}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-
-          <Card className="max-w-2xl">
-            <CardHeader>
-              <CardTitle>Company logo</CardTitle>
-              <CardDescription>
-                Shown on invoice print when uploaded. Without a logo, invoices
-                use a text-only supplier header.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex flex-wrap items-start gap-4">
-                {logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={logoUrl}
-                    alt="Company logo"
-                    className="h-14 w-auto max-w-[200px] rounded border object-contain p-2"
-                  />
-                ) : (
-                  <div className="flex h-14 min-w-[120px] items-center justify-center rounded border border-dashed px-4 text-sm text-muted-foreground">
-                    No logo
-                  </div>
-                )}
-                <div className="space-y-2">
-                  <Label htmlFor="org-logo-upload">Upload logo</Label>
-                  <input
-                    id="org-logo-upload"
-                    ref={logoInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) logoUploadMutation.mutate(file);
-                      e.target.value = "";
-                    }}
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={logoUploadMutation.isPending}
-                      onClick={() => logoInputRef.current?.click()}
-                    >
-                      {logoUploadMutation.isPending
-                        ? "Uploading…"
-                        : logoUrl
-                          ? "Replace logo"
-                          : "Upload logo"}
-                    </Button>
-                    {logoUrl ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={logoRemoveMutation.isPending}
-                        onClick={() => logoRemoveMutation.mutate()}
-                      >
-                        Remove
-                      </Button>
-                    ) : null}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    PNG or JPG, max 2 MB. Stored per organisation.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,42rem)_minmax(0,1fr)] lg:items-start">
-          <Card className="max-w-2xl">
-            <CardHeader>
-              <CardTitle>Invoice print</CardTitle>
-              <CardDescription>
-                Supplier header, banking footer, and default REG NO / DRIVER
-                labels for printed invoices.{" "}
-                <Link href="/invoices" className="underline">
-                  View invoices
-                </Link>
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form
-                className="space-y-6"
-                onSubmit={invoiceForm.handleSubmit((values) =>
-                  invoiceSettingsMutation.mutate(values)
-                )}
-              >
-                <div className="space-y-4">
-                  <p className="text-sm font-medium">Supplier header</p>
-                  <TextField
-                    control={invoiceForm.control}
-                    name="supplier_name"
-                    label="Supplier name"
-                  />
-                  <TextField
-                    control={invoiceForm.control}
-                    name="supplier_address"
-                    label="Address"
-                    placeholder="One line per row"
-                  />
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField
-                      control={invoiceForm.control}
-                      name="supplier_phone"
-                      label="Phone"
-                    />
-                    <TextField
-                      control={invoiceForm.control}
-                      name="supplier_email"
-                      label="Email"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <p className="text-sm font-medium">Banking footer</p>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField
-                      control={invoiceForm.control}
-                      name="bank"
-                      label="Bank"
-                    />
-                    <TextField
-                      control={invoiceForm.control}
-                      name="account_type"
-                      label="Account type"
-                    />
-                    <TextField
-                      control={invoiceForm.control}
-                      name="account_name"
-                      label="Account name"
-                    />
-                    <TextField
-                      control={invoiceForm.control}
-                      name="account_number"
-                      label="Account number"
-                    />
-                    <TextField
-                      control={invoiceForm.control}
-                      name="branch_code"
-                      label="Branch code"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <p className="text-sm font-medium">Contact footer</p>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField
-                      control={invoiceForm.control}
-                      name="contact_name"
-                      label="Contact name"
-                    />
-                    <TextField
-                      control={invoiceForm.control}
-                      name="contact_phone"
-                      label="Contact phone"
-                    />
-                    <TextField
-                      control={invoiceForm.control}
-                      name="contact_email"
-                      label="Contact email"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <p className="text-sm font-medium">Print defaults</p>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField
-                      control={invoiceForm.control}
-                      name="vehicle_reg"
-                      label="REG NO default"
-                      placeholder="e.g. GR 11 WP"
-                    />
-                    <TextField
-                      control={invoiceForm.control}
-                      name="driver_label"
-                      label="DRIVER default"
-                      placeholder="e.g. YASEEN"
-                    />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Trip invoices override these from assignments when not set.
-                  </p>
-                </div>
-
-                <Button
+                <BusyButton
                   type="submit"
-                  disabled={invoiceSettingsMutation.isPending}
+                  pending={updateMutation.isPending}
+                  pendingLabel="Saving…"
                 >
-                  {invoiceSettingsMutation.isPending
-                    ? "Saving…"
-                    : "Save invoice print settings"}
-                </Button>
+                  Save organisation
+                </BusyButton>
               </form>
             </CardContent>
           </Card>
-          <InvoicePrintPreview
-            values={previewValues}
-            logoUrl={logoUrl}
-            organisationName={orgQuery.data?.name ?? ""}
-          />
+
+          <CompanyProfileCard organisationId={organisationId} slug={orgQuery.data?.slug} />
+
+          {orgQuery.data ? (
+            <InvoicesSection organisation={orgQuery.data} organisationId={organisationId} canEdit={isOrgAdmin} />
+          ) : null}
+
+          <div className="space-y-6">
+          {isOrgAdmin ? (
+            <Card className="max-w-2xl">
+              <CardHeader>
+                <CardTitle className="font-sans">Notification defaults</CardTitle>
+                <CardDescription>
+                  Defaults for everyone in the organisation. People can override these on their profile.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <NotificationPreferences mode="org" />
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {isOrgAdmin ? (
+            <Card className="max-w-2xl">
+              <CardHeader>
+                <CardTitle className="font-sans">Dashboard defaults</CardTitle>
+                <CardDescription>
+                  Choose which cards each role sees first. People can still customise their own dashboard.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <DashboardRoleDefaults />
+              </CardContent>
+            </Card>
+          ) : null}
           </div>
 
-          {orgQuery.data ? <PrintsAsCard organisation={orgQuery.data} /> : null}
-
           <ServiceLocationsSettings organisationId={organisationId} />
+
+          <CollapsibleCard id="users" wide title="Users" summary="Invite people, change roles, suspend or re-send access.">
+            <UsersPage embedded />
+          </CollapsibleCard>
+          <RoleModulesCard organisationId={organisationId} />
+          <RemindersCard organisationId={organisationId} />
+          {isPlatformOwner || canModule("maintenance") ? <ServiceIntervalsCard organisationId={organisationId} /> : null}
+          <CurrentPlanCard organisationId={organisationId} />
+          <DriversCompletenessCard organisationId={organisationId} />
+          <VehiclesCompletenessCard organisationId={organisationId} />
+          <RequiredDocsCard organisationId={organisationId} />
+          <CustomFieldsCard organisationId={organisationId} />
+          <TripRulesCard organisationId={organisationId} />
+          <InsightsBrandingCard organisationId={organisationId} />
+          <PricingExtrasCard organisationId={organisationId} />
+          {isPlatformOwner || canModule("maintenance") ? <WorkshopsCard organisationId={organisationId} /> : null}
         </>
-      )}
+      </AdminQueryGate>
+    </div>
+  );
+}
+
+type SettingsTab = "organisation" | "account";
+
+/** Settings shell: Organisation (settings:manage only) and My account (every dashboard role). */
+export function SettingsPage() {
+  const { can } = useOrg();
+  const canManage = can("settings:manage");
+  const [picked, setPicked] = useState<SettingsTab | null>(null);
+  const tab: SettingsTab = canManage ? (picked ?? "organisation") : "account";
+  const tabs: { id: SettingsTab; label: string }[] = [
+    ...(canManage ? [{ id: "organisation" as const, label: "Organisation" }] : []),
+    { id: "account", label: "My account" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Settings"
+        description={
+          tab === "organisation"
+            ? "Organisation profile, invoice letterhead, and banking details for print."
+            : "Your personal details and sign-in."
+        }
+      />
+      {tabs.length > 1 ? (
+        <div role="tablist" aria-label="Settings sections" className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`settings-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls={`settings-panel-${t.id}`}
+              onClick={() => setPicked(t.id)}
+              className={cn(
+                "min-h-11 rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                tab === t.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {/* Every form card in both tabs is capped at max-w-2xl (wide table cards use their own max-w-5xl). */}
+      <div
+        role="tabpanel"
+        id={`settings-panel-${tab}`}
+        aria-labelledby={`settings-tab-${tab}`}
+        className="[&_[data-slot=card]]:max-w-2xl"
+      >
+        {tab === "organisation" ? <OrganisationSettings /> : <ProfilePage variant="ops" embedded />}
+      </div>
     </div>
   );
 }

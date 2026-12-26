@@ -18,7 +18,6 @@ vi.mock("@/hooks/use-entity-options", () => ({ useEntityOptions: () => ({ compan
 vi.mock("@/services/vehicles.service", () => ({ listVehicles: vi.fn(async () => []) }));
 vi.mock("@/services/trip-assignments.service", () => ({ listMyDriverTrips: vi.fn(async () => []) }));
 vi.mock("@/services/fuel-fillups.service", () => ({ listFuelFillups: vi.fn(async () => []), logFuelFillup: vi.fn() }));
-vi.mock("@/services/fuel-prices.service", () => ({ listFuelPrices: vi.fn(async () => []) }));
 
 import { DriverFuelPage } from "@/features/fuel/components/driver-fuel-page";
 import { LogFuelForm, fuelSavedMessage } from "@/features/fuel/components/fuel-fillups-page";
@@ -80,7 +79,7 @@ describe("driver fuel UI has no unit price", () => {
 
   it("after save: finance sees locked amount or Needs price; others see neither", () => {
     const base = { currency: "ZAR" } as FuelFillup;
-    expect(fuelSavedMessage({ ...base, price_status: "priced", total_amount: 244.44 }, true)).toMatch(/locked at ZAR 244\.44/);
+    expect(fuelSavedMessage({ ...base, price_status: "priced", total_amount: 244.44 }, true)).toMatch(/locked at R244\.44/);
     expect(fuelSavedMessage({ ...base, price_status: "needs_price", total_amount: null }, true)).toMatch(/Needs price/);
     expect(fuelSavedMessage({ ...base, price_status: "priced", total_amount: 244.44 }, false)).toBe("Fuel fill-up logged");
   });

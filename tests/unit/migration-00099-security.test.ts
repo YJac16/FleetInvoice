@@ -99,4 +99,29 @@ describe("migration 00099 security controls", () => {
     expect(rollback).toContain("create policy invoices_update on public.invoices");
     expect(rollback).toContain("organisation_id in (select public.user_organisation_ids())");
   });
+
+  it("migration is wrapped in begin/commit and keeps invoker functions", () => {
+    expect(sql).toMatch(/^begin;$/m);
+    expect(sql).toMatch(/^commit;\s*$/m);
+    expect(code(sql)).not.toContain("demo");
+    expect(code(sql)).not.toMatch(/security definer/i);
+    expect((code(sql).match(/set search_path = public/g) ?? []).length).toBe(2);
+    expect(code(sql)).not.toMatch(/create policy profiles_update/i);
+  });
+
+  it("rollback restores the live (Appendix A) policy expressions and is idempotent", () => {
+    const r = code(rollback).replace(/\s+/g, " ");
+    expect(r).toContain("drop trigger if exists organisation_members_reject_platform_owner");
+    expect(r).toContain("drop trigger if exists invitations_reject_platform_owner");
+    expect(r).toContain("revoke update (full_name, phone, avatar_url) on table public.profiles from authenticated");
+    expect(r).toContain(
+      "create policy invoices_update on public.invoices for update using ( public.is_platform_owner() or public.has_org_role_names( organisation_id, array['organisation_admin', 'manager'] ) ) with check ( public.is_platform_owner() or public.has_org_role_names( organisation_id, array['organisation_admin', 'manager'] ) )"
+    );
+    expect(r).toContain(
+      "create policy subscriptions_select on public.subscriptions for select using ( public.is_platform_owner() or organisation_id in (select public.user_organisation_ids()) )"
+    );
+    expect(r).toContain("drop policy if exists invoices_update on public.invoices");
+    expect(r).toContain("drop policy if exists subscriptions_select on public.subscriptions");
+    expect(code(rollback)).not.toMatch(/profiles_update/);
+  });
 });

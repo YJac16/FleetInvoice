@@ -17,6 +17,18 @@ import {
   buildInvoicePdfFilename,
   invoicePdfDocumentTitle,
 } from "@/features/invoices/lib/invoice-pdf-filename";
+import { toast } from "sonner";
+
+import {
+  fetchInvoicePdfFile,
+  InvoicePdfFallbackError,
+} from "@/features/invoices/lib/fetch-invoice-pdf";
+import {
+  formatVatRate,
+  invoiceTaxSplit,
+  printedInvoiceNumber,
+  type InvoiceTaxSplit,
+} from "@/features/invoices/lib/invoice-tax";
 import { buildInvoicePrintRows } from "@/features/invoices/lib/invoice-print-rows";
 import {
   resolveDriverLabel,
@@ -90,19 +102,51 @@ export function InvoicePrintBankingBlock({
   );
 }
 
-/** Contact footer (screen only). Shared with the Settings preview. */
+/** Contact footer: details are screen only, the Thank You line also prints. Shared with the Settings preview. */
 export function InvoicePrintContactBlock({
   contact,
 }: {
   contact: InvoicePrintSettings["contact"];
 }) {
   return (
-    <div className="space-y-0.5 leading-snug print:hidden">
-      {contact?.name ? <p className="font-medium">{contact.name}</p> : null}
-      {contact?.phone ? <p>{contact.phone}</p> : null}
-      {contact?.email ? <p>{contact.email}</p> : null}
+    <div className="space-y-0.5 leading-snug">
+      <div className="space-y-0.5 print:hidden">
+        {contact?.name ? <p className="font-medium">{contact.name}</p> : null}
+        {contact?.phone ? <p>{contact.phone}</p> : null}
+        {contact?.email ? <p>{contact.email}</p> : null}
+      </div>
       <p className="pt-2">Thank You</p>
     </div>
+  );
+}
+
+/**
+ * Fallback when the PDF service fails. window.print() runs synchronously in
+ * the click (Safari only honours it as a user gesture), after the toaster is
+ * hidden instantly so no fading toast can be captured on the printout.
+ */
+export function showPrintFallbackToast(): void {
+  const id = toast.message(
+    "PDF service unavailable. Use your browser's print dialog instead.",
+    {
+      duration: 15_000,
+      action: {
+        label: "Print",
+        onClick: () => {
+          const toaster = document.querySelector<HTMLElement>(
+            "[data-sonner-toaster]"
+          );
+          const previous = toaster?.style.display ?? "";
+          if (toaster) toaster.style.display = "none";
+          toast.dismiss(id);
+          try {
+            window.print();
+          } finally {
+            if (toaster) toaster.style.display = previous;
+          }
+        },
+      },
+    }
   );
 }
 
@@ -113,10 +157,12 @@ export function InvoicePrintView({
   lines,
   printSettings,
   backHref,
+  portal = "ops",
   autoPrint = false,
   emailDeliveryConfigured = false,
   canSendEmail = false,
   omitDriverAndVehicle = false,
+  tax,
 }: {
   organisation: Pick<Organisation, "id" | "name" | "logo_url" | "settings">;
   company: Company | null;
@@ -124,10 +170,18 @@ export function InvoicePrintView({
   lines: InvoiceLineWithTrip[];
   printSettings: InvoicePrintSettings;
   backHref: string;
+  /** Which portal renders this page. The PDF route only serves "ops". */
+  portal?: "ops" | "company";
   autoPrint?: boolean;
   emailDeliveryConfigured?: boolean;
   canSendEmail?: boolean;
   omitDriverAndVehicle?: boolean;
+  /**
+   * Supplier VAT number (org_settings.company_vat_number) for a tax invoice, and a
+   * draft-only preview rate from the current setting. The split itself comes only
+   * from the invoice's issue snapshot.
+   */
+  tax?: { supplierVatNumber?: string | null; draftPreview?: InvoiceTaxSplit | null };
 }) {
   const tripEmbeds = useMemo(
     () =>
@@ -191,6 +245,11 @@ export function InvoicePrintView({
     invoice.period_start,
     invoice.period_end
   );
+  const taxSplit = invoiceTaxSplit(invoice);
+  const draftSplit = !taxSplit && invoice.status === "draft" ? tax?.draftPreview ?? null : null;
+  const shownSplit = taxSplit ?? draftSplit;
+  const invoiceNumber = printedInvoiceNumber(invoice);
+  const supplierVatNumber = tax?.supplierVatNumber?.trim();
   const companyName = company?.name ?? invoice.companies?.name ?? "—";
   const companyAddress = company?.address?.trim();
   const companyPhone = company?.contact_phone?.trim();
@@ -198,6 +257,22 @@ export function InvoicePrintView({
   return (
     <div className="invoice-print-root invoice-print-flow mx-auto max-w-3xl px-4 py-6 print:max-w-none print:p-0">
       <InvoiceDeliveryPanel
+        onDownloadPdf={async () => {
+          // The company portal print page is not served by the PDF route
+          // (ops roles only); fall back to the browser's print dialog there.
+          if (portal === "company") {
+            window.print();
+            return;
+          }
+          try {
+            await fetchInvoicePdfFile(invoice.id, pdfFilename);
+          } catch (error) {
+            if (!(error instanceof InvoicePdfFallbackError)) throw error;
+            // Safari can block window.print() after a long await, so hand
+            // it to a click.
+            showPrintFallbackToast();
+          }
+        }}
         organisationId={organisation.id}
         invoiceId={invoice.id}
         backHref={backHref}
@@ -214,6 +289,17 @@ export function InvoicePrintView({
             supplier={supplier}
           />
           <div className="space-y-1 sm:text-right">
+            {taxSplit ? <p className="text-lg font-semibold">Tax Invoice</p> : null}
+            {invoiceNumber ? (
+              <p>
+                <span className="font-medium">Invoice No:</span> {invoiceNumber}
+              </p>
+            ) : null}
+            {taxSplit && supplierVatNumber ? (
+              <p>
+                <span className="font-medium">VAT No:</span> {supplierVatNumber}
+              </p>
+            ) : null}
             <p>
               <span className="font-medium">Date:</span> {invoiceDate}
             </p>
@@ -249,7 +335,7 @@ export function InvoicePrintView({
             rows.map((row) => (
               <div
                 key={row.lineNumber}
-                className="rounded-lg border border-black/15 p-3 text-sm leading-snug"
+                className="min-w-0 rounded-lg border border-black/15 p-3 text-sm leading-snug"
               >
                 <div className="flex items-start justify-between gap-3">
                   <p className="font-medium tabular-nums">#{row.lineNumber}</p>
@@ -257,13 +343,18 @@ export function InvoicePrintView({
                     {row.amount}
                   </p>
                 </div>
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs uppercase tracking-wide text-muted-foreground">
-                  <span>{row.date}</span>
-                  <span>{row.time}</span>
-                  <span>PAX {row.pax}</span>
-                </div>
-                <p className="mt-2 font-medium">{row.company}</p>
-                <p className="mt-1">{row.area}</p>
+                <dl className="mt-2 grid grid-cols-[4.25rem_minmax(0,1fr)] gap-x-3 gap-y-1">
+                  <dt className="text-xs text-muted-foreground">Date</dt>
+                  <dd className="min-w-0 tabular-nums">{row.date}</dd>
+                  <dt className="text-xs text-muted-foreground">Time</dt>
+                  <dd className="min-w-0 tabular-nums">{row.time}</dd>
+                  <dt className="text-xs text-muted-foreground">Company</dt>
+                  <dd className="min-w-0 break-words font-medium">{row.company}</dd>
+                  <dt className="text-xs text-muted-foreground">Pax</dt>
+                  <dd className="min-w-0 tabular-nums">{row.pax}</dd>
+                  <dt className="text-xs text-muted-foreground">Area</dt>
+                  <dd className="min-w-0 break-words">{row.area}</dd>
+                </dl>
               </div>
             ))
           )}
@@ -307,7 +398,26 @@ export function InvoicePrintView({
         </table>
 
         <footer className="mt-4 space-y-6">
-          <div className="flex justify-end border-t border-black/20 pt-3">
+          <div
+            className={
+              shownSplit
+                ? "flex flex-col items-end gap-1 border-t border-black/20 pt-3"
+                : "flex justify-end border-t border-black/20 pt-3"
+            }
+          >
+            {shownSplit ? (
+              <div className="space-y-0.5 text-sm tabular-nums" data-invoice-vat={taxSplit ? "snapshot" : "draft-preview"}>
+                {draftSplit ? <p className="text-right text-xs text-muted-foreground">VAT preview (draft, not stored)</p> : null}
+                <p className="flex justify-end gap-6">
+                  <span>Subtotal (excl. VAT)</span>
+                  <span>{formatZarAmount(shownSplit.subtotalExVat)}</span>
+                </p>
+                <p className="flex justify-end gap-6">
+                  <span>VAT {formatVatRate(shownSplit.rate)}%</span>
+                  <span>{formatZarAmount(shownSplit.vatAmount)}</span>
+                </p>
+              </div>
+            ) : null}
             <p className="text-base font-semibold">
               Total:{" "}
               <span className="ml-6 tabular-nums">

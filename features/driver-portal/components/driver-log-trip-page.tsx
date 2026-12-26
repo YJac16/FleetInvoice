@@ -1,5 +1,6 @@
 "use client";
 
+import { IsoDateInput } from "@/components/shared/sast-date-input";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -101,14 +102,7 @@ export function DriverLogTripPage() {
         <div className={DRIVER_PAIR_GRID_STACK}>
           <div className={DRIVER_PAIR_CELL}>
             <Label htmlFor="log-date">Date</Label>
-            <Input
-              id="log-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className={DRIVER_DATETIME_INPUT}
-              required
-            />
+            <IsoDateInput id="log-date" value={date} onChange={setDate} className="min-w-0" />
           </div>
           <div className={DRIVER_PAIR_CELL}>
             <Label htmlFor="log-time">Time</Label>

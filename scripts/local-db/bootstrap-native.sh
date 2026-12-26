@@ -72,6 +72,12 @@ if [[ -f "$ROOT/scripts/local-db/seed-compliance-test-fixtures.sql" ]]; then
     -f "$ROOT/scripts/local-db/seed-compliance-test-fixtures.sql"
 fi
 
+# Record column-only SELECT ACLs (00079 trips, 00086 fuel_fillups) before the
+# broad grant below re-opens those tables; restored at the end of this script.
+echo "Snapshotting column-level SELECT ACLs..."
+sudo -u postgres psql -d workops_audit -v ON_ERROR_STOP=1 \
+  -f "$ROOT/scripts/local-db/column-acl-snapshot.sql"
+
 sudo -u postgres psql -d workops_audit -v ON_ERROR_STOP=1 <<'SQL'
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'audit_rls') THEN
@@ -144,18 +150,6 @@ DO $$ BEGIN
     REVOKE ALL ON TABLE public.org_copy_map FROM PUBLIC, anon, authenticated;
     GRANT EXECUTE ON FUNCTION public.copy_orgs_to_jacobs_org(uuid[], text, text, uuid) TO service_role;
   END IF;
-  -- 00093/00094 fuel price helpers are service-role / internal only
-  IF to_regprocedure('public.resolve_fuel_unit_price(uuid, text, text, date)') IS NOT NULL THEN
-    REVOKE ALL ON FUNCTION public.resolve_fuel_unit_price(uuid, text, text, date) FROM PUBLIC, anon, authenticated;
-    REVOKE ALL ON FUNCTION public.ingest_global_fuel_prices(jsonb, text) FROM PUBLIC, anon, authenticated;
-    REVOKE ALL ON FUNCTION public.notify_fuel_price_ingest_failure(text) FROM PUBLIC, anon, authenticated;
-    GRANT EXECUTE ON FUNCTION public.resolve_fuel_unit_price(uuid, text, text, date) TO service_role;
-    GRANT EXECUTE ON FUNCTION public.ingest_global_fuel_prices(jsonb, text) TO service_role;
-    GRANT EXECUTE ON FUNCTION public.notify_fuel_price_ingest_failure(text) TO service_role;
-  END IF;
-  IF to_regprocedure('public.fuel_fillups_guard_price_lock()') IS NOT NULL THEN
-    REVOKE ALL ON FUNCTION public.fuel_fillups_guard_price_lock() FROM PUBLIC, anon, authenticated;
-  END IF;
   IF to_regprocedure('public.set_audit_user()') IS NOT NULL THEN
     REVOKE ALL ON FUNCTION public.set_audit_user() FROM PUBLIC, anon, authenticated;
   END IF;
@@ -221,5 +215,37 @@ if [[ -z "${WORKOPS_SKIP_MIGRATION_PREFIX:-}" && -f "$ROOT/supabase/migrations/0
   sudo -u postgres psql -d workops_audit -v ON_ERROR_STOP=1 \
     -f "$ROOT/supabase/migrations/00052_security_hardening_anon_rpc_quota_rls.sql"
 fi
+
+# 00052's re-apply grants every SECURITY DEFINER function to authenticated
+# unless it is in its own service-only list. Functions that later migrations
+# made service_role only (00105/00111 sync_staff_trip_invoice_line, 00107
+# generate_weekly_fuel_invoice and fuel internals) must be
+# re-revoked here so local tests see the hosted end state. Local harness only.
+echo "Re-asserting service_role-only functions after the 00052 re-apply..."
+sudo -u postgres psql -d workops_audit -v ON_ERROR_STOP=1 <<'SQL'
+REVOKE ALL ON FUNCTION public.sync_staff_trip_invoice_line(uuid, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sync_staff_trip_invoice_line(uuid, boolean) TO service_role;
+DO $$
+BEGIN
+  -- 00107 fuel slip internals are not client RPCs; generate_weekly_fuel_invoice
+  -- is service_role only (GO.md 10.9.2)
+  IF to_regprocedure('public.fuel_unpriced_items(uuid, uuid, timestamptz, timestamptz)') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION public.fuel_unpriced_items(uuid, uuid, timestamptz, timestamptz) FROM PUBLIC, anon, authenticated;
+    REVOKE ALL ON FUNCTION public.fuel_fillups_audit_price_events() FROM PUBLIC, anon, authenticated;
+    REVOKE ALL ON FUNCTION public.fuel_fillups_guard_slip_columns() FROM PUBLIC, anon, authenticated;
+    REVOKE ALL ON FUNCTION public.fuel_fillup_price_events_append_only() FROM PUBLIC, anon, authenticated;
+    REVOKE ALL ON FUNCTION public.fuel_slip_path_allowed(text, boolean) FROM PUBLIC, anon;
+    REVOKE ALL ON TABLE public.fuel_fillup_price_events FROM anon;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.fuel_fillup_price_events FROM authenticated;
+    REVOKE ALL ON FUNCTION public.generate_weekly_fuel_invoice(uuid, uuid, date) FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION public.generate_weekly_fuel_invoice(uuid, uuid, date) TO service_role;
+  END IF;
+END
+$$;
+SQL
+
+echo "Restoring column-level SELECT ACLs after bootstrap broad grants..."
+sudo -u postgres psql -d workops_audit -v ON_ERROR_STOP=1 \
+  -f "$ROOT/scripts/local-db/column-acl-restore.sql"
 
 echo "Native audit DB ready: db=workops_audit host=127.0.0.1 port=${PORT}"

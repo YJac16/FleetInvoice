@@ -69,6 +69,8 @@ describe("permissions", () => {
       "fuel:self",
       "attendance:manage",
       "gps:publish",
+      "incidents:view",
+      "incidents:create",
     ]);
     expect(hasPermission("driver", "trips:self")).toBe(true);
     expect(hasPermission("driver", "fuel:self")).toBe(true);

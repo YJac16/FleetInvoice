@@ -21,7 +21,7 @@ export async function assertInvoiceManageAccess(
     "has_org_role_names",
     {
       org_id: invoice.organisation_id,
-      allowed: ["organisation_admin", "manager", "dispatcher"],
+      allowed: ["organisation_admin", "manager"],
     }
   );
   if (opsError) throw opsError;

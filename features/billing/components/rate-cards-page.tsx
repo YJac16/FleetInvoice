@@ -1,5 +1,6 @@
 "use client";
 
+import { formatMoney } from "@/lib/money";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Tags } from "lucide-react";
@@ -10,7 +11,7 @@ import { useOrg } from "@/components/layout/org-context";
 import { SelectField, TextField } from "@/components/forms/form-fields";
 import { EmptyState } from "@/components/shared/empty-state";
 import { EntityCrudPage } from "@/components/shared/entity-crud-page";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/ui/busy-button";
 import {
   rateCardSchema,
   type RateCardValues,
@@ -135,9 +136,9 @@ function RateCardForm({
         type="date"
       />
       <TextField control={form.control} name="notes" label="Notes" />
-      <Button type="submit" className="w-full" disabled={submitting}>
-        {submitting ? "Saving…" : "Save rate card"}
-      </Button>
+      <BusyButton type="submit" className="w-full" pending={submitting} pendingLabel="Saving…">
+        Save rate card
+      </BusyButton>
     </form>
   );
 }
@@ -175,7 +176,7 @@ export function RateCardsPage() {
         id: "amount",
         header: "Amount",
         cell: ({ row }) =>
-          `${row.original.currency} ${row.original.unit_amount}`,
+          formatMoney(row.original.unit_amount, row.original.currency),
       },
       {
         id: "effective",

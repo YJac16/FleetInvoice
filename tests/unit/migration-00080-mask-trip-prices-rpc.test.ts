@@ -43,7 +43,7 @@ function functionDefs(text: string, name: string): string[] {
 }
 
 const earlierFiles = readdirSync(dir)
-  .filter((f) => /^\d{5}_.*\.sql$/.test(f) && f < "00080")
+  .filter((f) => /^\d{5}[a-z]?_.*\.sql$/.test(f) && f < "00080")
   .sort();
 
 /** Latest definition of a function across migrations before 00080. */

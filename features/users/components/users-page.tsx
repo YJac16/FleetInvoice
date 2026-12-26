@@ -8,11 +8,12 @@ import { useCallback, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { AdminQueryGate } from "@/components/admin/admin-loading";
+import { BusyButton } from "@/components/ui/busy-button";
 import { useOrg } from "@/components/layout/org-context";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { FormDialog } from "@/components/forms/form-dialog";
@@ -36,6 +37,7 @@ import {
   createInvitation,
   listInvitations,
   listMembers,
+  resendInvitation,
   revokeInvitation,
   suspendMember,
   updateMemberRole,
@@ -85,9 +87,9 @@ function InviteForm({
         label="Role"
         options={roleOptions}
       />
-      <Button type="submit" disabled={submitting} className="w-full">
-        {submitting ? "Sending…" : "Send invitation"}
-      </Button>
+      <BusyButton type="submit" pending={submitting} pendingLabel="Sending…" className="w-full">
+        Send invitation
+      </BusyButton>
     </form>
   );
 }
@@ -119,9 +121,9 @@ function RoleForm({
         label="Role"
         options={roleOptions}
       />
-      <Button type="submit" disabled={submitting} className="w-full">
-        {submitting ? "Saving…" : "Update role"}
-      </Button>
+      <BusyButton type="submit" pending={submitting} pendingLabel="Saving…" className="w-full">
+        Update role
+      </BusyButton>
     </form>
   );
 }
@@ -130,7 +132,8 @@ function isInvitableRole(role: AppRole): role is InvitableRole {
   return (INVITABLE_ROLES as readonly string[]).includes(role);
 }
 
-export function UsersPage() {
+/** `embedded` = inside Settings > Organisation: same lists and actions, compact header. */
+export function UsersPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { can, entitledModules, isPlatformOwner } = useOrg();
   const organisationId = useActiveOrgId();
   const canManage = can("users:manage");
@@ -157,6 +160,7 @@ export function UsersPage() {
   const [roleMember, setRoleMember] = useState<OrganisationMember | null>(null);
   const [scopeMember, setScopeMember] = useState<OrganisationMember | null>(null);
   const [revokeInvite, setRevokeInvite] = useState<Invitation | null>(null);
+  const [resentLink, setResentLink] = useState<string | null>(null);
 
   const membersQuery = useQuery({
     queryKey: organisationId ? queryKeys.members(organisationId) : ["members", "none"],
@@ -222,6 +226,26 @@ export function UsersPage() {
         queryKey: queryKeys.members(organisationId!),
       });
       toast.success("Member activated");
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  const resendMutation = useMutation({
+    mutationFn: (invitationId: string) => {
+      // Explicit guard (UI/client side) in addition to database RLS: only users:manage may re-send.
+      if (!canManage || (embedded && !can("settings:manage"))) throw new Error("You do not have permission to re-send access.");
+      return resendInvitation(invitationId);
+    },
+    onSuccess: async ({ inviteUrl }) => {
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(inviteUrl);
+        copied = true;
+      } catch {
+        // clipboard unavailable: the link is shown below
+      }
+      setResentLink(inviteUrl);
+      toast.success(copied ? "Invite link copied. Email queued." : "Email queued. Copy the link shown below.");
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   });
@@ -339,10 +363,20 @@ export function UsersPage() {
               header: "",
               cell: ({ row }: { row: { original: Invitation } }) =>
                 row.original.status === "pending" ? (
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap justify-end gap-1">
                     <Button
                       variant="ghost"
                       size="sm"
+                      className="min-h-9"
+                      disabled={resendMutation.isPending}
+                      onClick={() => resendMutation.mutate(row.original.id)}
+                    >
+                      Re-send access
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="min-h-9"
                       onClick={() => setRevokeInvite(row.original)}
                     >
                       Revoke
@@ -353,7 +387,7 @@ export function UsersPage() {
           ]
         : []),
     ],
-    [canManage]
+    [canManage, resendMutation]
   );
 
   if (!organisationId) {
@@ -387,50 +421,81 @@ export function UsersPage() {
     (invite) => invite.status === "pending"
   );
 
+  const inviteButton = canManage ? (
+    <Button className="min-h-11" onClick={() => setInviteOpen(true)}>
+      <UserPlus className="size-4" />
+      Invite user
+    </Button>
+  ) : null;
+
   return (
     <div>
-      <PageHeader
-        title="Users"
-        description="Invite and manage organisation members."
-        actions={
-          canManage ? (
-            <Button onClick={() => setInviteOpen(true)}>
-              <UserPlus className="size-4" />
-              Invite user
-            </Button>
-          ) : null
-        }
-      />
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">Invite and manage organisation members.</p>
+          {inviteButton}
+        </div>
+      ) : (
+        <PageHeader title="Users" description="Invite and manage organisation members." actions={inviteButton} />
+      )}
+      {resentLink ? (
+        <div className="mb-4 space-y-1 rounded-lg border bg-muted/40 p-3 text-sm" role="status" data-testid="resent-link">
+          <p className="font-medium">Invite link</p>
+          <p className="break-all font-mono text-xs">{resentLink}</p>
+        </div>
+      ) : null}
 
       <section className="mb-10 space-y-4">
-        <h2 className="font-heading text-xl tracking-tight">Members</h2>
-        {membersQuery.isLoading ? (
-          <LoadingSkeleton rows={4} />
-        ) : (membersQuery.data ?? []).length === 0 ? (
-          <EmptyState
-            icon={Users}
-            title="No members yet"
-            description="Invite someone to join this organisation."
-            actionLabel={canManage ? "Invite user" : undefined}
-            onAction={canManage ? () => setInviteOpen(true) : undefined}
-          />
-        ) : (
-          <DataTable columns={memberColumns} data={membersQuery.data ?? []} />
-        )}
+        <h2 className="font-sans font-semibold text-xl tracking-tight">Members</h2>
+        <AdminQueryGate
+          label="Loading members"
+          isLoading={membersQuery.isLoading}
+          isFetching={membersQuery.isFetching}
+          isError={membersQuery.isError}
+          data={membersQuery.data}
+          error={membersQuery.error}
+          onRetry={() => {
+            void membersQuery.refetch();
+          }}
+          rows={4}
+        >
+          {(membersQuery.data ?? []).length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="No members yet"
+              description="Invite someone to join this organisation."
+              actionLabel={canManage ? "Invite user" : undefined}
+              onAction={canManage ? () => setInviteOpen(true) : undefined}
+            />
+          ) : (
+            <DataTable columns={memberColumns} data={membersQuery.data ?? []} />
+          )}
+        </AdminQueryGate>
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-heading text-xl tracking-tight">Pending invitations</h2>
-        {invitationsQuery.isLoading ? (
-          <LoadingSkeleton rows={3} />
-        ) : pendingInvites.length === 0 ? (
-          <EmptyState
-            title="No pending invitations"
-            description="Sent invitations that are still open will appear here."
-          />
-        ) : (
-          <DataTable columns={invitationColumns} data={pendingInvites} />
-        )}
+        <h2 className="font-sans font-semibold text-xl tracking-tight">Pending invitations</h2>
+        <AdminQueryGate
+          label="Loading invitations"
+          isLoading={invitationsQuery.isLoading}
+          isFetching={invitationsQuery.isFetching}
+          isError={invitationsQuery.isError}
+          data={invitationsQuery.data}
+          error={invitationsQuery.error}
+          onRetry={() => {
+            void invitationsQuery.refetch();
+          }}
+          rows={3}
+        >
+          {pendingInvites.length === 0 ? (
+            <EmptyState
+              title="No pending invitations"
+              description="Sent invitations that are still open will appear here."
+            />
+          ) : (
+            <DataTable columns={invitationColumns} data={pendingInvites} />
+          )}
+        </AdminQueryGate>
       </section>
 
       <FormDialog

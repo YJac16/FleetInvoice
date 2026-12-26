@@ -1,6 +1,7 @@
 -- ROLLBACK: 00079_hide_trip_prices_from_drivers.sql
 -- Restores the 00070 suggest_trip_unit_price body (driver branch included)
--- and column SELECT on the two price columns. Does not touch 00077.
+-- and column SELECT on the two price columns (authenticated) plus table
+-- SELECT for anon. Does not touch 00077.
 
 begin;
 
@@ -90,6 +91,7 @@ revoke all on function public.suggest_trip_unit_price(uuid, uuid, text, date) fr
 grant execute on function public.suggest_trip_unit_price(uuid, uuid, text, date) to authenticated;
 
 grant select on table public.trips to authenticated;
+grant select on table public.trips to anon;
 grant select (manual_unit_price, manual_price_area_key)
   on table public.trips to authenticated;
 

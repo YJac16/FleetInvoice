@@ -1,3 +1,4 @@
+-- Not applied to any remote database.
 -- 00078: delete_workshop_bill(p_actor, p_org, p_id) -> void
 -- Soft delete, draft bills only, audited. Approved bills can't be deleted
 -- (bill_not_draft). Same writer check and service_role-only grant as

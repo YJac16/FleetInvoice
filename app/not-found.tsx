@@ -38,11 +38,11 @@ export default async function NotFound() {
         </div>
         <p
           aria-hidden
-          className="mt-8 font-heading text-8xl leading-none tracking-tight text-muted-foreground/30"
+          className="mt-8 font-sans font-semibold text-8xl leading-none tracking-tight text-muted-foreground/30"
         >
           404
         </p>
-        <h1 className="mt-8 font-heading text-2xl tracking-tight">
+        <h1 className="mt-8 font-sans font-semibold text-2xl tracking-tight">
           Page not found
         </h1>
         <p className="mt-3 text-sm">This stop isn&apos;t on the route.</p>

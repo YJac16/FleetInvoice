@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 /**
- * 00097 (demo only): void then regenerate.
+ * 00097 + 00111 (GoOps v2): void then regenerate.
+ *  - 00097: trigger + voided_trip_id + backfill only (no sync change)
+ *  - 00111: sync_staff_trip_invoice_line = live 00105 body (auth check) + the
+ *    void skip; service_role only (authenticated/anon cannot execute); the
+ *    inner auth check still rejects a caller without a role
  *  - voiding moves line trip_id into voided_trip_id (trip_id null), totals unchanged
  *  - generate_period_invoice and generate_driver_weekly_invoice then bill the
  *    same trips again
@@ -21,6 +25,10 @@ const migration = readFileSync(
   join(root, "supabase/migrations/00097_void_release_trip_ids.sql"),
   "utf8"
 );
+const m111 = readFileSync(join(root, "supabase/migrations/00111_invoice_sync_skip_void.sql"), "utf8");
+const m105 = readFileSync(join(root, "supabase/migrations/00105_invoice_sync_service_role_only.sql"), "utf8");
+const rb97 = readFileSync(join(root, "supabase/rollback-00097.sql"), "utf8");
+const rb111 = readFileSync(join(root, "supabase/rollback-00111.sql"), "utf8");
 
 let failed = 0;
 function check(name, pass, detail = "") {
@@ -102,9 +110,25 @@ check("keeps invoice_lines_trip_id_uidx", !/drop index[^;]*invoice_lines_trip_id
 check("voided_trip_id not unique", !/unique[^;]*voided_trip_id/i.test(code));
 check("does not redefine set_invoice_status", !/function public\.set_invoice_status/.test(code));
 check(
-  "definer fns pin search_path",
-  (code.match(/security definer\s+set search_path = pg_catalog, public/g) ?? []).length === 2
+  "definer fn pins search_path",
+  (code.match(/security definer\s+set search_path = pg_catalog, public/g) ?? []).length === 1
 );
+check("00097 no longer redefines sync_staff_trip_invoice_line", !/function public\.sync_staff_trip_invoice_line/.test(code));
+check("00097 grants nothing to authenticated", !/grant [^;]* to authenticated/i.test(code));
+const fromBegin = (t) => t.slice(t.indexOf("begin;"));
+const code111 = m111.replace(/--[^\n]*/g, "");
+check(
+  "00111 = 00105 body + exactly one added line (status <> 'void')",
+  fromBegin(m111).replace("    and i.status <> 'void'\n", "") === fromBegin(m105),
+);
+check("00111 keeps the 00105 auth check", /raise exception 'Not authorised to sync this trip invoice line'/.test(code111));
+check(
+  "00111 ends with the 00105 service_role-only grant",
+  /revoke all on function public\.sync_staff_trip_invoice_line\(uuid, boolean\) from public, anon, authenticated;\s*grant execute on function public\.sync_staff_trip_invoice_line\(uuid, boolean\) to service_role;\s*commit;\s*$/.test(code111)
+);
+check("00111 never grants to authenticated", !/to authenticated/.test(code111));
+check("rollback-00111 restores the exact 00105 body and grants", fromBegin(rb111) === fromBegin(m105));
+check("rollback-00097 does not touch the sync function", !/sync_staff_trip_invoice_line\(/.test(rb97.replace(/--[^\n]*/g, "")));
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -281,6 +305,29 @@ const staffInvoice = psqlAdmin(`
   select coalesce(string_agg(i.status::text, ','), '') from public.invoice_lines il
   join public.invoices i on i.id = il.invoice_id where il.trip_id = '${staffTrip}'`);
 check("staff trip filed on a new draft", staffInvoice === "draft", staffInvoice);
+
+// 00111 grants: internal again (00105), the bootstrap broad grant notwithstanding.
+psqlAdmin(`select 1`);
+const priv = (role) =>
+  psqlAdmin(`select has_function_privilege('${role}', 'public.sync_staff_trip_invoice_line(uuid, boolean)', 'execute')::text`);
+check("authenticated cannot execute sync_staff_trip_invoice_line", priv("authenticated") === "false", priv("authenticated"));
+check("anon cannot execute sync_staff_trip_invoice_line", priv("anon") === "false", priv("anon"));
+check("service_role can execute sync_staff_trip_invoice_line", priv("service_role") === "true", priv("service_role"));
+const direct = psqlAs(admin, `select public.sync_staff_trip_invoice_line('${staffTrip}'::uuid, false);`);
+check("signed-in admin cannot call sync directly (permission denied)", !direct.ok && /permission denied/.test(direct.text), direct.text);
+// Inner auth check: an executor (owner) with a jwt sub that has no role in the org.
+const stranger = id(99);
+const noRole = psqlAdminTry(`
+  begin;
+  set local request.jwt.claim.sub = '${stranger}';
+  select public.sync_staff_trip_invoice_line('${staffTrip}'::uuid, false);
+  commit;`);
+check("auth check rejects a caller without a role", !noRole.ok && /Not authorised to sync this trip invoice line/.test(noRole.text), noRole.text);
+// Void invoice's line is skipped by the sync week lookup (not re-used).
+const voidedWeekLines = psqlAdmin(
+  `select count(*)::text from public.invoice_lines where invoice_id in ('${w1Id}', '${w2.out}') and trip_id = '${staffTrip}'`
+);
+check("sync never files onto a void invoice", voidedWeekLines === "0", voidedWeekLines);
 
 // ---------------------------------------------------------------------------
 // Backfill: re-run the migration's backfill statement on a pre-00097 style void

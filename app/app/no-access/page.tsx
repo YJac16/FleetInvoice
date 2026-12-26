@@ -33,12 +33,12 @@ export default async function NoAccessPage() {
       ?.organisations?.name ?? "this organisation";
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-auth-surface-simple px-6">
+    <div className="flex min-h-screen items-center justify-center bg-auth-surface-simple px-6 pb-40">
       <div className="w-full max-w-md space-y-6">
         <GoOpsLogo size="lg" showTagline />
         <Card className="rounded-2xl shadow-none">
           <CardHeader>
-            <CardTitle className="font-heading text-3xl">Not on your plan</CardTitle>
+            <CardTitle className="font-sans font-semibold text-3xl">Not on your plan</CardTitle>
             <CardDescription>
               This feature isn&apos;t included in {orgName}&apos;s plan. Ask your
               organisation admin if you need it.

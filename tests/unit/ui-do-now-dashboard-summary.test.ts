@@ -8,6 +8,7 @@ import {
 
 const calls: Array<{ table: string; eq: Array<[string, unknown]> }> = [];
 let tableRows: Record<string, unknown[]> = {};
+let tableErrors: Record<string, { code: string; message: string }> = {};
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
@@ -21,7 +22,11 @@ vi.mock("@/lib/supabase/client", () => ({
         gte: () => chain,
         lt: () => chain,
         then: (resolve: (v: { data: unknown[]; error: null }) => void) =>
-          resolve({ data: tableRows[table] ?? [], error: null }),
+          resolve(
+            (tableErrors[table]
+              ? { data: null, error: tableErrors[table] }
+              : { data: tableRows[table] ?? [], error: null }) as never
+          ),
       };
       return chain;
     },
@@ -38,6 +43,7 @@ import { getDashboardSummary } from "@/services/dashboard.service";
 beforeEach(() => {
   calls.length = 0;
   tableRows = {};
+  tableErrors = {};
   renewals.mockReset().mockResolvedValue([]);
 });
 
@@ -102,7 +108,13 @@ describe("getDashboardSummary access", () => {
       vehicles: false,
       trips: false,
     });
-    expect(out).toEqual({ invoices: null, vehiclesDue: null, driverTrips: null });
+    expect(out).toEqual({
+      invoices: null,
+      invoiceStatusTotals: null,
+      maintenanceCosts: null,
+      vehiclesDue: null,
+      driverTrips: null,
+    });
     expect(calls).toHaveLength(0);
     expect(renewals).not.toHaveBeenCalled();
   });
@@ -120,5 +132,46 @@ describe("getDashboardSummary access", () => {
     expect(renewals).toHaveBeenCalledWith("org-9", 30);
     for (const c of calls) expect(c.eq).toContainEqual(["organisation_id", "org-9"]);
     expect(calls.find((c) => c.table === "invoices")?.eq).toContainEqual(["status", "issued"]);
+  });
+});
+
+describe("money visuals access", () => {
+  it("reads workshop bills only with maintenanceCosts access, never invoices without invoices access", async () => {
+    tableRows = { workshop_bills: [{ bill_date: "2026-11-02", total_incl: 40 }] };
+    const none = await getDashboardSummary("org-1", { invoices: false, vehicles: false, trips: false });
+    expect(none.maintenanceCosts).toBeNull();
+    expect(none.invoiceStatusTotals).toBeNull();
+    expect(calls).toHaveLength(0);
+
+    const admin = await getDashboardSummary(
+      "org-1",
+      { invoices: false, vehicles: false, trips: false, maintenanceCosts: true },
+      new Date("2026-11-26T10:00:00Z")
+    );
+    expect(calls.map((c) => c.table)).toEqual(["workshop_bills"]);
+    expect(calls[0].eq).toContainEqual(["organisation_id", "org-1"]);
+    expect(calls[0].eq).toContainEqual(["status", "approved"]);
+    expect(admin.maintenanceCosts?.at(-1)).toEqual({ month: "2026-11", total: 40 });
+    expect(admin.invoiceStatusTotals).toBeNull();
+  });
+
+  // GoOps v2: maintenance tables are deferred and absent on live; a platform
+  // owner (client entitlement bypass) must still get a working dashboard.
+  it.each(["42P01", "PGRST205"])("missing workshop_bills (%s) means no chart, not an error", async (code) => {
+    tableErrors = { workshop_bills: { code, message: "relation does not exist" } };
+    const s = await getDashboardSummary("org-1", {
+      invoices: false,
+      vehicles: false,
+      trips: false,
+      maintenanceCosts: true,
+    });
+    expect(s.maintenanceCosts).toBeNull();
+  });
+
+  it("other workshop_bills errors still throw", async () => {
+    tableErrors = { workshop_bills: { code: "42501", message: "permission denied" } };
+    await expect(
+      getDashboardSummary("org-1", { invoices: false, vehicles: false, trips: false, maintenanceCosts: true })
+    ).rejects.toMatchObject({ code: "42501" });
   });
 });

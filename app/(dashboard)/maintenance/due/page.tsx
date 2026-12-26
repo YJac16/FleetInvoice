@@ -1,9 +1,14 @@
+import { formatIsoDateDisplay } from "@/lib/date-range/calendar-text";
 import { PageHeader } from "@/components/shared/page-header";
 import { IntervalEditor } from "@/features/maintenance/components/interval-editor";
 import { MaintenanceTabs } from "@/features/maintenance/components/maintenance-tabs";
 import { formatZarAmount } from "@/features/invoices/lib/invoice-print-format";
 import { getMaintenancePageContext } from "@/features/maintenance/lib/page-context";
+import { ServiceProgressBar, ServiceStatusBadge } from "@/features/maintenance/components/service-status";
+import { serviceProgress, serviceStatus } from "@/features/maintenance/lib/service-status";
 import { listDue, listIntervals } from "@/features/maintenance/lib/insights-queries";
+import { getOrgThresholds } from "@/features/maintenance/lib/org-thresholds";
+import { createClient } from "@/lib/supabase/server";
 import { PORTAL_CLOCK_TIME_ZONE } from "@/lib/time/portal-clock";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +23,7 @@ export default async function MaintenanceDuePage() {
   const ctx = await getMaintenancePageContext("view");
   const today = todayInSast();
   // Managers see due dates and km only; rand amounts are admin-only.
+  const { dueSoonDays } = await getOrgThresholds(await createClient(), ctx.organisationId);
   const [rows, intervals] = await Promise.all([
     listDue(ctx.organisationId, { today, includeCost: ctx.isAdmin }),
     ctx.isAdmin ? listIntervals(ctx.organisationId) : Promise.resolve([]),
@@ -45,16 +51,12 @@ export default async function MaintenanceDuePage() {
                   <p className="truncate text-sm font-medium">{r.category_name}</p>
                   <p className="truncate text-xs text-muted-foreground">{r.vehicle_label}</p>
                 </div>
-                {r.overdue ? (
-                  <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
-                    Overdue
-                  </span>
-                ) : null}
+                <ServiceStatusBadge status={serviceStatus(r, today, dueSoonDays)} />
               </div>
               <dl className="grid grid-cols-2 gap-2 text-sm tabular-nums sm:grid-cols-4">
                 <div>
                   <dt className="text-xs text-muted-foreground">Due date</dt>
-                  <dd>{r.dueDate ?? "—"}{r.dueDate ? EST : null}</dd>
+                  <dd>{r.dueDate ? formatIsoDateDisplay(r.dueDate) : "—"}{r.dueDate ? EST : null}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Due at</dt>
@@ -62,7 +64,7 @@ export default async function MaintenanceDuePage() {
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Last done</dt>
-                  <dd>{r.last_bill_date}</dd>
+                  <dd>{formatIsoDateDisplay(r.last_bill_date)}</dd>
                 </div>
                 {ctx.isAdmin ? (
                   <div>
@@ -71,6 +73,16 @@ export default async function MaintenanceDuePage() {
                   </div>
                 ) : null}
               </dl>
+              {(() => {
+                const progress = serviceProgress(r, today);
+                return progress ? (
+                  <ServiceProgressBar
+                    progress={progress}
+                    status={serviceStatus(r, today, dueSoonDays)}
+                    label={`${r.category_name}, ${r.vehicle_label}: progress to next service (estimate)`}
+                  />
+                ) : null;
+              })()}
               {!r.hasEstimate ? (
                 <p className="text-xs text-muted-foreground">
                   Not enough data: the last bill has no odometer reading and no month interval is set.

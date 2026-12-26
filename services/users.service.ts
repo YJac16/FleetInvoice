@@ -241,6 +241,49 @@ export async function createInvitation(input: {
   return { ...row, inviteUrl };
 }
 
+/**
+ * Re-send access for a pending invite: same link again (the token never changes and is never logged),
+ * and a fresh email row queued in notification_outbox. Whether it is actually sent is the outbox
+ * processor's call (it only sends where email is configured; the demo sends none).
+ */
+export async function resendInvitation(invitationId: string): Promise<{ inviteUrl: string }> {
+  const supabase = createClient();
+  const { data: inv, error } = await supabase
+    .from("invitations")
+    .select("id, organisation_id, email, role, token, status, expires_at")
+    .eq("id", invitationId)
+    .single();
+  if (error) throw error;
+  if (inv.status !== "pending") throw new Error("Only pending invitations can be re-sent");
+  if (inv.expires_at && Date.parse(inv.expires_at) < Date.now()) throw new Error("This invitation has expired. Revoke it and invite again.");
+  const inviteUrl = `${env.NEXT_PUBLIC_APP_URL}/invite/${inv.token}`;
+  const { data: org } = await supabase.from("organisations").select("name").eq("id", inv.organisation_id).maybeSingle();
+  const content = buildInvitationEmail({
+    organisationName: org?.name ?? "your organisation",
+    inviteUrl,
+    roleLabel: ROLE_LABELS[inv.role as AppRole] ?? inv.role,
+  });
+  try {
+    await enqueueNotification({
+      organisationId: inv.organisation_id,
+      channel: "email",
+      recipient: inv.email,
+      subject: content.subject,
+      body: content.body,
+      templateKey: "invitation",
+      payload: { invitation_id: inv.id, invite_url: inviteUrl, role: inv.role, resend: true },
+    });
+  } catch {
+    // link still works; queueing is best-effort
+  }
+  try {
+    await writeAuditLog({ organisationId: inv.organisation_id, action: "invitation.resent", entityType: "invitation", entityId: inv.id, metadata: { role: inv.role } });
+  } catch {
+    // best-effort
+  }
+  return { inviteUrl };
+}
+
 export async function revokeInvitation(invitationId: string): Promise<void> {
   const supabase = createClient();
   const { data, error } = await supabase

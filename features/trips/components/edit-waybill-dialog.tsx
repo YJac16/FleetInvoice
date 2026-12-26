@@ -1,5 +1,6 @@
 "use client";
 
+import { IsoDateInput } from "@/components/shared/sast-date-input";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
@@ -10,11 +11,15 @@ import { z } from "zod";
 
 import { FormDialog } from "@/components/forms/form-dialog";
 import { SelectField } from "@/components/forms/form-fields";
+import { BusyButton } from "@/components/ui/busy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useTripPriceDraft } from "@/features/billing/lib/use-trip-price-draft";
+import { getTripRules } from "@/services/org-extras.service";
+import { missingTripFields, tripRulesMessage } from "@/features/settings/lib/trip-rules";
+import { CustomFieldsPanel } from "@/features/settings/components/custom-fields-panel";
 import { TripAuditTimeline } from "@/features/trips/components/trip-audit-timeline";
 import { TripActorLine } from "@/features/trips/components/trip-actor-line";
 import { useOrg } from "@/components/layout/org-context";
@@ -173,9 +178,24 @@ export function EditWaybillDialog({
     setPriceSeeded(true);
   }, [open, trip, form, assignmentVehicleId, overrideQuery.data]);
 
+  // Required trip fields (N6): empty rules unless feature_trip_rules is on.
+  const rulesQuery = useQuery({
+    queryKey: ["trip-rules", organisationId],
+    queryFn: () => getTripRules(organisationId),
+    enabled: open,
+    retry: false,
+  });
+
   const saveMutation = useMutation({
     mutationFn: (values: FormValues) => {
       if (!trip) throw new Error("No trip selected");
+      const missing = missingTripFields(rulesQuery.data ?? { flagOn: false, required: [], format: null }, {
+        vehicle: values.vehicleId,
+        notes: values.notes,
+        total_km: values.totalKm,
+        pax_count: values.paxCount,
+      });
+      if (missing.length > 0) throw new Error(tripRulesMessage(missing));
       const plannedStart = `${values.date}T${values.time}:00+02:00`;
       return updateStaffTrip(trip.id, {
         plannedStart,
@@ -267,12 +287,14 @@ export function EditWaybillDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button
-            disabled={saveMutation.isPending || !trip}
+          <BusyButton
+            disabled={!trip}
+            pending={saveMutation.isPending}
+            pendingLabel="Saving…"
             onClick={form.handleSubmit((values) => saveMutation.mutate(values))}
           >
-            {saveMutation.isPending ? "Saving…" : "Save changes"}
-          </Button>
+            Save changes
+          </BusyButton>
         </>
       }
     >
@@ -284,7 +306,7 @@ export function EditWaybillDialog({
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="edit-date">Date</Label>
-            <Input id="edit-date" type="date" {...form.register("date")} />
+            <IsoDateInput id="edit-date" value={form.watch("date") ?? ""} onChange={(v) => form.setValue("date", v, { shouldValidate: true, shouldDirty: true })} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="edit-time">Time</Label>
@@ -401,28 +423,34 @@ export function EditWaybillDialog({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
+            <BusyButton
               type="button"
               size="sm"
               variant="secondary"
-              disabled={overrideMutation.isPending || !trip}
+              disabled={!trip}
+              pending={overrideMutation.isPending}
+              pendingLabel="Applying…"
               onClick={() => overrideMutation.mutate()}
             >
               Apply override
-            </Button>
+            </BusyButton>
             {overrideQuery.data ? (
-              <Button
+              <BusyButton
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={clearOverrideMutation.isPending || !trip}
+                disabled={!trip}
+                pending={clearOverrideMutation.isPending}
+                pendingLabel="Clearing…"
                 onClick={() => clearOverrideMutation.mutate()}
               >
                 Clear override
-              </Button>
+              </BusyButton>
             ) : null}
           </div>
         </div>
+
+        {trip ? <CustomFieldsPanel organisationId={organisationId} entity="trip" entityId={trip.id} /> : null}
 
         {trip ? (
           <div className="space-y-2">

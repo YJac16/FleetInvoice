@@ -1,10 +1,12 @@
 "use client";
 
+import { IsoDateInput } from "@/components/shared/sast-date-input";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { FormDialog } from "@/components/forms/form-dialog";
+import { BusyButton } from "@/components/ui/busy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +16,8 @@ import { useTripPriceDraft } from "@/features/billing/lib/use-trip-price-draft";
 import { formatVehicleOptionLabel } from "@/features/trips/lib/staff-waybill-form";
 import { listActiveCompanies } from "@/services/companies.service";
 import { listDrivers } from "@/services/drivers.service";
+import { getTripRules } from "@/services/org-extras.service";
+import { missingTripFields, tripRulesMessage } from "@/features/settings/lib/trip-rules";
 import { adminCreateStaffTrip } from "@/services/trip-admin.service";
 import { listVehicles } from "@/services/vehicles.service";
 import { getErrorMessage } from "@/utils/errors";
@@ -76,9 +80,24 @@ export function AdminManualTripDialog({
     enabled: open,
   });
 
+  // Required trip fields (N6): empty rules unless feature_trip_rules is on.
+  const rulesQuery = useQuery({
+    queryKey: ["trip-rules", organisationId],
+    queryFn: () => getTripRules(organisationId),
+    enabled: open,
+    retry: false,
+  });
+
   const createMutation = useMutation({
-    mutationFn: () =>
-      adminCreateStaffTrip({
+    mutationFn: () => {
+      const missing = missingTripFields(rulesQuery.data ?? { flagOn: false, required: [], format: null }, {
+        vehicle: vehicleId,
+        notes,
+        total_km: km,
+        pax_count: pax,
+      });
+      if (missing.length > 0) return Promise.reject(new Error(tripRulesMessage(missing)));
+      return adminCreateStaffTrip({
         organisationId,
         driverId,
         date,
@@ -93,7 +112,8 @@ export function AdminManualTripDialog({
         markCompleted,
         unitPrice: priceApplyRef.current.price,
         applyUnitPrice: priceApplyRef.current.apply,
-      }),
+      });
+    },
     onSuccess: (result) => {
       if (result.duplicateWarning) {
         toast.warning("Trip created — a similar trip exists within 45 minutes.");
@@ -117,12 +137,13 @@ export function AdminManualTripDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button
-            disabled={createMutation.isPending}
+          <BusyButton
+            pending={createMutation.isPending}
+            pendingLabel="Creating…"
             onClick={() => createMutation.mutate()}
           >
-            {createMutation.isPending ? "Creating…" : "Create trip"}
-          </Button>
+            Create trip
+          </BusyButton>
         </>
       }
     >
@@ -130,7 +151,7 @@ export function AdminManualTripDialog({
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label>Date</Label>
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <IsoDateInput value={date} onChange={setDate} />
           </div>
           <div className="space-y-1.5">
             <Label>Time</Label>

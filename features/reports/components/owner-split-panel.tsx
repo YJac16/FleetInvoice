@@ -42,7 +42,7 @@ export function OwnerSplitPanel({
   return (
     <section className="space-y-3 rounded-xl border p-4" aria-label="Owner totals">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-heading text-lg">{combined ? "Combined totals" : "Split by owner"}</h3>
+        <h3 className="font-sans font-semibold text-lg">{combined ? "Combined totals" : "Split by owner"}</h3>
         <div className="flex items-center gap-2">
           <Switch
             id="owner-combined-view"

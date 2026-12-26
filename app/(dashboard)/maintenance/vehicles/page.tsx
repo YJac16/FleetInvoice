@@ -1,3 +1,4 @@
+import { PendingProvider, PendingRegion } from "@/components/shared/pending-navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { formatZarAmount } from "@/features/invoices/lib/invoice-print-format";
 import { MaintenanceTabs } from "@/features/maintenance/components/maintenance-tabs";
@@ -39,8 +40,10 @@ export default async function WorthKeepingPage({
         description="Which vehicles earn more than they cost. Fixed costs are not included."
       />
       <MaintenanceTabs showWorthKeeping />
+      <PendingProvider>
       <WorthKeepingFilters months={months} owner={owner} />
 
+      <PendingRegion>
       {rows.length === 0 ? (
         <p className="rounded-2xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
           No vehicles for this owner.
@@ -79,6 +82,8 @@ export default async function WorthKeepingPage({
           ))}
         </ul>
       )}
+      </PendingRegion>
+      </PendingProvider>
     </div>
   );
 }

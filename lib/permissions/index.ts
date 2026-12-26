@@ -53,12 +53,16 @@ export type Permission =
   | "subscriptions:view"
   | "subscriptions:manage"
   | "maintenance:view"
-  | "maintenance:manage";
+  | "maintenance:manage"
+  | "incidents:view"
+  | "incidents:create"
+  | "incidents:manage"
+  | "incidents:followup"
+  | "incidents:injuries_view";
 
 const VIEW_OPS: Permission[] = [
   "dashboard:view",
   "drivers:view",
-  "employees:view",
   "vehicles:view",
   "companies:view",
   "areas:view",
@@ -78,7 +82,6 @@ const VIEW_OPS: Permission[] = [
 
 const MANAGE_OPS: Permission[] = [
   "drivers:manage",
-  "employees:manage",
   "vehicles:manage",
   "companies:manage",
   "areas:manage",
@@ -116,14 +119,39 @@ const FINANCE_MANAGE: Permission[] = [
  * supervisor, company_manager, driver and employee get neither. Must stay in
  * step with public.maintenance_assert_writer (00074) and the 00073 RLS.
  */
+/**
+ * Passengers (employees): platform_owner, organisation_admin and manager only,
+ * on every plan. Dispatcher and supervisor have neither permission; the
+ * attendance/trip screens they still run read passenger names through
+ * public.staff_passenger_directory (00115), never the table.
+ */
+const PASSENGERS_ADMIN: Permission[] = ["employees:view", "employees:manage"];
+
 const MAINTENANCE_PERMS: Permission[] = ["maintenance:view", "maintenance:manage"];
+
+/**
+ * Accidents and incidents (00120 RLS). Admin and owner: everything, including
+ * POPIA s26 injury notes. Manager: no injury notes. Dispatcher: log and edit
+ * only. Supervisor: read only. Driver: own reports (the DB enforces "own").
+ * "incidents:followup" (claims, excess, quotes, downtime) is gated by the
+ * "maintenance" module (Growth and Scale); the rest are core.
+ */
+const INCIDENTS_FULL: Permission[] = [
+  "incidents:view",
+  "incidents:create",
+  "incidents:manage",
+  "incidents:followup",
+  "incidents:injuries_view",
+];
 
 const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   platform_owner: [
     ...VIEW_OPS,
+    ...PASSENGERS_ADMIN,
     ...FINANCE_VIEW,
     ...MANAGE_OPS,
     ...MAINTENANCE_PERMS,
+    ...INCIDENTS_FULL,
     "trips:admin_edit",
     "organisations:view",
     "organisations:manage",
@@ -138,9 +166,11 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
   organisation_admin: [
     ...VIEW_OPS,
+    ...PASSENGERS_ADMIN,
     ...FINANCE_VIEW,
     ...MANAGE_OPS,
     ...MAINTENANCE_PERMS,
+    ...INCIDENTS_FULL,
     "trips:admin_edit",
     "users:view",
     "users:manage",
@@ -152,9 +182,14 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
   manager: [
     ...VIEW_OPS,
+    ...PASSENGERS_ADMIN,
     ...FINANCE_VIEW,
     ...MANAGE_OPS,
     ...MAINTENANCE_PERMS,
+    "incidents:view",
+    "incidents:create",
+    "incidents:manage",
+    "incidents:followup",
     "trips:admin_edit",
     "users:view",
     "attendance:view",
@@ -164,13 +199,15 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   dispatcher: [
     ...VIEW_OPS,
     ...MANAGE_OPS.filter((p) => !FINANCE_MANAGE.includes(p)),
+    "incidents:view",
+    "incidents:create",
+    "incidents:manage",
     "attendance:view",
     "attendance:manage",
   ],
   supervisor: [
     ...VIEW_OPS,
     "drivers:manage",
-    "employees:manage",
     "vehicles:manage",
     "sites:manage",
     "pickup_points:manage",
@@ -179,6 +216,7 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "attendance:manage",
     "gps:view",
     "dispatch:view",
+    "incidents:view",
   ],
   company_manager: [
     "dashboard:view",
@@ -200,6 +238,8 @@ const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "fuel:self",
     "attendance:manage",
     "gps:publish",
+    "incidents:view",
+    "incidents:create",
   ],
   employee: [
     "dashboard:view",

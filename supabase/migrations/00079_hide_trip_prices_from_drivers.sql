@@ -18,6 +18,15 @@
 --     Employees have no ownership column on fuel_fillups, so they see none.
 -- Not applied to any remote database from the PR; Engineering applies it.
 -- =============================================================================
+--
+-- !!! DO NOT RE-RUN THIS FILE AFTER 00084 HAS BEEN APPLIED !!!
+-- rate_cards_select below still includes 'dispatcher'. 00084 dropped
+-- dispatcher from rate_cards_select. Re-running 00079 after 00084 would
+-- restore dispatcher SELECT on rate cards (billed prices). If 00079 must be
+-- re-applied, re-apply 00084 (and every later migration) right after it.
+-- =============================================================================
+
+begin;
 
 create or replace function public.suggest_trip_unit_price(
   p_organisation_id uuid,
@@ -106,6 +115,7 @@ grant execute on function public.suggest_trip_unit_price(uuid, uuid, text, date)
 -- column except the two price columns. Keep this list in sync with
 -- lib/trip-columns.ts; a future trips column needs its own GRANT SELECT.
 revoke select on table public.trips from authenticated;
+revoke select on table public.trips from anon;
 revoke select (manual_unit_price, manual_price_area_key)
   on table public.trips from authenticated;
 grant select (
@@ -168,3 +178,5 @@ create policy fuel_fillups_select on public.fuel_fillups
       )
     )
   );
+
+commit;

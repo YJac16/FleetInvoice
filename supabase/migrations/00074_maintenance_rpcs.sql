@@ -1,3 +1,4 @@
+-- Not applied to any remote database.
 -- =============================================================================
 -- 00074 — Fleet maintenance Drop 1, unit U2: audited write RPCs
 -- =============================================================================
@@ -34,6 +35,8 @@
 -- ---------------------------------------------------------------------------
 -- odometer_km
 -- ---------------------------------------------------------------------------
+
+begin;
 
 alter table public.workshop_bills
   add column if not exists odometer_km integer;
@@ -533,3 +536,5 @@ grant execute on function public.save_supplier(uuid, uuid, uuid, jsonb) to servi
 grant execute on function public.save_maintenance_category(uuid, uuid, uuid, jsonb) to service_role;
 grant execute on function public.save_workshop_bill(uuid, uuid, uuid, jsonb) to service_role;
 grant execute on function public.approve_workshop_bill(uuid, uuid, uuid) to service_role;
+
+commit;

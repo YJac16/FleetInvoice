@@ -1,10 +1,15 @@
 import { SearchParamsBoundary } from "@/components/shared/search-params-boundary";
 import { DashboardPage } from "@/features/dashboard/components/dashboard-page";
+import { getDashboardMaintenanceDue } from "@/features/dashboard/lib/maintenance-card.server";
 
-export default function Page() {
+export const dynamic = "force-dynamic";
+
+export default async function Page() {
+  // Server-side, same access rule as /maintenance; null hides the card.
+  const maintenanceDue = await getDashboardMaintenanceDue();
   return (
     <SearchParamsBoundary>
-      <DashboardPage />
+      <DashboardPage maintenanceDue={maintenanceDue} />
     </SearchParamsBoundary>
   );
 }

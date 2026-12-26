@@ -14,17 +14,43 @@ export type OwnerBucket = OwnerTag | "unassigned";
 export const OWNER_FILTERS = ["all", ...OWNER_TAGS] as const;
 export type OwnerFilter = (typeof OWNER_FILTERS)[number];
 
-export const OWNER_LABELS: Record<OwnerBucket, string> = {
+const DEFAULT_OWNER_LABELS: Record<OwnerBucket, string> = {
   yaseen: "Yaseen",
   fadia: "Fadia",
   unassigned: "Unassigned",
 };
 
-export const OWNER_FILTER_LABELS: Record<OwnerFilter, string> = {
-  all: "All",
-  yaseen: "Yaseen",
-  fadia: "Fadia",
-};
+/**
+ * Display labels, optionally overridden by NEXT_PUBLIC_OWNER_LABELS, a JSON
+ * object such as {"yaseen":"Northgate","fadia":"Harbour"}. Missing, invalid or
+ * partial JSON falls back to the defaults per key. Stored tags never change.
+ */
+export function buildOwnerLabels(raw: string | undefined | null): Record<OwnerBucket, string> {
+  const out = { ...DEFAULT_OWNER_LABELS };
+  if (!raw) return out;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      for (const key of Object.keys(out) as OwnerBucket[]) {
+        const v = (parsed as Record<string, unknown>)[key];
+        if (typeof v === "string" && v.trim()) out[key] = v.trim().slice(0, 40);
+      }
+    }
+  } catch {
+    /* invalid JSON: defaults */
+  }
+  return out;
+}
+
+export const OWNER_LABELS: Record<OwnerBucket, string> = buildOwnerLabels(
+  process.env.NEXT_PUBLIC_OWNER_LABELS
+);
+
+export function buildOwnerFilterLabels(labels: Record<OwnerBucket, string>): Record<OwnerFilter, string> {
+  return { all: "All", yaseen: labels.yaseen, fadia: labels.fadia };
+}
+
+export const OWNER_FILTER_LABELS: Record<OwnerFilter, string> = buildOwnerFilterLabels(OWNER_LABELS);
 
 export function isOwnerTag(value: unknown): value is OwnerTag {
   return typeof value === "string" && (OWNER_TAGS as readonly string[]).includes(value);

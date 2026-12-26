@@ -192,3 +192,40 @@ describe("assertMaintenanceAccess view vs manage", () => {
     vi.resetModules();
   });
 });
+
+// GoOps v2 release 1: maintenance is restored. 00076b grants it to Growth and
+// Scale; Starter stays without it (gated to /app/no-access).
+describe("maintenance by plan after 00076a + 00076b (Starter / Growth / Scale)", () => {
+  // Plan rows after 00013 + 00016 + 00076a + 00076b (same as tests/db/migration-00076a).
+  const PLAN_ROWS: Record<string, string[]> = {
+    starter: ["core", "gps", "reports", "billing"],
+    growth: ["core", "gps", "attendance", "billing", "payroll", "reports", "maintenance"],
+    scale: ["core", "gps", "attendance", "billing", "payroll", "reports", "maintenance", "white_label", "sso", "integrations", "ai"],
+  };
+
+  it("00076b grants maintenance to growth and scale only; 00076a inserts no maintenance row", async () => {
+    const { readFileSync } = await import("node:fs");
+    const path = await import("node:path");
+    const root = path.resolve(__dirname, "../..");
+    const code = (f: string) => readFileSync(path.join(root, "supabase/migrations", f), "utf8").replace(/--[^\n]*/g, "");
+    expect(code("00076a_goops_entitlements.sql")).not.toMatch(/\('[a-z]+',\s*'maintenance'\)/);
+    const b = code("00076b_goops_entitlements_maintenance.sql");
+    expect(b).toMatch(/\('growth',\s*'maintenance'\)/);
+    expect(b).toMatch(/\('scale',\s*'maintenance'\)/);
+    expect(b).not.toMatch(/\('starter',/);
+  });
+
+  it("a Starter admin is sent to /app/no-access", async () => {
+    tables.subscriptions = [{ organisation_id: ORG_C, plan_id: "p-starter", status: "active" }];
+    tables.module_entitlements = PLAN_ROWS.starter!.map((module_key) => ({ plan_id: "p-starter", module_key }));
+    signIn("u-admin-c", ORG_C);
+    await expect(render()).rejects.toThrow("NEXT_REDIRECT:/app/no-access");
+  });
+
+  it.each(["growth", "scale"])("an admin of a %s org can open Maintenance", async (plan) => {
+    tables.subscriptions = [{ organisation_id: ORG_C, plan_id: `p-${plan}`, status: "active" }];
+    tables.module_entitlements = PLAN_ROWS[plan]!.map((module_key) => ({ plan_id: `p-${plan}`, module_key }));
+    signIn("u-admin-c", ORG_C);
+    await expect(render()).resolves.toBeTruthy();
+  });
+});

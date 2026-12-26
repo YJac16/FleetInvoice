@@ -9,7 +9,8 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-heading);
+  --font-heading: var(--font-sans);
+  --color-field: var(--field);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -55,6 +56,18 @@
   Light surfaces by default, Deep Navy chrome in dark mode, Go Blue accent.
 */
 :root {
+  /* Nav rail: light in light mode, navy in dark mode (see .dark). */
+  --rail-bg: #ffffff;
+  --rail-fg: #0b1f3b;
+  --rail-muted: #5a6b82;
+  --rail-hover: #f1f5f9;
+  --rail-active-bg: #e6f0ff;
+  --rail-active-fg: #0050c8;
+  --rail-accent: #006dff;
+  --rail-border: #d5dde6;
+  --rail-focus: #006dff;
+  --rail-logo-fg: #0b1f3b;
+  --rail-dot: #b45309;
   --background: #e8edf2;
   --foreground: #0b1f3b;
   --card: #ffffff;
@@ -95,25 +108,44 @@
 }
 
 .dark {
+  --rail-bg: #0b1f3b;
+  --rail-fg: #dbe4f0;
+  --rail-muted: #9fb3cc;
+  --rail-hover: #16304f;
+  --rail-active-bg: rgba(0, 109, 255, 0.22);
+  --rail-active-fg: #ffffff;
+  --rail-accent: #006dff;
+  --rail-border: rgba(255, 255, 255, 0.1);
+  --rail-focus: #ffffff;
+  --rail-logo-fg: #ffffff;
+  --rail-dot: #ffb020;
+  /* Dark surface steps: page (#071428) -> card (#0e2646) -> field (#17325a). Each step is visibly lighter. */
   --background: #071428;
   --foreground: #e8edf2;
-  --card: #0b1f3b;
+  --card: #0e2646;
   --card-foreground: #e8edf2;
-  --popover: #0b1f3b;
+  --popover: #0e2646;
   --popover-foreground: #e8edf2;
   --primary: #e8edf2;
   --primary-foreground: #0b1f3b;
-  --secondary: #152a47;
+  --secondary: #17325a;
   --secondary-foreground: #e8edf2;
-  --muted: #152a47;
-  --muted-foreground: #9ca3af;
+  --muted: #17325a;
+  --muted-foreground: #aebbd0;
   --accent: #006dff;
   --accent-foreground: #ffffff;
+  /* Inputs, selects and textareas: lighter than the card, with a crisp border. */
+  --field: #17325a;
+  /* Primary call to action: Go Blue with white text (5.2:1), not a solid white button. */
+  --cta: #2563eb;
+  --cta-foreground: #ffffff;
+  --cta-hover: #1d4ed8;
+  --cta-ring: rgba(147, 180, 255, 0.6);
   --destructive: #ef4444;
   --success: #00d68f;
   --warning: #f59e0b;
-  --border: #152a47;
-  --input: #152a47;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.2);
   --ring: #006dff;
   --chart-1: #006dff;
   --chart-2: #e8edf2;
@@ -126,7 +158,7 @@
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #006dff;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #152a47;
+  --sidebar-border: rgba(255, 255, 255, 0.12);
   --sidebar-ring: #006dff;
 }
 
@@ -139,12 +171,23 @@
     @apply bg-background text-foreground antialiased;
   }
 
+  /* One heading style everywhere: Geist sans, semibold (no serif). */
   h1,
   h2,
   h3,
   h4 {
-    font-family: var(--font-heading);
+    font-family: var(--font-sans);
+    font-weight: 600;
   }
+}
+
+/*
+  Dark mode: every bordered text input, select and textarea uses the field fill, so a native <select>
+  (e.g. Vehicle on /driver/incidents/new) always matches the text inputs. Unlayered on purpose: it must
+  beat per-component bg-background utilities. Disabled controls keep their own muted fill.
+*/
+.dark :is(input, select, textarea)[class*="border-input"]:not(:disabled):not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  background-color: var(--field);
 }
 
 @media print {
@@ -262,13 +305,50 @@
   }
 
   /*
-    The driver tab bar is fixed and adds the home-indicator inset itself.
-    pb-24 cleared the icons only, so the last controls sat under the bar on
-    iPhone. Keep every driver tab's scroll padding at the old tab allowance
-    plus that inset.
+    The floating driver dock is 66px tall, 12px off the bottom, plus the
+    home-indicator inset. Clear all of that and leave room to breathe so the
+    last control on every driver page sits fully above the bar at 390/320.
   */
   .driver-tab-clearance {
-    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(66px + 12px + 2.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* The page itself scrolls (html), so anchors, focus and scrollIntoView stop above the dock too. */
+  html:has(.driver-tab-clearance) {
+    scroll-padding-bottom: calc(66px + 12px + 1rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* Driver incident pages: content ends one full dock height (plus safe area) above the bottom edge. */
+  .driver-incident-page {
+    padding-bottom: calc(66px + 12px + 1rem + env(safe-area-inset-bottom, 0px));
+  }
+  /*
+    Form routes (e.g. /driver/incidents/new) hide the floating dock so it can never
+    cover a field. Content then only needs the sticky action bar's clearance.
+  */
+  .driver-portal[data-dock-hidden] .driver-tab-clearance {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(.driver-portal[data-dock-hidden]) {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  .driver-portal[data-dock-hidden] .driver-incident-page {
+    padding-bottom: 0;
+  }
+  .driver-portal[data-dock-hidden] .driver-incident-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    margin-inline: -1rem;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border);
+    background: color-mix(in oklch, var(--background) 96%, transparent);
+    backdrop-filter: blur(8px);
+  }
+  .driver-portal[data-dock-hidden] .driver-tab-clearance :is(input, select, textarea, button, a, summary, [tabindex]) {
+    scroll-margin-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* Focused or tapped fields scroll clear of the floating dock, not just the page end. */
+  .driver-tab-clearance :is(input, select, textarea, button, a, summary, [tabindex]) {
+    scroll-margin-bottom: calc(66px + 12px + 1.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   @media (max-width: 359px) {
@@ -301,19 +381,47 @@
   }
 }
 
-/* Sonner's close control is 20px. On a phone it needs a 44px target and must stay inside the toast. */
-@media (max-width: 767px) {
-  [data-sonner-toast][data-styled="true"] {
-    padding-right: 52px !important;
-  }
+/*
+ * Sonner's close control: a clean borderless × (no ring, fill or shadow) in light and dark,
+ * with a 44px invisible tap target kept inside the toast on desktop and phone.
+ */
+[data-sonner-toast][data-styled="true"] {
+  padding-right: 52px !important;
+}
 
+[data-sonner-toast][data-styled="true"] [data-close-button] {
+  top: 8px !important;
+  right: 4px !important;
+  left: auto !important;
+  width: 44px !important;
+  height: 44px !important;
+  transform: none !important;
+  border: none !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: var(--muted-foreground) !important;
+  opacity: 1 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 150ms, color 150ms;
+}
+
+[data-sonner-toast][data-styled="true"] [data-close-button]:hover {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent) !important;
+  color: var(--foreground) !important;
+}
+
+[data-sonner-toast][data-styled="true"] [data-close-button]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  box-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
   [data-sonner-toast][data-styled="true"] [data-close-button] {
-    top: 8px !important;
-    right: 4px !important;
-    left: auto !important;
-    width: 44px !important;
-    height: 44px !important;
-    transform: none !important;
+    transition: none;
   }
 }
 
@@ -334,6 +442,240 @@
   [data-demo-bar]:not([data-pref="expanded"]) [data-demo-bar-pill] { display: flex; }
   [data-demo-bar]:not([data-pref="expanded"]) [data-demo-bar-expanded] { display: none; }
 }
+/*
+ * Position + reserved space honour the safe-area insets. With a driver/employee
+ * tab bar ([data-bottom-nav], 4rem + safe area) the bar sits above it instead
+ * of over it; the tab-bar pages already clear the nav in their own padding.
+ */
+:root {
+  --bottom-nav-height: 4rem;
+  --demo-bar-offset: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  --demo-bar-reserve-extra: env(safe-area-inset-bottom, 0px);
+}
+body:has([data-bottom-nav]) {
+  --demo-bar-offset: calc(0.75rem + var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+  --demo-bar-reserve-extra: 0px;
+}
+/* Driver dock floats 12px above the edge and is 66px tall. */
+body:has([data-dock]) {
+  --bottom-nav-height: calc(66px + 12px);
+}
+[data-demo-bar] {
+  right: calc(0.75rem + env(safe-area-inset-right, 0px));
+  bottom: var(--demo-bar-offset);
+}
 body:has([data-demo-bar]) {
-  padding-bottom: calc(var(--demo-bar-height, 2rem) + 0.75rem);
+  padding-bottom: calc(var(--demo-bar-height, 2rem) + 0.75rem + var(--demo-bar-reserve-extra, 0px));
+}
+
+/*
+ * A fixed bar covers labels, switches and status pills mid-scroll (bottom right
+ * at 1440 sits over right-aligned toggles), so at every width the bar sits in
+ * normal flow at the end of the page instead (nothing is ever overlapped). With a tab bar, the page is padded by the tab bar height so the
+ * bar is not hidden behind it. The inline body padding set by the panel is
+ * overridden here because the bar no longer floats.
+ */
+@media all {
+  [data-demo-bar] {
+    position: static !important;
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.5rem 0.75rem;
+  }
+  body:has([data-demo-bar]) {
+    padding-bottom: 0 !important;
+  }
+  body:has([data-demo-bar]):has([data-bottom-nav]) {
+    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* Never on paper or in a printed/saved PDF. */
+@media print {
+  [data-demo-bar] {
+    display: none !important;
+  }
+  body:has([data-demo-bar]) {
+    padding-bottom: 0 !important;
+  }
+  /* Toasts (e.g. the PDF fallback's Print button) never land on the invoice. */
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+}
+
+/*
+ * Motion tokens (twins of lib/motion.ts). Durations 150-300ms (charts 400ms),
+ * ease-out entering, ease-in leaving. Only transform and opacity are animated.
+ */
+:root {
+  --motion-fast: 150ms;
+  --motion-base: 250ms;
+  --motion-slow: 300ms;
+  --motion-chart: 400ms;
+  --motion-stagger: 40ms;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/*
+ * GoOps motion for admin/manager views (cards, charts, pop-outs). Once-only
+ * except the skeleton shimmer. Everything is switched off by the global guard
+ * under prefers-reduced-motion: reduce (below).
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes go-rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes go-grow-x {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  @keyframes go-grow-y {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+  }
+  @keyframes go-pop {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes go-menu-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes go-menu-out {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: scale(0.96); }
+  }
+  @keyframes go-shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
+  .go-rise {
+    animation: go-rise var(--motion-base) var(--ease-out) both;
+    animation-delay: calc(min(var(--go-i, 0), 8) * var(--motion-stagger));
+  }
+  /* Children of a .go-stagger grid get their stagger index from position (max 8). */
+  .go-stagger > :nth-child(1) { --go-i: 0; }
+  .go-stagger > :nth-child(2) { --go-i: 1; }
+  .go-stagger > :nth-child(3) { --go-i: 2; }
+  .go-stagger > :nth-child(4) { --go-i: 3; }
+  .go-stagger > :nth-child(5) { --go-i: 4; }
+  .go-stagger > :nth-child(6) { --go-i: 5; }
+  .go-stagger > :nth-child(7) { --go-i: 6; }
+  .go-stagger > :nth-child(n + 8) { --go-i: 7; }
+  .go-grow-x {
+    transform-origin: left center;
+    animation: go-grow-x var(--motion-chart) var(--ease-out) both;
+  }
+  .go-grow-y {
+    transform-origin: center bottom;
+    animation: go-grow-y var(--motion-chart) var(--ease-out) both;
+  }
+  .go-pop {
+    transform-origin: center;
+    animation: go-pop var(--motion-slow) var(--ease-out) both;
+  }
+  /* Rail pop-out: grows from the icon it hangs off (left edge), leaves with ease-in. */
+  .go-menu {
+    transform-origin: left top;
+    animation: go-menu-in var(--motion-fast) var(--ease-out) both;
+  }
+  .go-menu[data-leaving] {
+    animation: go-menu-out var(--motion-fast) var(--ease-in) both;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .go-lift {
+      transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
+    }
+    .go-lift:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px -10px rgb(11 31 59 / 0.35);
+    }
+  }
+  .go-lift:active {
+    transform: scale(0.99);
+  }
+  /* Theme switch: next ThemeTransition adds .theme-anim for ~260ms after a change (never on first paint). */
+  html.theme-anim,
+  html.theme-anim *,
+  html.theme-anim *::before,
+  html.theme-anim *::after {
+    transition:
+      background-color 200ms var(--ease-out),
+      color 200ms var(--ease-out),
+      border-color 200ms var(--ease-out),
+      fill 200ms var(--ease-out),
+      stroke 200ms var(--ease-out) !important;
+  }
+}
+
+/*
+ * Motion (<=300ms, opacity only, off under reduced motion). Skeletons fade in
+ * once, then shimmer with a soft sweep (transform only); a skeleton inside a
+ * PageFadeIn grid skips its own fade so there is only one.
+ */
+@keyframes skeleton-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="skeleton"] {
+    position: relative;
+    overflow: hidden;
+    animation: skeleton-fade-in 300ms ease-out;
+  }
+  [data-slot="skeleton"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.4), transparent);
+    animation: go-shimmer 1.6s var(--ease-out) infinite;
+  }
+  .dark [data-slot="skeleton"]::after {
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent);
+  }
+  [data-skeleton-fade] [data-slot="skeleton"] {
+    animation: none;
+  }
+  /* One toast style: sonner's 400ms enter/exit tightened to 300ms. */
+  [data-sonner-toast] {
+    transition: transform 300ms, opacity 300ms, height 300ms, box-shadow 200ms !important;
+  }
+}
+/*
+ * Global reduced-motion guard: every animation and transition in the app
+ * collapses to an instant change (opacity-only fades become instant too).
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .go-lift {
+    transform: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="skeleton"] { animation: none; }
+  [data-slot="skeleton"]::after { display: none; }
+  [data-sonner-toast] { transition: none !important; animation: none !important; }
+}
+
+/* Personal table density (My account > Display). Screen only; print layouts are untouched. */
+@media screen {
+  html.density-compact [data-slot="table-head"] {
+    height: 2rem;
+  }
+  html.density-compact [data-slot="table-cell"] {
+    padding-block: 0.25rem;
+  }
 }
