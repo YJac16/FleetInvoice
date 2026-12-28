@@ -7,6 +7,7 @@
 -- Source orgs (Demo Yaseen Org, Demo Fadia Org) and Cape Shuttle Ops are only
 -- read, never written. Refuses to run while a source org is archived: run
 -- supabase/rollback-archive-source-orgs.sql first.
+-- (Revised for the 3-owner merge: also lifts the fuel_fillup_price_events append-only guard.)
 -- Set app.jacobs_target_slug to target a different slug (default jacobs-org).
 -- =============================================================================
 
@@ -75,6 +76,10 @@ begin
     alter table public.workshop_bills disable trigger workshop_bills_final_lock;
     alter table public.workshop_bill_lines disable trigger workshop_bill_lines_final_lock;
   end if;
+  -- 00107 fuel slips: price events are append-only and cascade from fuel_fillups
+  if to_regclass('public.fuel_fillup_price_events') is not null then
+    alter table public.fuel_fillup_price_events disable trigger fuel_fillup_price_events_append_only;
+  end if;
 end;
 $tg$;
 
@@ -123,6 +128,10 @@ begin
   if to_regclass('public.workshop_bills') is not null then
     alter table public.workshop_bills enable trigger workshop_bills_final_lock;
     alter table public.workshop_bill_lines enable trigger workshop_bill_lines_final_lock;
+  end if;
+  -- 00107 fuel slips: price events are append-only and cascade from fuel_fillups
+  if to_regclass('public.fuel_fillup_price_events') is not null then
+    alter table public.fuel_fillup_price_events enable trigger fuel_fillup_price_events_append_only;
   end if;
 end;
 $tg$;

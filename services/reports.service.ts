@@ -157,7 +157,7 @@ async function loadActorNames(organisationId: string): Promise<ActorNameMap> {
 
 export type BuildOpsReportOptions = {
   includeFuelAmounts?: boolean;
-  /** All (default) / Yaseen / Fadia. Totals always describe the filtered rows. */
+  /** All (default) / Yaseen / Fadia / Mansur. Totals always describe the filtered rows. */
   owner?: OwnerFilter;
   /** Pre-loaded lookups (tests, or callers that already hold them). */
   ownerLookup?: OwnerLookup;

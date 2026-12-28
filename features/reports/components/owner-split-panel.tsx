@@ -20,9 +20,9 @@ function fmt(metric: OwnerSplitMetric, value: number): string {
 }
 
 /**
- * Owner subtotals (Yaseen, Fadia, Unassigned when non-zero) with a
+ * Owner subtotals (Yaseen, Fadia, Mansur, Unassigned when non-zero) with a
  * "Combined view" switch. Split is the default; combined shows one All line
- * (All = Yaseen + Fadia + Unassigned).
+ * (All = Yaseen + Fadia + Mansur + Unassigned).
  */
 export function OwnerSplitPanel({
   split,
