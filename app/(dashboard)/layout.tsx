@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { requireRole } from "@/lib/auth/require-permission";
+import { resolveExtraNav } from "@/lib/extra-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -26,12 +27,15 @@ export default async function DashboardLayout({
     "platform_owner"
   );
 
+  const extraNav = await resolveExtraNav(session);
+
   return (
     <AppShell
       profile={session.profile}
       memberships={session.memberships}
       activeOrganisationId={session.activeOrganisationId}
       isPlatformOwner={session.isPlatformOwner}
+      extraNav={extraNav}
     >
       {children}
     </AppShell>

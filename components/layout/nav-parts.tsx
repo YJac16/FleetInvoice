@@ -13,7 +13,13 @@ import {
   type NavBadgeMap,
   type NavSection,
 } from "@/lib/nav-model";
-import { MAIN_NAV, SECONDARY_NAV, type NavItem } from "@/lib/navigation";
+import {
+  MAIN_NAV,
+  PLATFORM_NAV_ITEM,
+  PROFITABILITY_NAV_ITEM,
+  SECONDARY_NAV,
+  type NavItem,
+} from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 /** Nav colours come from the --rail-* tokens in globals.css (light rail, navy in dark mode). */
@@ -23,18 +29,22 @@ import { cn } from "@/lib/utils";
  * module). Nothing here widens what a role can see.
  */
 export function useVisibleNav(pathname: string) {
-  const { can, canModule, isPlatformOwner } = useOrg();
+  const { can, canModule, isPlatformOwner, extraNav } = useOrg();
 
   return useMemo(() => {
     const visible = (item: NavItem) =>
       !isHiddenRoute(item.href, { isPlatformOwner }) &&
       can(item.permission) &&
       canModule(item.module);
-    const sections = buildSections(MAIN_NAV.filter(visible));
+    const gated = [
+      ...(extraNav?.profitability ? [PROFITABILITY_NAV_ITEM] : []),
+      ...(extraNav?.platform ? [PLATFORM_NAV_ITEM] : []),
+    ];
+    const sections = buildSections([...MAIN_NAV.filter(visible), ...gated]);
     const settings = SECONDARY_NAV.filter(visible);
     const active = resolveActive(pathname, sections, settings.map((s) => s.href));
     return { sections, settings, active };
-  }, [can, canModule, isPlatformOwner, pathname]);
+  }, [can, canModule, isPlatformOwner, extraNav, pathname]);
 }
 
 export type ActiveInfo = ReturnType<typeof useVisibleNav>["active"];

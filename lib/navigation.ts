@@ -22,6 +22,8 @@ import {
   Building,
   Radar,
   ShieldCheck,
+  TrendingUp,
+  Server,
   type LucideIcon,
 } from "lucide-react";
 
@@ -140,6 +142,28 @@ export function isNavItemVisible(
   if (!hasPermission(ctx.role, item.permission, ctx.isPlatformOwner)) return false;
   return ctx.isPlatformOwner || hasModule(ctx.entitledModules, item.module);
 }
+
+/**
+ * Gated links, NOT part of MAIN_NAV: they are drawn only when the server says the viewer may
+ * open them (see lib/extra-nav.ts). Profitability: Scale plan + organisation admin / platform
+ * owner. Platform: platform owner only. permission/module are placeholders for the NavItem shape.
+ */
+export const PROFITABILITY_NAV_ITEM: NavItem = item(
+  "Profitability",
+  "/profitability",
+  TrendingUp,
+  "dashboard:view",
+  "finance",
+  "core"
+);
+export const PLATFORM_NAV_ITEM: NavItem = item(
+  "Platform",
+  "/platform",
+  Server,
+  "dashboard:view",
+  "system",
+  "core"
+);
 
 export const SECONDARY_NAV: NavItem[] = [
   item("Settings", "/settings", Settings, "settings:view", "system"),
