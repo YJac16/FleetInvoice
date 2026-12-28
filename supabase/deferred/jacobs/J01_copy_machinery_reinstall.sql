@@ -1,9 +1,20 @@
 -- =============================================================================
 -- J01: Jacobs Org copy machinery reinstall (idempotent). DEFERRED, NOT A MIGRATION.
 --
---   Contents = 00091 lines 50-580 VERBATIM: public.org_copy_map (+ index, RLS,
---   grants), org_copy_remap(), org_copy_dedupe(), org_copy_table(),
---   copy_orgs_to_jacobs_org() and their revoke / grant statements.
+--   Contents = 00091 lines 50-580 plus the 3-owner-merge extension. The extension
+--   is ONLY the blocks fenced by "J01-EXT-BEGIN" / "J01-EXT-END" (additive; the
+--   dry run proves that removing them leaves 00091 lines 50-580 byte for byte):
+--     * org_copy_dedupe_plain()            dedupe for tables with no deleted_at
+--     * org_vehicle_categories             copied BEFORE vehicles, so
+--                                          vehicles.category_id can never abort a copy
+--     * org_invoice_banking                Fadia's default ('') stays the target default;
+--                                          Yaseen's default moves to owner 'yaseen'
+--     * org_settings (Fadia preferred), org_role_modules, org_required_driver_docs,
+--       dashboard_role_defaults, notification_org_defaults, maintenance_service_types /
+--       intervals / vehicle intervals, custom fields, incidents (+ children),
+--       geofences, gps_points, gps_last_positions
+--   Base machinery: public.org_copy_map (+ index, RLS, grants), org_copy_remap(),
+--   org_copy_dedupe(), org_copy_table(), copy_orgs_to_jacobs_org(), grants.
 --
 --   Deliberately NOT included: 00091 lines 581-855, the
 --   generate_driver_weekly_invoice rewrite. That body would clobber the live
@@ -11,9 +22,11 @@
 --
 --   Idempotent: CREATE TABLE / INDEX IF NOT EXISTS, CREATE OR REPLACE FUNCTION,
 --   REVOKE / GRANT. Safe to run twice; org_copy_map rows are never touched.
---   Does not run a copy. Needs: organisations, subscriptions, plans (growth),
---   organisation_members and every table org_copy_table() names, i.e. the
---   current live schema.
+--   Does not run a copy. Needs the current live schema (00098-00121 applied).
+--   Never copied (by design; J06 reports them, and fails if a source has rows in a
+--   table that is neither copied nor on its allowlist): notification_outbox,
+--   invitations, qr_tokens, compliance_*, push_*, notification_reads / user prefs,
+--   dashboard_user_prefs, white_label_configs, subscriptions (the target gets its own).
 -- Rollback: rollback-J01_copy_machinery.sql
 -- =============================================================================
 
@@ -368,6 +381,17 @@ begin
   perform public.org_copy_dedupe(p_batch_id, p_source_org_ids, 'employees',
     'nullif(lower(btrim(s.employee_number)), '''')');
 
+  -- J01-EXT-BEGIN
+  -- 00098-00121 tables with unique names / keys (no deleted_at / created_at, so the
+  -- plain dedupe). Categories first: the interval keys below remap through them.
+  perform public.org_copy_dedupe_plain(p_batch_id, p_source_org_ids, 'org_vehicle_categories', 'lower(btrim(s.name))');
+  perform public.org_copy_dedupe_plain(p_batch_id, p_source_org_ids, 'maintenance_service_types', 'lower(btrim(s.name))');
+  perform public.org_copy_dedupe_plain(p_batch_id, p_source_org_ids, 'maintenance_intervals',
+    format('public.org_copy_remap(%L::uuid, ''maintenance_categories'', s.category_id)::text', p_batch_id));
+  perform public.org_copy_dedupe_plain(p_batch_id, p_source_org_ids, 'maintenance_vehicle_intervals',
+    format('public.org_copy_remap(%L::uuid, ''vehicles'', s.vehicle_id)::text || '':'' || public.org_copy_remap(%L::uuid, ''maintenance_categories'', s.category_id)::text', p_batch_id, p_batch_id));
+  -- J01-EXT-END
+
   -- Master data
   perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'companies');
   perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'areas');
@@ -379,6 +403,11 @@ begin
   perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'schedules');
   perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'employees');
   perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'drivers');
+  -- J01-EXT-BEGIN
+  -- vehicles.category_id -> org_vehicle_categories: categories MUST exist first, so a
+  -- category added before cutover can never abort the vehicle copy.
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'org_vehicle_categories');
+  -- J01-EXT-END
   perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'vehicles');
   perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'driver_vehicle_assignments');
   perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'driver_invoice_print_overrides');
@@ -514,6 +543,79 @@ begin
       'coalesce((select x.new_id from public.org_copy_map x where x.batch_id = %L::uuid and x.source_id = s.entity_id and x.source_table <> ''organisation_members'' limit 1), s.entity_id)',
       p_batch_id)));
 
+  -- J01-EXT-BEGIN
+  -- ------------------------------------------------------------------------
+  -- 00098-00121 org-scoped tables (3-owner merge). Each copy is a no-op when a
+  -- table is absent or empty. Keyed-by-organisation config: the first source org
+  -- wins a key collision; org_settings prefers the LAST source (Fadia).
+  -- ------------------------------------------------------------------------
+  -- org_settings: one row per org; prefer the last source that has one.
+  if to_regclass('public.org_settings') is not null then
+    insert into public.org_settings
+    select (jsonb_populate_record(null::public.org_settings,
+             to_jsonb(os) || jsonb_build_object('organisation_id', v_target))).*
+    from public.org_settings os
+    where os.organisation_id = any (p_source_org_ids)
+    order by array_position(p_source_org_ids, os.organisation_id) desc
+    limit 1;
+  end if;
+
+  -- org_invoice_banking (PK organisation_id + owner_tag). organisations_capture_banking
+  -- may already have written a target row from settings; the real source rows replace it.
+  -- The FIRST source's default ('') block moves to owner 'yaseen', so the LAST source's
+  -- default ('') block (Fadia's) stays the target default and nothing collides.
+  if to_regclass('public.org_invoice_banking') is not null then
+    delete from public.org_invoice_banking where organisation_id = v_target;
+    perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'org_invoice_banking',
+      jsonb_build_object('owner_tag', format(
+        'case when s.organisation_id = %L::uuid and s.owner_tag = '''' and exists (
+                   select 1 from public.org_invoice_banking o2
+                   where o2.organisation_id = any (%L::uuid[]) and o2.organisation_id <> s.organisation_id
+                     and o2.owner_tag = '''')
+              then ''yaseen'' else s.owner_tag end',
+        p_source_org_ids[1], p_source_org_ids)));
+  end if;
+
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'org_role_modules');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'org_required_driver_docs');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'dashboard_role_defaults');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'notification_org_defaults');
+
+  -- maintenance service types / intervals
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'maintenance_service_types');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'maintenance_intervals');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'maintenance_vehicle_intervals');
+
+  -- custom fields (entity_id points at a driver / vehicle: remap through the copy map)
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'org_custom_field_defs');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'custom_field_values',
+    jsonb_build_object('entity_id', format(
+      'coalesce((select x.new_id from public.org_copy_map x where x.batch_id = %L::uuid and x.source_id = s.entity_id and x.source_table in (''drivers'', ''vehicles'') limit 1), s.entity_id)',
+      p_batch_id)));
+
+  -- incidents; a reference code already taken by an earlier source org is suffixed
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'incidents',
+    jsonb_build_object('reference_code', format(
+      'case when exists (select 1 from public.incidents o2
+                         where o2.organisation_id = any (%L::uuid[]) and o2.organisation_id <> s.organisation_id
+                           and array_position(%L::uuid[], o2.organisation_id) < array_position(%L::uuid[], s.organisation_id)
+                           and o2.reference_code = s.reference_code and o2.deleted_at is null)
+            then s.reference_code || ''-'' || left(s.organisation_id::text, 4) else s.reference_code end',
+      p_source_org_ids, p_source_org_ids, p_source_org_ids)));
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'incident_parties');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'incident_injuries');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'incident_photos');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'incident_quotes');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'incident_financials');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'incident_events');
+
+  -- geofences + GPS history (so it is not stranded in the archived source orgs)
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'geofences');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'geofence_events');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'gps_points');
+  perform public.org_copy_table(p_batch_id, p_source_org_ids, v_target, 'gps_last_positions');
+
+  -- J01-EXT-END
   -- Self-check: no-dedupe tables copy 1:1 and money matches to the cent.
   for v_check in
     select * from (values
@@ -549,6 +651,63 @@ revoke all on function public.org_copy_dedupe(uuid, uuid[], text, text, text) fr
 revoke all on function public.org_copy_table(uuid, uuid[], uuid, text, jsonb) from public, anon, authenticated;
 revoke all on function public.copy_orgs_to_jacobs_org(uuid[], text, text, uuid) from public, anon, authenticated;
 grant execute on function public.copy_orgs_to_jacobs_org(uuid[], text, text, uuid) to service_role;
+
+-- J01-EXT-BEGIN
+-- ---------------------------------------------------------------------------
+-- Like org_copy_dedupe, for tables WITHOUT deleted_at / created_at
+-- (org_vehicle_categories, maintenance_service_types, ...). Maps duplicate
+-- source rows (same key) onto the survivor's new id; survivor = first source org
+-- in p_sources, then id. p_key is an SQL expression over alias s.
+-- ---------------------------------------------------------------------------
+create or replace function public.org_copy_dedupe_plain(
+  p_batch uuid,
+  p_sources uuid[],
+  p_table text,
+  p_key text
+)
+returns integer
+language plpgsql
+set search_path = pg_catalog, public
+as $$
+declare
+  v_n integer;
+begin
+  if to_regclass('public.' || p_table) is null then
+    return 0;
+  end if;
+  execute format(
+    'insert into public.org_copy_map (batch_id, source_org_id, source_table, source_id, new_id)
+     select $1, s.organisation_id, %L, s.id, gen_random_uuid()
+     from public.%I s where s.organisation_id = any ($2)
+     on conflict do nothing',
+    p_table, p_table
+  ) using p_batch, p_sources;
+
+  execute format(
+    'with k as (
+       select s.id,
+              row_number() over w as rn,
+              first_value(s.id) over w as first_id
+       from public.%1$I s
+       where s.organisation_id = any ($2) and (%2$s) is not null
+       window w as (partition by (%2$s) order by array_position($2, s.organisation_id), s.id)
+     )
+     update public.org_copy_map m
+     set new_id = f.new_id
+     from k
+     join public.org_copy_map f
+       on f.batch_id = $1 and f.source_table = %3$L and f.source_id = k.first_id
+     where k.rn > 1
+       and m.batch_id = $1 and m.source_table = %3$L and m.source_id = k.id',
+    p_table, p_key, p_table
+  ) using p_batch, p_sources;
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$$;
+
+revoke all on function public.org_copy_dedupe_plain(uuid, uuid[], text, text) from public, anon, authenticated;
+-- J01-EXT-END
 
 
 commit;

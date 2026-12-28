@@ -1,41 +1,58 @@
 -- =============================================================================
 -- J05: Mansur tagging + invoice banking, in the Jacobs target org ONLY.
 --      DEFERRED, NOT A MIGRATION. Needs 00125 (owner tag 'mansur') and a copy
---      run (J03). Idempotent. Source orgs are only read.
+--      run (J01 + J03). Idempotent. Source orgs are only read.
 --
 --   1. Tag Freddy (driver) and vehicle 9116WP with owner_tag = 'mansur'.
 --      (Existing invoices are not re-tagged: a driver-week invoice resolves
 --      its owner from the driver, lib/owner-tag.ts resolveInvoiceOwner.)
---   2. target.settings.invoice_print := Fadia Org's settings.invoice_print
---      (org default: Shaheed, ABSA ...0256). When 00118 is applied
---      (public.org_invoice_banking), Fadia's org-default banking row ('')
---      is copied to the target too.
---   3. Per-driver banking overrides (driver_invoice_print_overrides) in the
---      target, never overwritten when one already exists:
---        Freddy           copied from Fadia Org's override  (ABSA ...0332)
---        Yaseen, Paulin   copied from Yaseen Org's override, else built from
---                         Yaseen Org's settings.invoice_print / 00118 default
---                         block                              (FNB  ...3170)
---      The copy (00091) already carries source override rows across; this step
---      verifies them and fills any gap.
---   Live runs assert the account-number suffixes (0256 / 0332 / 3170); a
---   mismatch raises and rolls everything back. Demo runs (fake DEMO-ACC data)
---   assert presence only.
+--   2. target.settings.invoice_print := Fadia Org's settings.invoice_print, and the
+--      target org default banking (org_invoice_banking owner '') := Fadia's
+--      (Shaheed, ABSA ...0256). J01 already copies it; this re-asserts it.
+--   3. Per-driver banking overrides (driver_invoice_print_overrides) in the target:
+--        Freddy                       Fadia Org's override (ABSA ...0332, Mansur Jacobs)
+--        EVERY live driver copied     Yaseen Org's banking block (FNB ...3170), from
+--        from the Yaseen source org   org_invoice_banking('') else settings.invoice_print.
+--                                     Live: Yaseen Jacobs, Paulin, Yaseen Driver (and any
+--                                     other driver in that org), so none of them can fall
+--                                     back to Shaheed's org default.
+--      An override that already has a banking block is kept (live: must end 3170).
+--   4. Before the first change J05 saves the prior state it is about to overwrite in
+--      public.jacobs_j05_snapshot (first state wins, so a re-run never clobbers it);
+--      rollback-J05 restores exactly that.
+--   Live runs assert the account-number suffixes (0256 / 0332 / 3170); a mismatch
+--   raises and rolls everything back. Demo runs (fake DEMO-ACC data) assert
+--   presence only.
 --
 --   PARAMETERS
 --     app.jacobs_mode  'demo' | 'live'                                 (required)
 --     app.jacobs_target_slug  (default jacobs-org)
 --     app.jacobs_src_yaseen, app.jacobs_src_fadia   source org ids
 --          (demo default: 5eed...0001 / 5eed...0002; live: required)
---     app.jacobs_driver_freddy / _yaseen / _paulin  exact driver full names
---          (live default Freddy / Yaseen / Paulin; demo 'Freddy Demo' ...)
+--     app.jacobs_driver_freddy  exact full name (live default Freddy; demo 'Freddy Demo')
+--     app.jacobs_yaseen_drivers comma list of names that MUST exist among the drivers
+--          copied from the Yaseen Org (live default 'Yaseen Jacobs,Paulin,Yaseen Driver';
+--          demo default 'Yaseen Demo,Paulin Demo'). All other Yaseen-Org drivers get the
+--          override too.
 --     app.jacobs_mansur_vehicle  registration (live default 9116WP,
 --          demo default CA-DEMO-F2); compared with spaces/case ignored
 --     app.jacobs_confirm_live = 'tag-live' (live only)
--- Undo: rollback-J05_mansur_tags_and_banking.sql
+-- Undo: rollback-J05_mansur_tags_and_banking.sql (exact restore from the snapshot)
 -- =============================================================================
 
 begin;
+
+create table if not exists public.jacobs_j05_snapshot (
+  target_org_id uuid not null,
+  kind text not null,
+  row_key text not null,
+  prior jsonb not null,
+  saved_at timestamptz not null default timezone('utc', now()),
+  primary key (target_org_id, kind, row_key)
+);
+alter table public.jacobs_j05_snapshot enable row level security;
+revoke all on public.jacobs_j05_snapshot from public, anon, authenticated;
+grant select, insert, update, delete on public.jacobs_j05_snapshot to service_role;
 
 do $j05$
 declare
@@ -45,23 +62,22 @@ declare
   v_src_y uuid;
   v_src_f uuid;
   v_batch uuid;
-  v_names text[];
+  v_freddy text;
+  v_required text[];
   v_reg text;
-  v_labels constant text[] := array['Freddy', 'Yaseen', 'Paulin'];
-  v_srcs uuid[];
   v_drv uuid;
   v_src_drv uuid;
   v_ovr jsonb;
-  v_def jsonb;
   v_ip jsonb;
   v_bank jsonb;
+  v_fad_bank jsonb;
   v_veh uuid;
   v_actor uuid;
   v_has_banking_tbl boolean := to_regclass('public.org_invoice_banking') is not null;
-  v_sfx text[] := array['0332', '3170', '3170'];
-  v_org_sfx constant text := '0256';
   v_acct text;
-  v_ix int;
+  v_name text;
+  v_row record;
+  v_prior record;
 begin
   if v_mode = 'demo' then
     if not (
@@ -73,10 +89,8 @@ begin
     end if;
     v_src_y := coalesce(nullif(current_setting('app.jacobs_src_yaseen', true), '')::uuid, '5eed0000-0000-4000-8000-000000000001');
     v_src_f := coalesce(nullif(current_setting('app.jacobs_src_fadia', true), '')::uuid, '5eed0000-0000-4000-8000-000000000002');
-    v_names := array[
-      coalesce(nullif(current_setting('app.jacobs_driver_freddy', true), ''), 'Freddy Demo'),
-      coalesce(nullif(current_setting('app.jacobs_driver_yaseen', true), ''), 'Yaseen Demo'),
-      coalesce(nullif(current_setting('app.jacobs_driver_paulin', true), ''), 'Paulin Demo')];
+    v_freddy := coalesce(nullif(current_setting('app.jacobs_driver_freddy', true), ''), 'Freddy Demo');
+    v_required := string_to_array(coalesce(nullif(current_setting('app.jacobs_yaseen_drivers', true), ''), 'Yaseen Demo,Paulin Demo'), ',');
     v_reg := coalesce(nullif(current_setting('app.jacobs_mansur_vehicle', true), ''), 'CA-DEMO-F2');
   elsif v_mode = 'live' then
     if coalesce(current_setting('app.jacobs_confirm_live', true), '') <> 'tag-live' then
@@ -87,10 +101,8 @@ begin
     if v_src_y is null or v_src_f is null then
       raise exception 'J05: live mode needs app.jacobs_src_yaseen and app.jacobs_src_fadia';
     end if;
-    v_names := array[
-      coalesce(nullif(current_setting('app.jacobs_driver_freddy', true), ''), 'Freddy'),
-      coalesce(nullif(current_setting('app.jacobs_driver_yaseen', true), ''), 'Yaseen'),
-      coalesce(nullif(current_setting('app.jacobs_driver_paulin', true), ''), 'Paulin')];
+    v_freddy := coalesce(nullif(current_setting('app.jacobs_driver_freddy', true), ''), 'Freddy');
+    v_required := string_to_array(coalesce(nullif(current_setting('app.jacobs_yaseen_drivers', true), ''), 'Yaseen Jacobs,Paulin,Yaseen Driver'), ',');
     v_reg := coalesce(nullif(current_setting('app.jacobs_mansur_vehicle', true), ''), '9116WP');
   else
     raise exception 'J05: set app.jacobs_mode to demo or live (got %)', nullif(v_mode, '');
@@ -113,110 +125,179 @@ begin
   perform set_config('app.preserve_audit_actor', 'true', true);
 
   -- 1. Mansur tags --------------------------------------------------------------
+  if (select count(*) from public.drivers d where d.organisation_id = v_target and d.deleted_at is null
+        and lower(btrim(d.full_name)) = lower(btrim(v_freddy))) <> 1 then
+    raise exception 'J05: driver "%" must match exactly one live driver in the target', v_freddy;
+  end if;
   select d.id into v_drv from public.drivers d
    where d.organisation_id = v_target and d.deleted_at is null
-     and lower(btrim(d.full_name)) = lower(btrim(v_names[1]));
-  if (select count(*) from public.drivers d where d.organisation_id = v_target and d.deleted_at is null
-        and lower(btrim(d.full_name)) = lower(btrim(v_names[1]))) <> 1 then
-    raise exception 'J05: driver "%" must match exactly one live driver in the target', v_names[1];
-  end if;
+     and lower(btrim(d.full_name)) = lower(btrim(v_freddy));
+  insert into public.jacobs_j05_snapshot (target_org_id, kind, row_key, prior)
+  select v_target, 'driver_tag', d.id::text, jsonb_build_object('owner_tag', d.owner_tag)
+    from public.drivers d where d.id = v_drv
+  on conflict do nothing;
   update public.drivers set owner_tag = 'mansur' where id = v_drv;
 
-  select vh.id into v_veh from public.vehicles vh
-   where vh.organisation_id = v_target and vh.deleted_at is null
-     and upper(regexp_replace(vh.registration_number, '\s', '', 'g')) = upper(regexp_replace(v_reg, '\s', '', 'g'));
   if (select count(*) from public.vehicles vh where vh.organisation_id = v_target and vh.deleted_at is null
         and upper(regexp_replace(vh.registration_number, '\s', '', 'g')) = upper(regexp_replace(v_reg, '\s', '', 'g'))) <> 1 then
     raise exception 'J05: vehicle "%" must match exactly one live vehicle in the target', v_reg;
   end if;
+  select vh.id into v_veh from public.vehicles vh
+   where vh.organisation_id = v_target and vh.deleted_at is null
+     and upper(regexp_replace(vh.registration_number, '\s', '', 'g')) = upper(regexp_replace(v_reg, '\s', '', 'g'));
+  insert into public.jacobs_j05_snapshot (target_org_id, kind, row_key, prior)
+  select v_target, 'vehicle_tag', vh.id::text, jsonb_build_object('owner_tag', vh.owner_tag)
+    from public.vehicles vh where vh.id = v_veh
+  on conflict do nothing;
   update public.vehicles set owner_tag = 'mansur' where id = v_veh;
 
-  -- 2. settings.invoice_print from Fadia Org --------------------------------------
+  -- 2. settings.invoice_print + org default banking from Fadia Org --------------------
+  insert into public.jacobs_j05_snapshot (target_org_id, kind, row_key, prior)
+  select v_target, 'org_settings', v_target::text,
+         jsonb_build_object('invoice_print', o.settings -> 'invoice_print')
+    from public.organisations o where o.id = v_target
+  on conflict do nothing;
   select o.settings -> 'invoice_print' into v_ip from public.organisations o where o.id = v_src_f;
   if v_ip is not null and jsonb_typeof(v_ip) = 'object' then
     update public.organisations
        set settings = coalesce(settings, '{}'::jsonb) || jsonb_build_object('invoice_print', v_ip)
      where id = v_target;
   else
-    raise notice 'J05: Fadia Org has no settings.invoice_print (00118 may have moved banking); target settings unchanged';
+    raise notice 'J05: Fadia Org has no settings.invoice_print (00118 moved banking to org_invoice_banking); target settings unchanged';
   end if;
   if v_has_banking_tbl then
-    insert into public.org_invoice_banking (organisation_id, owner_tag, banking)
-    select v_target, b.owner_tag, b.banking
-      from public.org_invoice_banking b
-     where b.organisation_id = v_src_f and b.owner_tag = ''
-    on conflict (organisation_id, owner_tag) do update
-      set banking = excluded.banking, updated_at = timezone('utc', now());
+    insert into public.jacobs_j05_snapshot (target_org_id, kind, row_key, prior)
+    select v_target, 'org_banking', '',
+           coalesce((select jsonb_build_object('exists', true, 'banking', b.banking)
+                       from public.org_invoice_banking b
+                      where b.organisation_id = v_target and b.owner_tag = ''),
+                    jsonb_build_object('exists', false))
+    on conflict do nothing;
+    select b.banking into v_fad_bank from public.org_invoice_banking b
+     where b.organisation_id = v_src_f and b.owner_tag = '';
+    if v_fad_bank is not null then
+      insert into public.org_invoice_banking (organisation_id, owner_tag, banking)
+      values (v_target, '', v_fad_bank)
+      on conflict (organisation_id, owner_tag) do update
+        set banking = excluded.banking, updated_at = timezone('utc', now());
+    end if;
   end if;
 
-  -- 3. Per-driver banking overrides -------------------------------------------------
-  --    org default of the Yaseen Org (fallback for Yaseen / Paulin)
-  select o.settings -> 'invoice_print' into v_def from public.organisations o where o.id = v_src_y;
-  v_bank := v_def -> 'banking';
-  if v_has_banking_tbl then
-    select coalesce(b.banking, v_bank) into v_bank
-      from (select 1) x left join public.org_invoice_banking b
-        on b.organisation_id = v_src_y and b.owner_tag = '';
-  end if;
-
-  v_srcs := array[v_src_f, v_src_y, v_src_y];
-  for v_ix in 1 .. 3 loop
-    if v_ix > 1 then
-      select d.id into v_drv from public.drivers d
-       where d.organisation_id = v_target and d.deleted_at is null
-         and lower(btrim(d.full_name)) = lower(btrim(v_names[v_ix]));
-      if (select count(*) from public.drivers d where d.organisation_id = v_target and d.deleted_at is null
-            and lower(btrim(d.full_name)) = lower(btrim(v_names[v_ix]))) <> 1 then
-        raise exception 'J05: driver "%" must match exactly one live driver in the target', v_names[v_ix];
-      end if;
-    end if;
-    -- the source driver is the one this target row was copied from
-    select m.source_id into v_src_drv from public.org_copy_map m
-     where m.batch_id = v_batch and m.source_table = 'drivers' and m.new_id = v_drv
-       and m.source_org_id = v_srcs[v_ix]
-     order by m.created_at limit 1;
-    if v_src_drv is null then
-      select m.source_id into v_src_drv from public.org_copy_map m
-       where m.batch_id = v_batch and m.source_table = 'drivers' and m.new_id = v_drv
-       order by m.created_at limit 1;
-    end if;
-
-    select p.settings into v_ovr from public.driver_invoice_print_overrides p where p.driver_id = v_drv;
+  -- 3a. Freddy's override (Fadia Org; ABSA ...0332) ----------------------------------
+  --     (v_drv is still Freddy's target driver id)
+  v_src_drv := (select m.source_id from public.org_copy_map m
+                 where m.batch_id = v_batch and m.source_table = 'drivers' and m.new_id = v_drv
+                   and m.source_org_id = v_src_f order by m.created_at limit 1);
+  select p.settings into v_ovr from public.driver_invoice_print_overrides p where p.driver_id = v_drv;
+  if v_ovr is null or jsonb_typeof(v_ovr -> 'banking') is distinct from 'object' then
+    select p.settings into v_ovr from public.driver_invoice_print_overrides p
+     where p.driver_id = v_src_drv and p.organisation_id = v_src_f;
     if v_ovr is null or jsonb_typeof(v_ovr -> 'banking') is distinct from 'object' then
-      -- gap: source override first, then (Yaseen / Paulin) the Yaseen Org default block
-      select p.settings into v_ovr from public.driver_invoice_print_overrides p
-       where p.driver_id = v_src_drv and p.organisation_id = any (array[v_src_y, v_src_f]);
-      if v_ovr is null or jsonb_typeof(v_ovr -> 'banking') is distinct from 'object' then
-        if v_ix = 1 or v_bank is null or jsonb_typeof(v_bank) <> 'object' then
-          raise exception 'J05: no banking override found for % (source driver %)', v_labels[v_ix], v_src_drv;
-        end if;
-        v_ovr := coalesce(v_ovr, '{}'::jsonb) || jsonb_build_object('banking', v_bank);
-      end if;
-      insert into public.driver_invoice_print_overrides (driver_id, organisation_id, settings, updated_by)
-      values (v_drv, v_target, v_ovr, v_actor)
-      on conflict (driver_id) do update set settings = excluded.settings;
-      raise notice 'J05: banking override for % filled from the source', v_labels[v_ix];
-    else
-      raise notice 'J05: banking override for % already present (kept)', v_labels[v_ix];
+      raise exception 'J05: no banking override found for % (source driver %)', v_freddy, v_src_drv;
     end if;
+    insert into public.jacobs_j05_snapshot (target_org_id, kind, row_key, prior)
+    select v_target, 'override', v_drv::text,
+           coalesce((select jsonb_build_object('exists', true, 'settings', p.settings)
+                       from public.driver_invoice_print_overrides p where p.driver_id = v_drv),
+                    jsonb_build_object('exists', false))
+    on conflict do nothing;
+    insert into public.driver_invoice_print_overrides (driver_id, organisation_id, settings, updated_by)
+    values (v_drv, v_target, v_ovr, v_actor)
+    on conflict (driver_id) do update set settings = excluded.settings;
+    raise notice 'J05: banking override for % filled from the source', v_freddy;
+  else
+    raise notice 'J05: banking override for % already present (kept)', v_freddy;
+  end if;
+  if v_mode = 'live' then
+    v_acct := (select p.settings -> 'banking' ->> 'account_number'
+                 from public.driver_invoice_print_overrides p where p.driver_id = v_drv);
+    if v_acct is null or right(regexp_replace(v_acct, '\s', '', 'g'), 4) <> '0332' then
+      raise exception 'J05: % account number does not end in 0332', v_freddy;
+    end if;
+  end if;
 
+  -- 3b. EVERY driver copied from the Yaseen Org gets the Yaseen banking block --------
+  v_bank := (select o.settings -> 'invoice_print' -> 'banking' from public.organisations o where o.id = v_src_y);
+  if v_has_banking_tbl then
+    v_bank := coalesce(
+      (select b.banking from public.org_invoice_banking b where b.organisation_id = v_src_y and b.owner_tag = ''),
+      v_bank);
+  end if;
+  if v_bank is null or jsonb_typeof(v_bank) <> 'object' or v_bank = '{}'::jsonb then
+    raise exception 'J05: the Yaseen Org has no banking block (org_invoice_banking / settings.invoice_print)';
+  end if;
+  if v_mode = 'live' and right(regexp_replace(coalesce(v_bank ->> 'account_number', ''), '\s', '', 'g'), 4) <> '3170' then
+    raise exception 'J05: the Yaseen Org banking account number does not end in 3170';
+  end if;
+
+  -- every required name must be a live target driver that came from the Yaseen Org
+  foreach v_name in array v_required loop
+    if not exists (
+      select 1 from public.drivers d
+       where d.organisation_id = v_target and d.deleted_at is null
+         and lower(btrim(d.full_name)) = lower(btrim(v_name))
+         and exists (select 1 from public.org_copy_map m
+                      where m.batch_id = v_batch and m.source_table = 'drivers' and m.new_id = d.id
+                        and m.source_org_id = v_src_y)
+    ) then
+      raise exception 'J05: required Yaseen-Org driver "%" not found among the drivers copied from the Yaseen Org', btrim(v_name);
+    end if;
+  end loop;
+
+  for v_row in
+    select d.id, d.full_name,
+           exists (select 1 from public.org_copy_map m
+                    where m.batch_id = v_batch and m.source_table = 'drivers' and m.new_id = d.id
+                      and m.source_org_id = v_src_f) as also_fadia
+      from public.drivers d
+     where d.organisation_id = v_target and d.deleted_at is null
+       and exists (select 1 from public.org_copy_map m
+                    where m.batch_id = v_batch and m.source_table = 'drivers' and m.new_id = d.id
+                      and m.source_org_id = v_src_y)
+     order by d.full_name, d.id
+  loop
+    if v_row.also_fadia then
+      raise exception 'J05: driver "%" was merged from BOTH source orgs; banking is ambiguous, resolve by hand', v_row.full_name;
+    end if;
+    select p.settings into v_ovr from public.driver_invoice_print_overrides p where p.driver_id = v_row.id;
+    if v_ovr is null or jsonb_typeof(v_ovr -> 'banking') is distinct from 'object' then
+      v_src_drv := (select m.source_id from public.org_copy_map m
+                     where m.batch_id = v_batch and m.source_table = 'drivers' and m.new_id = v_row.id
+                       and m.source_org_id = v_src_y order by m.created_at limit 1);
+      select coalesce(p.settings, '{}'::jsonb) into v_ovr from public.driver_invoice_print_overrides p
+       where p.driver_id = v_src_drv and p.organisation_id = v_src_y;
+      v_ovr := coalesce(v_ovr, '{}'::jsonb) || jsonb_build_object('banking', v_bank);
+      insert into public.jacobs_j05_snapshot (target_org_id, kind, row_key, prior)
+      select v_target, 'override', v_row.id::text,
+             coalesce((select jsonb_build_object('exists', true, 'settings', p.settings)
+                         from public.driver_invoice_print_overrides p where p.driver_id = v_row.id),
+                      jsonb_build_object('exists', false))
+      on conflict do nothing;
+      insert into public.driver_invoice_print_overrides (driver_id, organisation_id, settings, updated_by)
+      values (v_row.id, v_target, v_ovr, v_actor)
+      on conflict (driver_id) do update set settings = excluded.settings;
+      raise notice 'J05: banking override for % set from the Yaseen Org', v_row.full_name;
+    else
+      raise notice 'J05: banking override for % already present (kept)', v_row.full_name;
+    end if;
     if v_mode = 'live' then
       v_acct := (select p.settings -> 'banking' ->> 'account_number'
-                   from public.driver_invoice_print_overrides p where p.driver_id = v_drv);
-      if v_acct is null or right(regexp_replace(v_acct, '\s', '', 'g'), 4) <> v_sfx[v_ix] then
-        raise exception 'J05: % account number does not end in %', v_labels[v_ix], v_sfx[v_ix];
+                   from public.driver_invoice_print_overrides p where p.driver_id = v_row.id);
+      if v_acct is null or right(regexp_replace(v_acct, '\s', '', 'g'), 4) <> '3170' then
+        raise exception 'J05: % account number does not end in 3170', v_row.full_name;
       end if;
     end if;
   end loop;
 
+  -- 4. The org default must stay Fadia's (Shaheed ABSA ...0256) -------------------------
   if v_mode = 'live' then
     v_acct := coalesce(
-      (select o.settings -> 'invoice_print' -> 'banking' ->> 'account_number' from public.organisations o where o.id = v_target),
       case when v_has_banking_tbl
            then (select b.banking ->> 'account_number' from public.org_invoice_banking b
-                  where b.organisation_id = v_target and b.owner_tag = '') end);
-    if v_acct is null or right(regexp_replace(v_acct, '\s', '', 'g'), 4) <> v_org_sfx then
-      raise exception 'J05: org default banking account number does not end in %', v_org_sfx;
+                  where b.organisation_id = v_target and b.owner_tag = '') end,
+      (select o.settings -> 'invoice_print' -> 'banking' ->> 'account_number' from public.organisations o where o.id = v_target));
+    if v_acct is null or right(regexp_replace(v_acct, '\s', '', 'g'), 4) <> '0256' then
+      raise exception 'J05: org default banking account number does not end in 0256';
     end if;
   end if;
 

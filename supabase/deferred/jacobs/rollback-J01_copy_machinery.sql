@@ -44,6 +44,7 @@ begin
 end;
 $guard$;
 
+drop function if exists public.org_copy_dedupe_plain(uuid, uuid[], text, text);
 drop function if exists public.copy_orgs_to_jacobs_org(uuid[], text, text, uuid);
 drop function if exists public.org_copy_table(uuid, uuid[], uuid, text, jsonb);
 drop function if exists public.org_copy_dedupe(uuid, uuid[], text, text, text);

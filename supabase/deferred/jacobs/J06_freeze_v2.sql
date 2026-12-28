@@ -106,11 +106,29 @@ declare
     'trip_audit', 'trip_billing_overrides', 'trip_driver_submission_snapshots', 'attendance_events',
     'fuel_fillups', 'payroll_runs', 'payroll_lines', 'driver_inbox_notifications',
     'admin_inbox_notifications', 'invoices', 'invoice_lines', 'maintenance_categories', 'suppliers',
-    'workshop_bills', 'workshop_bill_lines', 'audit_logs'];
+    'workshop_bills', 'workshop_bill_lines', 'audit_logs',
+    -- 00098-00121 (id / parent keyed; mapped through org_copy_map)
+    'org_vehicle_categories', 'maintenance_service_types', 'maintenance_intervals',
+    'maintenance_vehicle_intervals', 'org_custom_field_defs', 'incidents', 'incident_parties',
+    'incident_injuries', 'incident_photos', 'incident_quotes', 'incident_events', 'incident_financials',
+    'geofences', 'geofence_events', 'gps_points'];
+  -- 00098-00121 config-style tables (composite keys; verified by key, see 3d)
+  v_cfg constant text[] := array[
+    'org_settings', 'org_invoice_banking', 'org_role_modules', 'org_required_driver_docs',
+    'dashboard_role_defaults', 'notification_org_defaults', 'custom_field_values', 'gps_last_positions'];
+  -- org-scoped tables the copy deliberately does not carry (operational / per-user / generated)
+  v_skip constant text[] := array[
+    'organisation_members', 'invitations', 'notification_outbox', 'qr_tokens', 'compliance_alerts_sent',
+    'compliance_scan_events', 'compliance_scan_quota', 'compliance_scan_temp_objects',
+    'compliance_storage_purge_queue', 'push_deliveries', 'push_subscriptions', 'notification_reads',
+    'notification_user_prefs', 'notification_user_settings', 'dashboard_user_prefs', 'white_label_configs',
+    'subscriptions', 'org_copy_map', 'fuel_fillup_price_events'];
   -- tables whose source rows may legitimately collapse onto one target row
   v_dedupe constant text[] := array[
     'companies', 'drivers', 'vehicles', 'suppliers', 'maintenance_categories', 'locations', 'employees',
-    'route_prices', 'member_scopes'];
+    'route_prices', 'member_scopes', 'org_vehicle_categories', 'maintenance_service_types',
+    'maintenance_intervals', 'maintenance_vehicle_intervals'];
+  v_all text[];
   v_tbl text;
   v_key text;
   v_ptbl text;
@@ -127,7 +145,11 @@ declare
   v_tgt_sum numeric;
   v_agg text;
   v_ref record;
+  v_unh record;
+  v_cols text;
+  v_cond text;
 begin
+  v_all := v_tables || v_cfg;
   -- 1. resolve -----------------------------------------------------------------
   select o.id into v_target from public.organisations o
    where o.slug = v_slug and o.deleted_at is null and o.status = 'active';
@@ -163,7 +185,7 @@ begin
   end if;
 
   -- 2. snapshot (taken now, before any change) ------------------------------------
-  foreach v_tbl in array v_tables loop
+  foreach v_tbl in array v_all loop
     if to_regclass('public.' || v_tbl) is not null then
       execute format('select count(*) from public.%I where organisation_id = any ($1)', v_tbl) into v_n using v_sources;
       v_counts := v_counts || jsonb_build_object(v_tbl, v_n);
@@ -265,6 +287,82 @@ begin
       raise notice 'freeze: % target row(s) in % were created after the copy (reported, not a failure)', v_post, v_tbl;
     end if;
   end loop;
+
+  -- 3d. config-style tables: every source key (or banking block) exists in the target ----
+  foreach v_tbl in array v_cfg loop
+    continue when to_regclass('public.' || v_tbl) is null;
+    v_n := (v_counts ->> v_tbl)::bigint;
+    continue when v_n = 0;
+    if v_tbl = 'org_invoice_banking' then
+      -- Fadia's default stays the target default; Yaseen's default moved to owner 'yaseen'.
+      select count(*) into v_bad from public.org_invoice_banking sb
+       where sb.organisation_id = any (v_sources)
+         and not exists (select 1 from public.org_invoice_banking tb
+                          where tb.organisation_id = v_target and tb.banking = sb.banking);
+      if v_bad > 0 then
+        raise exception 'freeze: % org_invoice_banking block(s) of the source orgs are not in the target (copied value changed or missing)', v_bad;
+      end if;
+    elsif v_tbl = 'custom_field_values' then
+      select count(*) into v_bad from (
+        select distinct fm.new_id as fid, coalesce(em.new_id, x.entity_id) as eid
+          from public.custom_field_values x
+          join public.org_copy_map fm on fm.batch_id = v_batch and fm.source_table = 'org_custom_field_defs' and fm.source_id = x.field_id
+          left join public.org_copy_map em on em.batch_id = v_batch and em.source_table in ('drivers', 'vehicles') and em.source_id = x.entity_id
+         where x.organisation_id = any (v_sources)) k
+       where not exists (select 1 from public.custom_field_values t
+                          where t.organisation_id = v_target and t.field_id = k.fid and t.entity_id = k.eid);
+      if v_bad > 0 then
+        raise exception 'freeze: % custom_field_values row(s) are missing from the target', v_bad;
+      end if;
+    elsif v_tbl = 'gps_last_positions' then
+      select count(*) into v_bad from (
+        select distinct dm.new_id as did
+          from public.gps_last_positions x
+          join public.org_copy_map dm on dm.batch_id = v_batch and dm.source_table = 'drivers' and dm.source_id = x.driver_id
+         where x.organisation_id = any (v_sources)) k
+       where not exists (select 1 from public.gps_last_positions t where t.organisation_id = v_target and t.driver_id = k.did);
+      if v_bad > 0 then
+        raise exception 'freeze: % gps_last_positions row(s) are missing from the target', v_bad;
+      end if;
+    else
+      -- composite key (organisation_id + other columns): each key must exist in the target
+      select string_agg(quote_ident(a.attname::text), ', ' order by a.attnum),
+             string_agg(format('t.%1$I = k.%1$I', a.attname), ' and ' order by a.attnum)
+        into v_cols, v_cond
+        from pg_index ix join pg_attribute a on a.attrelid = ix.indrelid and a.attnum = any (ix.indkey)
+       where ix.indrelid = ('public.' || quote_ident(v_tbl))::regclass and ix.indisprimary
+         and a.attname <> 'organisation_id';
+      execute format(
+        'select count(*) from (select distinct %s from public.%I x where x.organisation_id = any ($1)) k
+          where not exists (select 1 from public.%I t where t.organisation_id = $2 and %s)',
+        coalesce(v_cols, '1 as _k'), v_tbl, v_tbl, coalesce(v_cond, 'true'))
+        into v_bad using v_sources, v_target;
+      if v_bad > 0 then
+        raise exception 'freeze: % source key(s) of % are missing from the target', v_bad, v_tbl;
+      end if;
+    end if;
+    execute format('select count(*) from public.%I where organisation_id = $1', v_tbl) into v_m using v_target;
+    raise notice 'freeze: % checked (% source row(s), % target row(s))', v_tbl, v_n, v_m;
+  end loop;
+
+  -- 3e. any org-scoped table the freeze does not know about must be empty in the sources ---
+  for v_unh in
+    select c.relname::text as tbl
+      from pg_class c
+      join pg_attribute a on a.attrelid = c.oid and a.attname = 'organisation_id' and not a.attisdropped
+     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+       and c.relname::text <> all (v_all || v_skip)
+     order by 1
+  loop
+    execute format('select count(*) from public.%I where organisation_id = any ($1)', v_unh.tbl) into v_n using v_sources;
+    if v_n > 0 then
+      if v_unh.tbl = any (v_lenient) then
+        raise notice 'freeze: WARNING % has % source row(s) the copy does not handle (lenient)', v_unh.tbl, v_n;
+      else
+        raise exception 'freeze: table % has % source row(s) but is not copied / verified by the freeze; extend J01 + J06 first', v_unh.tbl, v_n;
+      end if;
+    end if;
+  end loop;
   for v_ref in
     select * from (values
       ('invoices', 'coalesce(sum(total), 0)'),
@@ -293,7 +391,7 @@ begin
   update public.organisations set status = 'inactive' where id = any (v_sources);
 
   -- 5. nothing moved under us ----------------------------------------------------------
-  foreach v_tbl in array v_tables loop
+  foreach v_tbl in array v_all loop
     if to_regclass('public.' || v_tbl) is not null then
       execute format('select count(*) from public.%I where organisation_id = any ($1)', v_tbl) into v_n using v_sources;
       v_recount := v_recount || jsonb_build_object(v_tbl, v_n);

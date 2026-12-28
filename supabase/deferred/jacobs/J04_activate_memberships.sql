@@ -10,6 +10,12 @@
 --   An existing (copied) membership is updated in place (role + status,
 --   deleted_at cleared); a missing one is inserted. Every other member of the
 --   target org (drivers, clerks, company logins) is left exactly as copied.
+--   Faadiah is set to 'manager' on purpose (Yaseen's locked-in choice), even when she is
+--   organisation_admin in the Fadia source org: the copy carries her admin role across and
+--   this step downgrades it in the TARGET only. All three go live at once.
+--   MANSUR HAS NO LIVE AUTH USER YET (live pre-flight). Create / invite his account
+--   first; J04 checks all three auth users BEFORE writing anything and fails fast with
+--   a message naming the missing one.
 --   Source orgs are never written. Idempotent. Raises (rolls back) when a
 --   login is missing or the final state is not exactly as above.
 --
@@ -85,14 +91,21 @@ begin
     raise exception 'J04: % was not created by copy_orgs_to_jacobs_org; refusing', v_slug;
   end if;
 
+  -- Fail fast, before any write: every login needs an auth user + profile.
   for v_ix in 1 .. 3 loop
     select u.id into v_user from auth.users u where lower(u.email) = lower(btrim(v_emails[v_ix]));
     if v_user is null then
-      raise exception 'J04: no auth user for % (%)', v_labels[v_ix], v_emails[v_ix];
+      raise exception 'J04: no auth user for % (%). Create / invite this account in Supabase Auth first (Mansur has no live auth user until it is invited), then re-run J04.',
+        v_labels[v_ix], v_emails[v_ix];
     end if;
     if not exists (select 1 from public.profiles p where p.id = v_user) then
-      raise exception 'J04: % has no profiles row', v_labels[v_ix];
+      raise exception 'J04: % (%) has an auth user but no profiles row; let the account sign in once / complete signup first',
+        v_labels[v_ix], v_emails[v_ix];
     end if;
+  end loop;
+
+  for v_ix in 1 .. 3 loop
+    select u.id into v_user from auth.users u where lower(u.email) = lower(btrim(v_emails[v_ix]));
 
     select m.id, m.role::text as role, m.status::text as status, m.deleted_at
       into v_old

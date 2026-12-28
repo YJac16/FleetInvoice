@@ -6,12 +6,21 @@
 -- the target org BEFORE running J04 (README "Pre-flight") and restore from it
 -- if you need the old roles. This script only closes access: status 'suspended'
 -- for the three e-mails below (same parameters as J04). Nothing is deleted.
+--
+-- GUARDS
+--   * app.jacobs_mode 'demo' | 'live' is required.
+--   * live: app.jacobs_confirm_live = 'deactivate-live' (J04's own token is
+--     'activate-live', so one cannot be pasted for the other).
+--   * provenance: the target must have been created by copy_orgs_to_jacobs_org
+--     (org_copy_map) and must not be Cape Shuttle Ops or a copy SOURCE org.
+--   * exactly the three e-mails must match three memberships of the target.
 -- =============================================================================
 
 begin;
 
 do $rb$
 declare
+  v_mode text := lower(coalesce(nullif(current_setting('app.jacobs_mode', true), ''), ''));
   v_slug text := coalesce(nullif(current_setting('app.jacobs_target_slug', true), ''), 'jacobs-org');
   v_target uuid;
   v_emails text[] := array[
@@ -20,19 +29,47 @@ declare
     nullif(current_setting('app.jacobs_email_faadiah', true), '')];
   v_n int;
 begin
-  if lower(coalesce(current_setting('app.jacobs_mode', true), '')) = 'demo' then
+  if v_mode = 'live' then
+    if coalesce(current_setting('app.jacobs_confirm_live', true), '') <> 'deactivate-live' then
+      raise exception 'rollback-J04: live mode needs app.jacobs_confirm_live = ''deactivate-live''';
+    end if;
+  elsif v_mode = 'demo' then
+    if not (
+      exists (select 1 from public.organisations where id = 'a1000000-0000-4000-8000-000000000001')
+      or current_database() = 'workops_audit'
+    ) then
+      raise notice 'rollback-J04: demo mode but not the goops-demo / local test database; skipped';
+      return;
+    end if;
     v_emails := array[
       coalesce(v_emails[1], 'demo-jacobs-yaseen@example.com'),
       coalesce(v_emails[2], 'demo-jacobs-clerk@example.com'),
       coalesce(v_emails[3], 'demo-jacobs-faadiah@example.com')];
+  else
+    raise exception 'rollback-J04: set app.jacobs_mode to demo or live (got %)', nullif(v_mode, '');
   end if;
   if v_emails[1] is null or v_emails[2] is null or v_emails[3] is null then
-    raise exception 'rollback-J04: set app.jacobs_email_yaseen / _mansur / _faadiah (and app.jacobs_mode)';
+    raise exception 'rollback-J04: set app.jacobs_email_yaseen / _mansur / _faadiah';
   end if;
-  select o.id into v_target from public.organisations o where o.slug = v_slug;
+
+  select o.id into v_target from public.organisations o where o.slug = v_slug and o.deleted_at is null;
   if v_target is null then
-    raise exception 'rollback-J04: no org with slug %', v_slug;
+    raise exception 'rollback-J04: no active org with slug %', v_slug;
   end if;
+  if v_target = 'a1000000-0000-4000-8000-000000000001' then
+    raise exception 'rollback-J04: refusing Cape Shuttle Ops';
+  end if;
+  if not exists (select 1 from public.org_copy_map m where m.source_table = 'organisations' and m.new_id = v_target)
+     or exists (select 1 from public.org_copy_map m where m.source_table = 'organisations' and m.source_id = v_target) then
+    raise exception 'rollback-J04: % was not created by copy_orgs_to_jacobs_org (or is a copy source); refusing', v_slug;
+  end if;
+  if (select count(*) from public.organisation_members m
+        join auth.users u on u.id = m.user_id
+       where m.organisation_id = v_target
+         and lower(u.email) = any (select lower(btrim(e)) from unnest(v_emails) e)) <> 3 then
+    raise exception 'rollback-J04: the three e-mails must match exactly three memberships of %', v_slug;
+  end if;
+
   update public.organisation_members m
      set status = 'suspended'
     from auth.users u
