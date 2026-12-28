@@ -7,7 +7,7 @@ Branch `feat/goops-profitability-and-dev-hub`, cut from `main`. Preview/demo onl
 | Surface | Rule | Non-eligible result |
 | --- | --- | --- |
 | `/profitability`, `GET /api/profitability`, `savePayConfigAction` | plan `scale` AND `organisation_admin` (or `platform_owner`) AND flag `profitability_module` on | page 404, API 403, action "Not allowed." |
-| `/platform`, `GET /api/platform/overview`, platform actions | `profiles.is_platform_owner` only | page 404, API 404 (401 signed out) |
+| `/platform` (own shell in `app/(platform)`, sections via `?tab=`), `GET /api/platform/overview`, platform actions | `profiles.is_platform_owner` only | page 404, API 404 (401 signed out) |
 
 Sidebar links are drawn from a server decision (`lib/extra-nav.ts`), not from `MAIN_NAV`. The organisation always comes from the session, never from the request. Driver views are untouched and carry no price or pay data.
 

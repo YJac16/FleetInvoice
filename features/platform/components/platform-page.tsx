@@ -5,10 +5,11 @@ import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { setOrgPlanAction } from "@/app/(dashboard)/platform/actions";
+import { setOrgPlanAction } from "@/app/(platform)/platform/actions";
 import { FlagsPanel } from "@/features/platform/components/flags-panel";
 import { PlanDistributionChart } from "@/features/platform/components/plan-chart";
 import { ReasonDialog } from "@/features/platform/components/reason-dialog";
+import { PLATFORM_TABS, type PlatformTabId } from "@/features/platform/lib/tabs";
 import { PLAN_CODES, PLAN_LABELS, type PlanCode } from "@/features/platform/lib/plans";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
@@ -16,14 +17,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { PlatformAuditEntry, PlatformData, PlatformOrg } from "@/lib/platform/server";
 import { cn } from "@/lib/utils";
-
-const TABS = [
-  { id: "overview", label: "Overview" },
-  { id: "organisations", label: "Organisations" },
-  { id: "flags", label: "Feature flags" },
-  { id: "audit", label: "Audit log" },
-] as const;
-type TabId = (typeof TABS)[number]["id"];
 
 const nf = new Intl.NumberFormat("en-ZA");
 
@@ -224,38 +217,17 @@ function AuditPanel({ entries }: { entries: PlatformAuditEntry[] }) {
   );
 }
 
-export function PlatformPage({ data }: { data: PlatformData }) {
-  const [tab, setTab] = useState<TabId>("overview");
+export function PlatformPage({ data, tab }: { data: PlatformData; tab: PlatformTabId }) {
   const o = data.overview;
 
   return (
     <div className="min-w-0 space-y-6">
       <PageHeader
-        title="Platform control centre"
+        title={PLATFORM_TABS.find((t) => t.id === tab)?.label ?? "Overview"}
         description="Private to the platform owner. Changes here are recorded in the platform audit log, which tenants can never see."
       />
 
-      <div role="tablist" aria-label="Platform sections" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:inline-grid sm:grid-cols-4">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            id={`tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={`panel-${t.id}`}
-            onClick={() => setTab(t.id)}
-            className={cn(
-              "h-9 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors",
-              tab === t.id ? "bg-card text-foreground shadow-xs ring-1 ring-foreground/10" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+      <div>
         {tab === "overview" ? (
           <div className="space-y-6">
             <section aria-label="Totals" className="grid grid-cols-2 gap-3 lg:grid-cols-4">

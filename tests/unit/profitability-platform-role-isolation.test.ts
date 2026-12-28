@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { savePayConfigAction } from "@/app/(dashboard)/profitability/actions";
-import { setFeatureFlagAction, setOrgPlanAction } from "@/app/(dashboard)/platform/actions";
+import { setFeatureFlagAction, setOrgPlanAction } from "@/app/(platform)/platform/actions";
 import { GET as profitabilityGet } from "@/app/api/profitability/route";
 import { GET as platformOverviewGet } from "@/app/api/platform/overview/route";
 import { resolveExtraNav } from "@/lib/extra-nav";
@@ -243,14 +243,32 @@ describe("route coverage (source guard)", () => {
     expect(read("app/api/profitability/route.ts")).toContain("guardProfitabilityApi");
   });
   it("every Platform page, layout, action and route uses the guard", () => {
-    expect(read("app/(dashboard)/platform/layout.tsx")).toContain("guardPlatformPage");
-    expect(read("app/(dashboard)/platform/page.tsx")).toContain("guardPlatformPage");
-    const actions = read("app/(dashboard)/platform/actions.ts");
+    expect(read("app/(platform)/platform/layout.tsx")).toContain("guardPlatformPage");
+    expect(read("app/(platform)/platform/page.tsx")).toContain("guardPlatformPage");
+    const actions = read("app/(platform)/platform/actions.ts");
     expect(actions.match(/resolvePlatformAccess\(\)/g)?.length).toBe(2);
     expect(read("app/api/platform/overview/route.ts")).toContain("guardPlatformApi");
   });
+  it("/platform uses its own shell: four sections only, no client-org nav, switcher or link back", () => {
+    expect(existsSync(path.join(root, "app/(dashboard)/platform"))).toBe(false);
+    const layout = read("app/(platform)/platform/layout.tsx");
+    expect(layout).toContain("PlatformShell");
+    expect(layout).not.toContain("AppShell");
+    const shell = read("features/platform/components/platform-shell.tsx");
+    expect(shell).toContain("Platform Control Centre");
+    for (const banned of [
+      "OrganisationSwitcher", "useOrg", "MAIN_NAV", "useVisibleNav", "AppSidebar", "UserNav",
+      "/dashboard", "/profile", "/settings", "Back to Client", "Client App",
+    ]) {
+      expect(shell, banned).not.toContain(banned);
+    }
+    const tabs = read("features/platform/lib/tabs.ts");
+    expect(tabs).toMatch(/Overview[\s\S]*Organisations[\s\S]*Feature Flags[\s\S]*Audit log/);
+    expect(tabs).not.toMatch(/dashboard|client/i);
+    expect(read("features/platform/components/platform-page.tsx")).not.toContain("tablist");
+  });
   it("the platform audit log is never written through tenant audit_logs", () => {
-    for (const f of ["app/(dashboard)/platform/actions.ts", "lib/platform/server.ts"]) {
+    for (const f of ["app/(platform)/platform/actions.ts", "lib/platform/server.ts"]) {
       expect(read(f)).not.toMatch(/writeAuditLog|from\("audit_logs"\)/);
     }
   });

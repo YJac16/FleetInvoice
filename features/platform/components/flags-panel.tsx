@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { setFeatureFlagAction } from "@/app/(dashboard)/platform/actions";
+import { setFeatureFlagAction } from "@/app/(platform)/platform/actions";
 import { ReasonDialog } from "@/features/platform/components/reason-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
