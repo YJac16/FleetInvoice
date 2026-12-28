@@ -15,7 +15,6 @@ import {
 } from "@/lib/nav-model";
 import {
   MAIN_NAV,
-  PLATFORM_NAV_ITEM,
   PROFITABILITY_NAV_ITEM,
   SECONDARY_NAV,
   type NavItem,
@@ -38,7 +37,6 @@ export function useVisibleNav(pathname: string) {
       canModule(item.module);
     const gated = [
       ...(extraNav?.profitability ? [PROFITABILITY_NAV_ITEM] : []),
-      ...(extraNav?.platform ? [PLATFORM_NAV_ITEM] : []),
     ];
     const sections = buildSections([...MAIN_NAV.filter(visible), ...gated]);
     const settings = SECONDARY_NAV.filter(visible);

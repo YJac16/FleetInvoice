@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { resolvePlatformAccess } from "@/lib/platform/server";
+import { loadPlatformOrgDetail, resolvePlatformAccess, type PlatformOrgDetail } from "@/lib/platform/server";
 
 export type PlatformActionResult = { ok: true } | { ok: false; error: string };
 
@@ -71,4 +71,19 @@ export async function setFeatureFlagAction(input: unknown): Promise<PlatformActi
   if (error) return failure(error.message, error.code);
   revalidatePath("/platform");
   return { ok: true };
+}
+
+export type OrgDetailResult = { ok: true; data: PlatformOrgDetail } | { ok: false; error: string };
+
+/** Org Detail drawer data. Platform owner only: checked here and inside platform_org_detail. */
+export async function getOrgDetailAction(organisationId: unknown): Promise<OrgDetailResult> {
+  const access = await resolvePlatformAccess();
+  if (access.status !== "ok") return { ok: false, error: "Not allowed." };
+  const id = z.string().uuid().safeParse(organisationId);
+  if (!id.success) return { ok: false, error: "Invalid organisation." };
+  try {
+    return { ok: true, data: await loadPlatformOrgDetail(access.supabase, id.data) };
+  } catch {
+    return { ok: false, error: "Could not load this organisation." };
+  }
 }

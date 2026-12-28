@@ -60,6 +60,7 @@ end $t$;
 select public.zz_expect_fail($$select public.platform_overview()$$, 'admin platform_overview');
 select public.zz_expect_fail($$select * from public.platform_list_orgs()$$, 'admin platform_list_orgs');
 select public.zz_expect_fail($$select public.platform_list_feature_flags()$$, 'admin flags list');
+select public.zz_expect_fail($$select public.platform_org_detail(current_setting('t.org')::uuid)$$, 'admin org detail');
 select public.zz_expect_fail($$select public.platform_set_org_plan(current_setting('t.org')::uuid, 'starter', 'because I want to')$$, 'admin set plan');
 select public.zz_expect_fail($$select public.platform_set_feature_flag('profitability_module', null, false, 'because I want to')$$, 'admin set flag');
 do $t$ declare n int; begin
@@ -124,9 +125,25 @@ select public.zz_expect_fail($$update public.platform_audit_logs set reason = 't
 select public.zz_expect_fail($$delete from public.platform_audit_logs where true$$, 'audit immutable (delete)');
 reset role;
 
+-- ---- org detail: owner gets the document, shape checked ---------------------------------
+select public.zz_as_user('f0000000-0000-4000-8000-0000000000a1');
+do $t$ declare d jsonb; begin
+  d := public.platform_org_detail(current_setting('t.org')::uuid);
+  if d #>> '{organisation,slug}' <> 'cape-shuttle-ops' then raise exception 'FAIL detail org'; end if;
+  if (d #>> '{counts,total,trips}')::int < 1 or d -> 'counts' -> 'last_30d' is null then raise exception 'FAIL detail counts'; end if;
+  if jsonb_array_length(d -> 'flags') < 1 or jsonb_array_length(d -> 'audit') < 1 then raise exception 'FAIL detail flags/audit'; end if;
+  raise notice 'PASS owner org detail';
+end $t$;
+select public.zz_expect_fail($$select public.platform_org_detail(gen_random_uuid())$$, 'unknown org');
+reset role;
+select public.zz_as_user('f0000000-0000-4000-8000-0000000000a3');
+select public.zz_expect_fail($$select public.platform_org_detail(current_setting('t.org')::uuid)$$, 'manager org detail');
+reset role;
+
 -- ---- anon has nothing -----------------------------------------------------------------------
 set local role anon;
 select public.zz_expect_fail($$select public.platform_overview()$$, 'anon overview');
+select public.zz_expect_fail($$select public.platform_org_detail(gen_random_uuid())$$, 'anon org detail');
 select public.zz_expect_fail($$select * from public.profitability_rows(gen_random_uuid(), current_date-1, current_date, false)$$, 'anon rows');
 reset role;
 

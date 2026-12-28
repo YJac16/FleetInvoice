@@ -1,16 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 
-import { setOrgPlanAction } from "@/app/(platform)/platform/actions";
 import { FlagsPanel } from "@/features/platform/components/flags-panel";
+import { OrgDetailDrawer } from "@/features/platform/components/org-detail-drawer";
+import { PlanChangeDialog } from "@/features/platform/components/plan-change-dialog";
 import { PlanDistributionChart } from "@/features/platform/components/plan-chart";
-import { ReasonDialog } from "@/features/platform/components/reason-dialog";
 import { PLATFORM_TABS, type PlatformTabId } from "@/features/platform/lib/tabs";
-import { PLAN_CODES, PLAN_LABELS, type PlanCode } from "@/features/platform/lib/plans";
+import { PLAN_LABELS } from "@/features/platform/lib/plans";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -61,18 +59,13 @@ function when(iso: string): string {
 
 function OrgsPanel({ orgs }: { orgs: PlatformOrg[] }) {
   const [query, setQuery] = useState("");
-  const [target, setTarget] = useState<PlatformOrg | null>(null);
-  const [plan, setPlan] = useState<PlanCode>("starter");
+  const [planTarget, setPlanTarget] = useState<PlatformOrg | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q ? orgs.filter((o) => `${o.name} ${o.slug} ${o.plan_code ?? ""}`.toLowerCase().includes(q)) : orgs;
   }, [orgs, query]);
-
-  function openChange(org: PlatformOrg) {
-    setTarget(org);
-    setPlan((PLAN_CODES.find((p) => p !== org.plan_code) ?? "starter") as PlanCode);
-  }
 
   return (
     <div className="space-y-3">
@@ -108,56 +101,20 @@ function OrgsPanel({ orgs }: { orgs: PlatformOrg[] }) {
                 </p>
               </div>
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" className="h-9 flex-1 sm:flex-none" onClick={() => openChange(o)}>
+                <Button size="sm" variant="outline" className="h-9 flex-1 sm:flex-none" onClick={() => setPlanTarget(o)}>
                   Change plan
                 </Button>
-                <Link
-                  href="/organisations"
-                  className="inline-flex h-9 flex-1 items-center justify-center rounded-lg border border-input px-3 text-sm font-medium hover:bg-muted sm:flex-none"
-                >
+                <Button size="sm" variant="outline" className="h-9 flex-1 sm:flex-none" onClick={() => setDetailId(o.id)}>
                   Open
-                </Link>
+                </Button>
               </div>
             </li>
           ))}
         </ul>
       )}
 
-      <ReasonDialog
-        key={target?.id ?? "none"}
-        open={target !== null}
-        onOpenChange={(o) => (!o ? setTarget(null) : undefined)}
-        title={target ? `Change plan for ${target.name}` : "Change plan"}
-        description={
-          target
-            ? `Currently ${PLAN_LABELS[target.plan_code ?? "none"]}. Takes effect immediately and is recorded in the platform audit log.`
-            : ""
-        }
-        confirmLabel="Switch plan"
-        onConfirm={async (reason) => {
-          if (!target) return "Nothing to change.";
-          const res = await setOrgPlanAction({ organisationId: target.id, planCode: plan, reason });
-          if (!res.ok) return res.error;
-          toast.success(`${target.name} is now on ${PLAN_LABELS[plan]}`);
-          return null;
-        }}
-      >
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          New plan
-          <select
-            value={plan}
-            onChange={(e) => setPlan(e.target.value as PlanCode)}
-            className="h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground"
-          >
-            {PLAN_CODES.map((p) => (
-              <option key={p} value={p} disabled={p === target?.plan_code}>
-                {PLAN_LABELS[p]}
-                {p === target?.plan_code ? " (current)" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-      </ReasonDialog>
+      <PlanChangeDialog target={planTarget} onClose={() => setPlanTarget(null)} />
+      <OrgDetailDrawer orgId={detailId} onClose={() => setDetailId(null)} />
     </div>
   );
 }
@@ -224,7 +181,7 @@ export function PlatformPage({ data, tab }: { data: PlatformData; tab: PlatformT
     <div className="min-w-0 space-y-6">
       <PageHeader
         title={PLATFORM_TABS.find((t) => t.id === tab)?.label ?? "Overview"}
-        description="Private to the platform owner. Changes here are recorded in the platform audit log, which tenants can never see."
+        description="GoOps Developer Hub, private to the platform owner. Changes here are recorded in the platform audit log, which tenants can never see."
       />
 
       <div>

@@ -91,8 +91,18 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/invite") ||
     pathname.startsWith("/compliance-specimen");
   const isPublicApiRoute = isPublicBearerApiPath(pathname);
+  // Developer Hub: /platform/login is public; every other /platform path needs a session and
+  // sends signed-out visitors to the hub's own login (never to the client /login).
+  const isPlatformPath = pathname === "/platform" || pathname.startsWith("/platform/");
+  const isPlatformLogin = pathname === "/platform/login" || pathname === "/platform/login/";
+  if (!user && isPlatformPath && !isPlatformLogin) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/platform/login";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
 
-  if (!user && !isPublicAuthRoute && !isPublicApiRoute && pathname !== "/") {
+  if (!user && !isPlatformLogin && !isPublicAuthRoute && !isPublicApiRoute && pathname !== "/") {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("redirect", pathname);

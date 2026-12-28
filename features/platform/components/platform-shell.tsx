@@ -27,7 +27,7 @@ function PlatformNav({ onNavigate }: { onNavigate?: () => void }) {
   const params = useSearchParams();
   const active = parsePlatformTab(params.get("tab"));
   return (
-    <nav aria-label="Platform Control Centre" className="flex flex-col gap-1">
+    <nav aria-label="GoOps Developer Hub" className="flex flex-col gap-1">
       {PLATFORM_TABS.map((t) => (
         <Link
           key={t.id}
@@ -56,7 +56,7 @@ function AccountMenu({ email }: { email: string | null }) {
   async function out() {
     try {
       await signOut();
-      router.replace("/login");
+      router.replace("/platform/login");
       router.refresh();
     } catch (e) {
       toast.error(getErrorMessage(e, "Unable to sign out"));
@@ -90,7 +90,7 @@ export function PlatformShell({ email, children }: { email: string | null; child
     <div data-platform-shell className="flex min-h-screen overflow-x-clip bg-background">
       <aside className="hidden w-56 shrink-0 flex-col gap-4 border-r border-[var(--rail-border)] bg-[var(--rail-bg)] p-3 md:flex">
         <div className="flex items-center gap-2 px-3 pt-2 text-sm font-semibold text-[var(--rail-logo-fg)]">
-          <Server className="size-4" aria-hidden /> Platform
+          <Server className="size-4" aria-hidden /> Developer Hub
         </div>
         <Suspense fallback={null}>
           <PlatformNav />
@@ -102,7 +102,7 @@ export function PlatformShell({ email, children }: { email: string | null; child
           <Button variant="ghost" size="icon" className="size-11 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}>
             <Menu className="size-5" aria-hidden />
           </Button>
-          <h1 className="min-w-0 flex-1 truncate text-sm font-semibold sm:text-base">Platform Control Centre</h1>
+          <h1 className="min-w-0 flex-1 truncate text-sm font-semibold sm:text-base">GoOps Developer Hub</h1>
           <AccountMenu email={email} />
         </header>
         <main className="min-w-0 flex-1 px-4 py-8 md:px-8">{children}</main>
@@ -111,7 +111,7 @@ export function PlatformShell({ email, children }: { email: string | null; child
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="bg-[var(--rail-bg)] p-3 text-[var(--rail-fg)]">
           <SheetHeader className="p-0 px-3 pt-2">
-            <SheetTitle>Platform Control Centre</SheetTitle>
+            <SheetTitle>GoOps Developer Hub</SheetTitle>
             <SheetDescription className="sr-only">Platform sections</SheetDescription>
           </SheetHeader>
           <Suspense fallback={null}>

@@ -38,12 +38,12 @@ export async function resolvePlatformAccess(
   }
 }
 
-/** Pages: not signed in -> /login; everyone but the platform owner -> 404. */
+/** Pages: not signed in -> /platform/login; everyone but the platform owner -> 404. */
 export async function guardPlatformPage(
   resolvedSession?: SessionContext | null
 ): Promise<Extract<PlatformAccess, { status: "ok" }>> {
   const access = await resolvePlatformAccess(resolvedSession);
-  if (access.status === "unauthenticated") redirect("/login");
+  if (access.status === "unauthenticated") redirect("/platform/login");
   if (access.status !== "ok") notFound();
   return access;
 }
@@ -109,6 +109,29 @@ export type PlatformAuditEntry = {
   reason: string;
   created_at: string;
 };
+
+export type OrgCounts = { members: number; drivers: number; vehicles: number; trips: number; invoices: number };
+
+/** Shape of the platform_org_detail RPC (migration 00124). Counts only: no money figures. */
+export type PlatformOrgDetail = {
+  organisation: { id: string; name: string; slug: string; status: string; created_at: string };
+  subscription: {
+    status: string;
+    plan_code: string;
+    plan_name: string;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+  } | null;
+  counts: { total: OrgCounts; last_30d: OrgCounts };
+  flags: { key: string; label: string; default_enabled: boolean; override: boolean | null; effective: boolean }[];
+  audit: Omit<PlatformAuditEntry, "target_organisation_id" | "target_organisation_name">[];
+};
+
+export async function loadPlatformOrgDetail(supabase: ServerSupabase, orgId: string): Promise<PlatformOrgDetail> {
+  const { data, error } = await supabase.rpc("platform_org_detail", { p_org_id: orgId });
+  if (error) throw new Error(error.message);
+  return data as PlatformOrgDetail;
+}
 
 export type PlatformData = {
   overview: PlatformOverview;

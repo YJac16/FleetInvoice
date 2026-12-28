@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { savePayConfigAction } from "@/app/(dashboard)/profitability/actions";
-import { setFeatureFlagAction, setOrgPlanAction } from "@/app/(platform)/platform/actions";
+import { getOrgDetailAction, setFeatureFlagAction, setOrgPlanAction } from "@/app/(platform)/platform/actions";
 import { GET as profitabilityGet } from "@/app/api/profitability/route";
 import { GET as platformOverviewGet } from "@/app/api/platform/overview/route";
 import { resolveExtraNav } from "@/lib/extra-nav";
@@ -160,8 +160,8 @@ describe("Platform guards", () => {
     expect((await resolvePlatformAccess()).status).toBe("forbidden");
     await expect(guardPlatformPage()).rejects.toThrow("NOT_FOUND");
   });
-  it("signed out -> /login; platform owner -> ok", async () => {
-    await expect(guardPlatformPage()).rejects.toThrow("REDIRECT:/login");
+  it("signed out -> /platform/login; platform owner -> ok", async () => {
+    await expect(guardPlatformPage()).rejects.toThrow("REDIRECT:/platform/login");
     session.current = sessionFor(null, true);
     expect((await resolvePlatformAccess()).status).toBe("ok");
   });
@@ -186,6 +186,20 @@ describe("Platform guards", () => {
       expect(await setFeatureFlagAction(flag)).toEqual({ ok: false, error: "Not allowed." });
     }
     expect(rpc).not.toHaveBeenCalled();
+  });
+  it("getOrgDetailAction: owner only, validates the id, calls platform_org_detail", async () => {
+    for (const s of [null, sessionFor("organisation_admin"), sessionFor("driver")]) {
+      session.current = s;
+      expect(await getOrgDetailAction(ORG)).toEqual({ ok: false, error: "Not allowed." });
+    }
+    expect(rpc).not.toHaveBeenCalled();
+    session.current = sessionFor(null, true);
+    expect((await getOrgDetailAction("nope")).ok).toBe(false);
+    rpc.mockResolvedValue({ data: { organisation: { id: ORG } }, error: null });
+    expect(await getOrgDetailAction(ORG)).toEqual({ ok: true, data: { organisation: { id: ORG } } });
+    expect(rpc).toHaveBeenCalledWith("platform_org_detail", { p_org_id: ORG });
+    rpc.mockResolvedValue({ data: null, error: { message: "unauthorized", code: "42501" } });
+    expect((await getOrgDetailAction(ORG)).ok).toBe(false);
   });
   it("owner actions require a real plan, a reason and valid ids", async () => {
     session.current = sessionFor(null, true);
@@ -217,18 +231,18 @@ describe("sidebar visibility", () => {
     expect(MAIN_NAV.some((i) => i.href === "/profitability" || i.href === "/platform")).toBe(false);
   });
   it.each([["manager"], ["driver"], ["dispatcher"]])("%s sees neither link (no DB call)", async (role) => {
-    expect(await resolveExtraNav(sessionFor(role) as never)).toEqual({ profitability: false, platform: false });
+    expect(await resolveExtraNav(sessionFor(role) as never)).toEqual({ profitability: false });
     expect(rpc).not.toHaveBeenCalled();
   });
   it("org admin: Profitability only when Scale; never Platform", async () => {
     rpc.mockResolvedValue({ data: true, error: null });
-    expect(await resolveExtraNav(sessionFor("organisation_admin") as never)).toEqual({ profitability: true, platform: false });
+    expect(await resolveExtraNav(sessionFor("organisation_admin") as never)).toEqual({ profitability: true });
     rpc.mockResolvedValue({ data: false, error: null });
-    expect(await resolveExtraNav(sessionFor("organisation_admin") as never)).toEqual({ profitability: false, platform: false });
+    expect(await resolveExtraNav(sessionFor("organisation_admin") as never)).toEqual({ profitability: false });
   });
-  it("platform owner sees Platform; Profitability only on a Scale org", async () => {
+  it("platform owner gets no Developer Hub link in the client app; Profitability only on a Scale org", async () => {
     rpc.mockResolvedValue({ data: false, error: null });
-    expect(await resolveExtraNav(sessionFor(null, true) as never)).toEqual({ profitability: false, platform: true });
+    expect(await resolveExtraNav(sessionFor(null, true) as never)).toEqual({ profitability: false });
   });
 });
 
@@ -243,22 +257,22 @@ describe("route coverage (source guard)", () => {
     expect(read("app/api/profitability/route.ts")).toContain("guardProfitabilityApi");
   });
   it("every Platform page, layout, action and route uses the guard", () => {
-    expect(read("app/(platform)/platform/layout.tsx")).toContain("guardPlatformPage");
-    expect(read("app/(platform)/platform/page.tsx")).toContain("guardPlatformPage");
+    expect(read("app/(platform)/platform/(hub)/layout.tsx")).toContain("guardPlatformPage");
+    expect(read("app/(platform)/platform/(hub)/page.tsx")).toContain("guardPlatformPage");
     const actions = read("app/(platform)/platform/actions.ts");
-    expect(actions.match(/resolvePlatformAccess\(\)/g)?.length).toBe(2);
+    expect(actions.match(/resolvePlatformAccess\(\)/g)?.length).toBe(3);
     expect(read("app/api/platform/overview/route.ts")).toContain("guardPlatformApi");
   });
   it("/platform uses its own shell: four sections only, no client-org nav, switcher or link back", () => {
     expect(existsSync(path.join(root, "app/(dashboard)/platform"))).toBe(false);
-    const layout = read("app/(platform)/platform/layout.tsx");
+    const layout = read("app/(platform)/platform/(hub)/layout.tsx");
     expect(layout).toContain("PlatformShell");
     expect(layout).not.toContain("AppShell");
     const shell = read("features/platform/components/platform-shell.tsx");
-    expect(shell).toContain("Platform Control Centre");
+    expect(shell).toContain("GoOps Developer Hub");
     for (const banned of [
       "OrganisationSwitcher", "useOrg", "MAIN_NAV", "useVisibleNav", "AppSidebar", "UserNav",
-      "/dashboard", "/profile", "/settings", "Back to Client", "Client App",
+      "/dashboard", "/profile", "/settings", "Back to Client", "Client App", "replace(\"/login\")",
     ]) {
       expect(shell, banned).not.toContain(banned);
     }
@@ -266,6 +280,32 @@ describe("route coverage (source guard)", () => {
     expect(tabs).toMatch(/Overview[\s\S]*Organisations[\s\S]*Feature Flags[\s\S]*Audit log/);
     expect(tabs).not.toMatch(/dashboard|client/i);
     expect(read("features/platform/components/platform-page.tsx")).not.toContain("tablist");
+  });
+  it("client sidebar has no Developer Hub link; login is public and sign-out returns to /platform/login", () => {
+    for (const f of ["lib/navigation.ts", "lib/extra-nav.ts", "components/layout/nav-parts.tsx", "components/layout/app-shell.tsx", "components/layout/org-context.tsx"]) {
+      expect(read(f), f).not.toMatch(/PLATFORM_NAV_ITEM|["']\/platform["']/);
+    }
+    expect(read("features/platform/components/platform-shell.tsx")).toContain('router.replace("/platform/login")');
+    const login = read("app/(platform)/platform/login/page.tsx");
+    expect(login).toContain('redirect("/platform")');
+    expect(login).not.toMatch(/guardPlatformPage|Link /);
+    expect(read("features/platform/components/platform-login-form.tsx")).not.toMatch(/href=|forgot|\/login["']/);
+    const mw = read("lib/supabase/middleware.ts");
+    expect(mw).toContain('url.pathname = "/platform/login"');
+    expect(mw).toMatch(/isPlatformLogin/);
+  });
+  it("Org Detail drawer reads platform_org_detail and reuses the audited mutations", () => {
+    const drawer = read("features/platform/components/org-detail-drawer.tsx");
+    expect(drawer).toContain("getOrgDetailAction");
+    expect(drawer).toContain("setFeatureFlagAction");
+    expect(drawer).toContain("PlanChangeDialog");
+    expect(read("features/platform/components/plan-change-dialog.tsx")).toContain("setOrgPlanAction");
+    expect(read("features/platform/components/platform-page.tsx")).not.toContain("/organisations");
+    expect(read("lib/platform/server.ts")).toContain('rpc("platform_org_detail"');
+    const sql = read("supabase/migrations/00124_platform_org_detail.sql");
+    expect(sql).toMatch(/security definer/);
+    expect(sql.slice(sql.indexOf("begin\n  if"))).toContain("is_platform_owner()");
+    expect(sql).toContain("revoke all on function public.platform_org_detail(uuid) from public, anon");
   });
   it("the platform audit log is never written through tenant audit_logs", () => {
     for (const f of ["app/(platform)/platform/actions.ts", "lib/platform/server.ts"]) {

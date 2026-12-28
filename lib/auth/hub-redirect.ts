@@ -4,6 +4,9 @@ import type { AppModule } from "@/lib/entitlements";
 /** Where guarded layouts and /hub send members whose org's plan lacks a module. */
 export const NO_ACCESS_PATH = "/app/no-access";
 
+/** Home of a platform-only user (platform owner with no organisation membership). */
+export const PLATFORM_HOME_PATH = "/platform";
+
 /** Where guarded layouts send members when the service client is missing (503). */
 export const UNAVAILABLE_PATH = "/app/unavailable";
 
@@ -46,6 +49,7 @@ export function hubPathForRole(
  */
 export function hubHrefForSession(session: HubSessionLike | null): string {
   if (!session) return "/login";
+  if (session.isPlatformOwner && session.memberships.length === 0) return PLATFORM_HOME_PATH;
   if (!session.isPlatformOwner && session.memberships.length === 0) {
     return "/awaiting-invite";
   }

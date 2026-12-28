@@ -128,3 +128,13 @@ describe("tripsHrefForRole", () => {
     expect(tripsHrefForRole("driver", true)).toBe("/trips");
   });
 });
+
+describe("platform-only users", () => {
+  it("land on /platform, not an empty org or onboarding screen", async () => {
+    const { hubHrefForSession, PLATFORM_HOME_PATH } = await import("@/lib/auth/hub-redirect");
+    expect(PLATFORM_HOME_PATH).toBe("/platform");
+    expect(hubHrefForSession({ activeRole: null, isPlatformOwner: true, memberships: [] })).toBe("/platform");
+    expect(hubHrefForSession({ activeRole: "manager", isPlatformOwner: true, memberships: [{}] })).toBe("/dashboard");
+    expect(hubHrefForSession({ activeRole: null, isPlatformOwner: false, memberships: [] })).toBe("/awaiting-invite");
+  });
+});

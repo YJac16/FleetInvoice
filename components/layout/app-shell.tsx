@@ -19,8 +19,8 @@ type AppShellProps = {
   memberships: MembershipWithOrg[];
   activeOrganisationId: string | null;
   isPlatformOwner: boolean;
-  /** Gated sidebar links (Profitability, Platform), decided on the server. */
-  extraNav?: { profitability: boolean; platform: boolean };
+  /** Gated sidebar links (Profitability), decided on the server. */
+  extraNav?: { profitability: boolean };
 };
 
 export function AppShell({
