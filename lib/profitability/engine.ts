@@ -1,8 +1,14 @@
 /**
- * Driver-Vehicle profitability engine. Pure and client-safe: no I/O, no server imports.
+ * Profitability engine. Pure and client-safe: no I/O, no server imports.
  *
- *   net contribution = revenue - fuel - maintenance - driver pay
+ * Driver-Vehicle view:
+ *   net contribution = revenue - fuel - maintenance - driver pay - at-fault accidents
  *   net contribution margin % = net / revenue
+ * Vehicle view (does the vehicle earn anything after ALL its costs?):
+ *   profit = revenue - fuel - maintenance - driver pay - finance - insurance - accidents - custom
+ *
+ * Maintenance is the approved workshop bills in the period. No bill is R0 maintenance (a
+ * known zero), not missing data, so it no longer blocks a rating.
  *
  * The rating scores ONLY the net contribution margin (0-100 -> Green / Amber / Red,
  * no stars). Fuel and maintenance are already inside the net figure, so they are never
@@ -62,6 +68,7 @@ export type RawCombination = {
   fuelCost: number | null;
   fuelRecords: number;
   fuelUnpriced: number;
+  /** Approved workshop bills in the period; null is read as 0 (no bill = no cost). */
   maintenanceCost: number | null;
   maintenanceRecords: number;
 };
@@ -81,6 +88,8 @@ export type EvaluatedCombination = {
   fuelCost: number | null;
   maintenanceCost: number | null;
   driverPay: number;
+  /** Accidents where this driver was at fault (yes). Not-at-fault / unknown never land here. */
+  accidentCost: number;
   payMode: PayMode;
   /** Contribution using only the known costs. Provisional when `provisional` is true. */
   netContribution: number;
@@ -102,6 +111,7 @@ export type ProfitabilitySummary = {
   fuelCost: number;
   maintenanceCost: number;
   driverPay: number;
+  accidentCost: number;
   netContribution: number;
   marginPct: number | null;
   combinations: number;
@@ -214,6 +224,80 @@ export function flatPeriodFactor(from: string, to: string): number {
 }
 
 // ---------------------------------------------------------------------------
+// Vehicle costs: finance, insurance, accidents, custom
+// ---------------------------------------------------------------------------
+
+export const FAULT_VALUES = ["yes", "no", "unknown"] as const;
+export type FaultValue = (typeof FAULT_VALUES)[number];
+export const FAULT_LABELS: Record<FaultValue, string> = {
+  yes: "Driver at fault",
+  no: "Not at fault",
+  unknown: "Unknown",
+};
+
+export const COST_KINDS = ["finance", "insurance", "custom"] as const;
+export type CostKind = (typeof COST_KINDS)[number];
+export type CostFrequency = "monthly" | "once_off";
+
+/** Optional per-vehicle cost. Monthly items run between start and end (end null = ongoing). */
+export type CostItem = {
+  id: string;
+  vehicleId: string;
+  kind: CostKind;
+  name: string;
+  frequency: CostFrequency;
+  amount: number;
+  /** Monthly: first day it applies (null only for insurance = always). Once-off: the cost date. */
+  startDate: string | null;
+  endDate: string | null;
+};
+
+/** One accident as returned by the profitability_incidents RPC. */
+export type IncidentRow = {
+  incidentId: string;
+  referenceCode: string;
+  vehicleId: string;
+  driverId: string | null;
+  driverName: string | null;
+  occurredOn: string;
+  excessAmount: number;
+  excessPaid: boolean;
+  /** excess_paid_at, else the day it happened. */
+  costDate: string;
+  driverAtFault: FaultValue;
+  /** The linked workshop bill is approved and in this period: it is already maintenance. */
+  linkedBillCounted: boolean;
+};
+
+/**
+ * Out-of-pocket accident cost inside the range: the excess, only once it is paid. A linked
+ * workshop bill that is already counted as maintenance in the same period is never added
+ * again (the excess is part of that bill), so such an accident costs 0 here.
+ */
+export function accidentCost(incident: IncidentRow, range: DateRange): number {
+  if (!incident.excessPaid || incident.linkedBillCounted) return 0;
+  if (incident.costDate < range.from || incident.costDate > range.to) return 0;
+  return round2(Math.max(0, num(incident.excessAmount)));
+}
+
+/**
+ * Cost of one item inside the range. Monthly items count only between their start and end
+ * dates (a paid-off finance item stops counting) and are prorated with flatPeriodFactor
+ * (whole calendar months count as whole months, anything else by days / 30.4375).
+ * Once-off items count in full when their date falls inside the range.
+ */
+export function costItemAmount(item: CostItem, range: DateRange): number {
+  const amount = Math.max(0, num(item.amount));
+  if (item.frequency === "once_off") {
+    return item.startDate && item.startDate >= range.from && item.startDate <= range.to ? round2(amount) : 0;
+  }
+  const from = item.startDate && item.startDate > range.from ? item.startDate : range.from;
+  const to = item.endDate && item.endDate < range.to ? item.endDate : range.to;
+  if (to < from) return 0;
+  return round2(amount * flatPeriodFactor(from, to));
+}
+
+// ---------------------------------------------------------------------------
 // Driver pay
 // ---------------------------------------------------------------------------
 
@@ -274,6 +358,8 @@ export function bandForScore(score: number): Band {
 export type EvaluateInput = {
   rows: readonly RawCombination[];
   range: DateRange;
+  /** Accident rows; only at-fault (yes) ones of the same driver count against a combination. */
+  incidents?: readonly IncidentRow[];
   /** Per-driver pay overrides keyed by driver id. */
   payOverrides: ReadonlyMap<string, PayConfig> | Readonly<Record<string, PayConfig>>;
   orgDefault: PayConfig | null;
@@ -305,13 +391,19 @@ export function evaluateProfitability(input: EvaluateInput): EvaluationResult {
 
     const fuelMissing = r.fuelRecords === 0 || r.fuelCost === null;
     const fuelPartial = !fuelMissing && r.fuelUnpriced > 0;
-    const maintenanceMissing = r.maintenanceRecords === 0 || r.maintenanceCost === null;
-    const provisional = fuelMissing || fuelPartial || maintenanceMissing;
+    // No workshop bill in the period is a known R0, never "missing".
+    const maintenanceMissing = false;
+    const provisional = fuelMissing || fuelPartial;
 
     const fuel = fuelMissing ? null : round2(num(r.fuelCost));
-    const maintenance = maintenanceMissing ? null : round2(num(r.maintenanceCost));
+    const maintenance = round2(num(r.maintenanceCost));
     const revenue = round2(num(r.revenue));
-    const net = round2(revenue - num(fuel) - num(maintenance) - driverPay);
+    const accident = round2(
+      (input.incidents ?? [])
+        .filter((i) => i.vehicleId === r.vehicleId && i.driverId === r.driverId && i.driverAtFault === "yes")
+        .reduce((sum, i) => sum + accidentCost(i, range), 0)
+    );
+    const net = round2(revenue - num(fuel) - maintenance - driverPay - accident);
     const margin = marginPct(net, revenue);
 
     const rated = view === "rated" && !provisional && margin !== null;
@@ -329,6 +421,7 @@ export function evaluateProfitability(input: EvaluateInput): EvaluationResult {
       fuelCost: fuel,
       maintenanceCost: maintenance,
       driverPay,
+      accidentCost: accident,
       payMode: config.mode,
       netContribution: net,
       marginPct: view === "rated" ? margin : null,
@@ -360,6 +453,7 @@ export function evaluateProfitability(input: EvaluateInput): EvaluationResult {
       fuelCost: sum((r) => r.fuelCost),
       maintenanceCost: sum((r) => r.maintenanceCost),
       driverPay: sum((r) => r.driverPay),
+      accidentCost: sum((r) => r.accidentCost),
       netContribution: net,
       marginPct: view === "rated" ? marginPct(net, revenue) : null,
       combinations: rows.length,
@@ -368,6 +462,189 @@ export function evaluateProfitability(input: EvaluateInput): EvaluationResult {
       provisional: rows.some((r) => r.provisional),
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Vehicle view
+// ---------------------------------------------------------------------------
+
+/** One vehicle as returned by profitability_vehicle_rows (every active vehicle, trips or not). */
+export type RawVehicle = {
+  vehicleId: string;
+  vehicleName: string;
+  vehicleRegistration: string | null;
+  trips: number;
+  revenue: number;
+  /** ALL fuel for the vehicle, driverless fill-ups included. */
+  fuelCost: number | null;
+  fuelRecords: number;
+  fuelUnpriced: number;
+  maintenanceCost: number | null;
+  maintenanceRecords: number;
+};
+
+export type EvaluatedVehicle = {
+  vehicleId: string;
+  vehicleName: string;
+  vehicleRegistration: string | null;
+  trips: number;
+  revenue: number;
+  /** null = trips but no usable fuel data (a dash, never R0). */
+  fuelCost: number | null;
+  maintenanceCost: number;
+  driverPay: number;
+  financeCost: number;
+  insuranceCost: number;
+  accidentCost: number;
+  customCost: number;
+  customLines: { name: string; amount: number }[];
+  totalCosts: number;
+  /** revenue - all known costs. Provisional when `provisional` is true. */
+  profit: number;
+  marginPct: number | null;
+  score: number | null;
+  band: Band | null;
+  rating: RatingState;
+  provisional: boolean;
+  fuelMissing: boolean;
+  fuelPartial: boolean;
+  hasFinance: boolean;
+  hasInsurance: boolean;
+};
+
+export type VehicleSummary = {
+  revenue: number;
+  fuelCost: number;
+  maintenanceCost: number;
+  driverPay: number;
+  financeCost: number;
+  insuranceCost: number;
+  accidentCost: number;
+  customCost: number;
+  totalCosts: number;
+  profit: number;
+  marginPct: number | null;
+  vehicles: number;
+  provisional: boolean;
+};
+
+export type VehicleEvaluation = {
+  range: DateRange;
+  view: "raw" | "rated";
+  rows: EvaluatedVehicle[];
+  summary: VehicleSummary;
+};
+
+/** Driver pay per vehicle, summed from the Driver-Vehicle rows (same numbers in both views). */
+export function driverPayByVehicle(rows: readonly EvaluatedCombination[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const r of rows) out.set(r.vehicleId, round2((out.get(r.vehicleId) ?? 0) + r.driverPay));
+  return out;
+}
+
+export function evaluateVehicles(input: {
+  vehicles: readonly RawVehicle[];
+  items: readonly CostItem[];
+  incidents: readonly IncidentRow[];
+  driverPay: ReadonlyMap<string, number>;
+  range: DateRange;
+}): VehicleEvaluation {
+  const { range } = input;
+  const view: "raw" | "rated" = rangeDays(range.from, range.to) >= RATING_MIN_DAYS ? "rated" : "raw";
+
+  const rows: EvaluatedVehicle[] = input.vehicles.map((v) => {
+    const items = input.items.filter((i) => i.vehicleId === v.vehicleId);
+    const sumKind = (kind: CostKind) =>
+      round2(items.filter((i) => i.kind === kind).reduce((s, i) => s + costItemAmount(i, range), 0));
+    const customLines = items
+      .filter((i) => i.kind === "custom")
+      .map((i) => ({ name: i.name, amount: costItemAmount(i, range) }))
+      .filter((l) => l.amount > 0);
+    const financeCost = sumKind("finance");
+    const insuranceCost = sumKind("insurance");
+    const customCost = round2(customLines.reduce((s, l) => s + l.amount, 0));
+    // Every accident counts against the vehicle, whoever was at fault.
+    const accident = round2(
+      input.incidents.filter((i) => i.vehicleId === v.vehicleId).reduce((s, i) => s + accidentCost(i, range), 0)
+    );
+
+    // A vehicle that drove but has no (priced) fuel is provisional; an idle one simply cost no fuel.
+    const fuelMissing = v.trips > 0 && (v.fuelRecords === 0 || v.fuelCost === null);
+    const fuelPartial = !fuelMissing && v.fuelUnpriced > 0;
+    const provisional = fuelMissing || fuelPartial;
+    const fuel = fuelMissing ? null : round2(num(v.fuelCost));
+    const maintenance = round2(num(v.maintenanceCost));
+    const driverPay = round2(input.driverPay.get(v.vehicleId) ?? 0);
+    const revenue = round2(num(v.revenue));
+
+    const totalCosts = round2(
+      num(fuel) + maintenance + driverPay + financeCost + insuranceCost + accident + customCost
+    );
+    const profit = round2(revenue - totalCosts);
+    const margin = marginPct(profit, revenue);
+    const rated = view === "rated" && !provisional && margin !== null;
+    const score = rated && margin !== null ? marginScore(margin) : null;
+
+    return {
+      vehicleId: v.vehicleId,
+      vehicleName: v.vehicleName,
+      vehicleRegistration: v.vehicleRegistration,
+      trips: v.trips,
+      revenue,
+      fuelCost: fuel,
+      maintenanceCost: maintenance,
+      driverPay,
+      financeCost,
+      insuranceCost,
+      accidentCost: accident,
+      customCost,
+      customLines,
+      totalCosts,
+      profit,
+      marginPct: view === "rated" ? margin : null,
+      score,
+      band: score === null ? null : bandForScore(score),
+      rating: view === "raw" ? "raw" : rated ? "rated" : "unrated",
+      provisional,
+      fuelMissing,
+      fuelPartial,
+      hasFinance: items.some((i) => i.kind === "finance"),
+      hasInsurance: items.some((i) => i.kind === "insurance"),
+    };
+  });
+
+  const sum = (pick: (r: EvaluatedVehicle) => number | null) => round2(rows.reduce((s, r) => s + num(pick(r)), 0));
+  const revenue = sum((r) => r.revenue);
+  const profit = sum((r) => r.profit);
+  return {
+    range,
+    view,
+    rows,
+    summary: {
+      revenue,
+      fuelCost: sum((r) => r.fuelCost),
+      maintenanceCost: sum((r) => r.maintenanceCost),
+      driverPay: sum((r) => r.driverPay),
+      financeCost: sum((r) => r.financeCost),
+      insuranceCost: sum((r) => r.insuranceCost),
+      accidentCost: sum((r) => r.accidentCost),
+      customCost: sum((r) => r.customCost),
+      totalCosts: sum((r) => r.totalCosts),
+      profit,
+      marginPct: view === "rated" ? marginPct(profit, revenue) : null,
+      vehicles: rows.length,
+      provisional: rows.some((r) => r.provisional),
+    },
+  };
+}
+
+/** First and last day of the calendar month containing `today` (ISO date). */
+export function calendarMonthRange(today: string): DateRange {
+  const from = `${today.slice(0, 8)}01`;
+  const next = parseIso(from);
+  if (!next) throw new Error(`Invalid date: ${today}`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return { from, to: addDays(next.toISOString().slice(0, 10), -1) };
 }
 
 /** Today's calendar date in South Africa (SAST, UTC+2, no DST). */

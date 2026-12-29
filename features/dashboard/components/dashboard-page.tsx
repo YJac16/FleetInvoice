@@ -69,9 +69,12 @@ const BROWSE_GROUP_ORDER: NavGroupId[] = [
 
 export function DashboardPage({
   maintenanceDue = null,
+  profitabilitySlot = null,
 }: {
   /** Server-computed forecast rows (null: no access or unavailable). */
   maintenanceDue?: MaintenanceDueCardData | null;
+  /** Server-rendered Profitability card (gated + streamed on the server; renders nothing without access). */
+  profitabilitySlot?: React.ReactNode;
 }) {
   const { can, canModule, profile, activeRole, isPlatformOwner } = useOrg();
   const router = useRouter();
@@ -364,6 +367,7 @@ export function DashboardPage({
             ) : null;
           })}
         </div>
+        {profitabilitySlot}
         {order.length === 0 ? (
           <EmptyState title="No cards shown" description="Choose cards in Settings > My account > Dashboard." />
         ) : null}
@@ -470,6 +474,8 @@ export function DashboardPage({
       {maintenanceDue && can("maintenance:view") && canModule("maintenance") ? (
         <MaintenanceDueCard data={maintenanceDue} />
       ) : null}
+
+      {profitabilitySlot}
 
       {quickLinks.length ? (
         <>

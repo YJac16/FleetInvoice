@@ -5,16 +5,29 @@ import { NextResponse } from "next/server";
 
 import { getSessionContext } from "@/lib/auth/session";
 import {
+  calendarMonthRange,
+  driverPayByVehicle,
   evaluateProfitability,
+  evaluateVehicles,
+  todayInSast,
+  type CostItem,
   type DateRange,
   type EvaluationResult,
+  type IncidentRow,
   type PayConfig,
+  type VehicleEvaluation,
 } from "@/lib/profitability/engine";
 import {
+  mapCostItem,
+  mapIncident,
   mapRpcRow,
+  mapVehicleRow,
   splitPayConfigs,
+  type CostItemRow,
+  type IncidentRpcRow,
   type PayConfigRow,
   type ProfitabilityRpcRow,
+  type VehicleRpcRow,
 } from "@/lib/profitability/mappers";
 import { createClient } from "@/lib/supabase/server";
 import type { SessionContext } from "@/types";
@@ -94,6 +107,12 @@ export async function guardProfitabilityApi(): Promise<
 
 export type ProfitabilityData = {
   evaluation: EvaluationResult;
+  /** Per-vehicle view: every active vehicle, with all cost lines. */
+  vehicles: VehicleEvaluation;
+  /** Every cost item of the organisation (for the editor, not only those in the range). */
+  costItems: CostItem[];
+  /** Accidents in the range, for the fault editor. */
+  incidents: IncidentRow[];
   includeDrafts: boolean;
   orgDefault: PayConfig | null;
   overrides: Record<string, PayConfig>;
@@ -112,7 +131,8 @@ export async function loadProfitability(
 ): Promise<ProfitabilityData> {
   const { supabase, organisationId } = access;
 
-  const [rowsRes, payRes, driversRes] = await Promise.all([
+  const rpcArgs = { p_organisation_id: organisationId, p_from: range.from, p_to: range.to };
+  const [rowsRes, payRes, driversRes, vehicleRes, itemsRes, incidentsRes] = await Promise.all([
     supabase.rpc("profitability_rows", {
       p_organisation_id: organisationId,
       p_from: range.from,
@@ -130,22 +150,45 @@ export async function loadProfitability(
       .eq("status", "active")
       .is("deleted_at", null)
       .order("full_name"),
+    supabase.rpc("profitability_vehicle_rows", { ...rpcArgs, p_include_drafts: includeDrafts }),
+    supabase
+      .from("vehicle_cost_items")
+      .select("id, vehicle_id, kind, name, frequency, amount, start_date, end_date")
+      .eq("organisation_id", organisationId)
+      .order("created_at"),
+    supabase.rpc("profitability_incidents", rpcArgs),
   ]);
 
   if (rowsRes.error) throw new Error(rowsRes.error.message);
   if (payRes.error) throw new Error(payRes.error.message);
   if (driversRes.error) throw new Error(driversRes.error.message);
+  if (vehicleRes.error) throw new Error(vehicleRes.error.message);
+  if (itemsRes.error) throw new Error(itemsRes.error.message);
+  if (incidentsRes.error) throw new Error(incidentsRes.error.message);
 
   const { orgDefault, overrides } = splitPayConfigs((payRes.data ?? []) as PayConfigRow[]);
+  const costItems = ((itemsRes.data ?? []) as CostItemRow[]).map(mapCostItem);
+  const incidents = ((incidentsRes.data ?? []) as IncidentRpcRow[]).map(mapIncident);
   const evaluation = evaluateProfitability({
     rows: ((rowsRes.data ?? []) as ProfitabilityRpcRow[]).map(mapRpcRow),
     range,
+    incidents,
     payOverrides: overrides,
     orgDefault,
+  });
+  const vehicles = evaluateVehicles({
+    vehicles: ((vehicleRes.data ?? []) as VehicleRpcRow[]).map(mapVehicleRow),
+    items: costItems,
+    incidents,
+    driverPay: driverPayByVehicle(evaluation.rows),
+    range,
   });
 
   return {
     evaluation,
+    vehicles,
+    costItems,
+    incidents,
     includeDrafts,
     orgDefault,
     overrides,
@@ -154,4 +197,42 @@ export async function loadProfitability(
       name: d.full_name,
     })),
   };
+}
+
+export type DashboardProfitabilityCard = {
+  range: DateRange;
+  summary: VehicleEvaluation["summary"];
+  vehicles: { id: string; name: string; registration: string | null; profit: number; revenue: number }[];
+};
+
+/**
+ * Data for the /dashboard Profitability card: the current calendar month (SAST), drawn from
+ * the same loadProfitability() as the full page so the numbers always match. Same gate
+ * (Scale + organisation admin / platform owner). Returns null for anyone else and on any
+ * error: it must never slow down or break the dashboard.
+ */
+export async function getDashboardProfitability(
+  resolvedSession?: SessionContext | null
+): Promise<DashboardProfitabilityCard | null> {
+  try {
+    const access = await resolveProfitabilityAccess(resolvedSession);
+    if (access.status !== "ok") return null;
+    const range = calendarMonthRange(todayInSast());
+    const data = await loadProfitability(access, range, false);
+    return {
+      range,
+      summary: data.vehicles.summary,
+      vehicles: [...data.vehicles.rows]
+        .sort((a, b) => a.profit - b.profit)
+        .map((v) => ({
+          id: v.vehicleId,
+          name: v.vehicleName,
+          registration: v.vehicleRegistration,
+          profit: v.profit,
+          revenue: v.revenue,
+        })),
+    };
+  } catch {
+    return null;
+  }
 }

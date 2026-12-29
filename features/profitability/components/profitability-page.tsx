@@ -1,11 +1,13 @@
 "use client";
 
-import { Search, SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal, Wrench } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 
 import { MarginChart } from "@/features/profitability/components/margin-chart";
 import { RatingBadge } from "@/features/profitability/components/band-badge";
+import { VehicleCostsSheet } from "@/features/profitability/components/vehicle-costs-sheet";
+import { VehicleView } from "@/features/profitability/components/vehicle-view";
 import { PaySettingsSheet } from "@/features/profitability/components/pay-settings-sheet";
 import { pct, zar } from "@/features/profitability/lib/format";
 import { PageHeader } from "@/components/shared/page-header";
@@ -100,6 +102,8 @@ export function ProfitabilityPage({ data, preset }: { data: ProfitabilityData; p
   const [sortKey, setSortKey] = useState<SortKey>("net");
   const [desc, setDesc] = useState(true);
   const [paySheet, setPaySheet] = useState(false);
+  const [costSheet, setCostSheet] = useState(false);
+  const [tab, setTab] = useState<"vehicle" | "combo">("vehicle");
 
   const customIso = { from: parseDisplayDateToIso(custom.from), to: parseDisplayDateToIso(custom.to) };
   const customInvalid = !customIso.from || !customIso.to || customIso.from > customIso.to;
@@ -136,13 +140,19 @@ export function ProfitabilityPage({ data, preset }: { data: ProfitabilityData; p
   return (
     <div className="min-w-0 space-y-6">
       <PageHeader
-        title="Driver–Vehicle Profitability"
-        description="Contribution after driver pay — combination insight, not a driver performance appraisal."
+        title="Profitability"
+        description="What each vehicle earns after all its costs, and contribution by driver and vehicle."
         actions={
-          <Button variant="outline" className="h-10" onClick={() => setPaySheet(true)}>
-            <SlidersHorizontal className="size-4" aria-hidden />
-            Driver pay settings
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="h-10" onClick={() => setCostSheet(true)}>
+              <Wrench className="size-4" aria-hidden />
+              Vehicle costs
+            </Button>
+            <Button variant="outline" className="h-10" onClick={() => setPaySheet(true)}>
+              <SlidersHorizontal className="size-4" aria-hidden />
+              Driver pay settings
+            </Button>
+          </div>
         }
       />
 
@@ -201,11 +211,33 @@ export function ProfitabilityPage({ data, preset }: { data: ProfitabilityData; p
         </CardContent>
       </Card>
 
+      <div role="group" aria-label="View" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:inline-grid sm:w-fit">
+        {([["vehicle", "By vehicle"], ["combo", "Driver–Vehicle"]] as const).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={tab === k}
+            onClick={() => setTab(k)}
+            className={cn(
+              "h-9 rounded-lg px-4 text-sm font-medium transition-colors",
+              tab === k ? "bg-card text-foreground shadow-xs ring-1 ring-foreground/10" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "vehicle" ? (
+        <div className={cn("transition-opacity", navPending && "opacity-60")} aria-busy={navPending}>
+          <VehicleView data={data.vehicles} includeDrafts={includeDrafts} />
+        </div>
+      ) : (
       <div className={cn("space-y-6 transition-opacity", navPending && "opacity-60")} aria-busy={navPending}>
         <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
           <Kpi title="Revenue" value={zar(summary.revenue)} note={includeDrafts ? "Includes drafts" : "Issued and paid invoices"} />
           <Kpi title="Fuel" value={zar(summary.fuelCost)} note={summary.provisional ? "Known data only" : undefined} />
-          <Kpi title="Maintenance" value={zar(summary.maintenanceCost)} note={summary.provisional ? "Known data only" : undefined} />
+          <Kpi title="Maintenance" value={zar(summary.maintenanceCost)} />
           <Kpi title="Driver pay" value={zar(summary.driverPay)} />
           <Kpi title="Net contribution" value={zar(summary.netContribution)} note={summary.provisional ? "Provisional" : undefined} />
           <Kpi
@@ -217,7 +249,7 @@ export function ProfitabilityPage({ data, preset }: { data: ProfitabilityData; p
 
         {summary.provisional ? (
           <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
-            Some combinations are missing fuel or maintenance data. They are shown as Unrated / Provisional: missing costs appear as a dash and are never counted as R0.
+            Some combinations are missing fuel data. They are shown as Unrated / Provisional: missing costs appear as a dash and are never counted as R0. A period with no workshop bill counts as R0 maintenance.
           </p>
         ) : null}
 
@@ -402,12 +434,20 @@ export function ProfitabilityPage({ data, preset }: { data: ProfitabilityData; p
               </>
             )}
             <p className="px-4 pt-3 text-[11px] text-muted-foreground">
-              Contribution after driver pay — combination insight, not a driver performance appraisal. * provisional: missing or unpriced cost data is excluded, never counted as R0.
+              Contribution after driver pay — combination insight, not a driver performance appraisal. Net also includes accidents only where the driver is marked at fault; fuel logged without a driver is shared by trip share. * provisional: missing or unpriced cost data is excluded, never counted as R0.
             </p>
           </CardContent>
         </Card>
       </div>
+      )}
 
+      <VehicleCostsSheet
+        open={costSheet}
+        onOpenChange={setCostSheet}
+        vehicles={data.vehicles.rows.map((v) => ({ id: v.vehicleId, name: v.vehicleName, registration: v.vehicleRegistration }))}
+        items={data.costItems}
+        incidents={data.incidents}
+      />
       <PaySettingsSheet
         open={paySheet}
         onOpenChange={setPaySheet}

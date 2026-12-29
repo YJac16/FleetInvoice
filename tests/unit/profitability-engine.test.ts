@@ -144,11 +144,13 @@ describe("Unrated / Provisional handling (never 0)", () => {
     expect(r.band).toBeNull();
     expect(r.score).toBeNull();
   });
-  it("no maintenance records -> maintenance is null, never 0", () => {
+  it("no workshop bill in the period is R0 maintenance and does not block the rating", () => {
     const r = evalOne(row({ maintenanceCost: null, maintenanceRecords: 0 })).rows[0];
-    expect(r.maintenanceCost).toBeNull();
-    expect(r.maintenanceRatioPct).toBeNull();
-    expect(r.rating).toBe("unrated");
+    expect(r.maintenanceCost).toBe(0);
+    expect(r.maintenanceMissing).toBe(false);
+    expect(r.provisional).toBe(false);
+    expect(r.rating).toBe("rated");
+    expect(r.band).not.toBeNull();
   });
   it("a zero-cost value with records is real data, not missing", () => {
     const r = evalOne(row({ maintenanceCost: 0, maintenanceRecords: 1 })).rows[0];
