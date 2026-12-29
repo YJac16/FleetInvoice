@@ -16,6 +16,14 @@
 --   MANSUR HAS NO LIVE AUTH USER YET (live pre-flight). Create / invite his account
 --   first; J04 checks all three auth users BEFORE writing anything and fails fast with
 --   a message naming the missing one.
+--   OPTIONAL INVITE PATH (opt-in, default behaviour unchanged):
+--     app.jacobs_mansur_invite = 'pending'  and Mansur has NO auth user -> instead of
+--     failing, J04 inserts ONE pending invitations row in the target (his e-mail, role
+--     organisation_admin, invited_by = Yaseen's user, expires in 7 days; exactly the row
+--     create_invitation() writes; no e-mail is enqueued). Mansur then accepts at
+--     /invite/<token> (accept_invitation) and gets an ACTIVE organisation_admin membership.
+--     In that case Mansur is skipped in the membership + final-state checks. When he
+--     already has an auth user the setting is ignored (membership path as above).
 --   Source orgs are never written. Idempotent. Raises (rolls back) when a
 --   login is missing or the final state is not exactly as above.
 --
@@ -46,6 +54,9 @@ declare
   v_user uuid;
   v_old record;
   v_ix int;
+  v_invite boolean := lower(coalesce(nullif(current_setting('app.jacobs_mansur_invite', true), ''), '')) = 'pending';
+  v_mansur_invited boolean := false;
+  v_yaseen_user uuid;
 begin
   if v_mode = 'demo' then
     if not (
@@ -94,6 +105,10 @@ begin
   -- Fail fast, before any write: every login needs an auth user + profile.
   for v_ix in 1 .. 3 loop
     select u.id into v_user from auth.users u where lower(u.email) = lower(btrim(v_emails[v_ix]));
+    if v_user is null and v_ix = 2 and v_invite then
+      v_mansur_invited := true;
+      continue;
+    end if;
     if v_user is null then
       raise exception 'J04: no auth user for % (%). Create / invite this account in Supabase Auth first (Mansur has no live auth user until it is invited), then re-run J04.',
         v_labels[v_ix], v_emails[v_ix];
@@ -105,6 +120,7 @@ begin
   end loop;
 
   for v_ix in 1 .. 3 loop
+    continue when v_ix = 2 and v_mansur_invited;
     select u.id into v_user from auth.users u where lower(u.email) = lower(btrim(v_emails[v_ix]));
 
     select m.id, m.role::text as role, m.status::text as status, m.deleted_at
@@ -124,8 +140,24 @@ begin
     end if;
   end loop;
 
+  -- Mansur has no auth user yet: leave ONE pending invitation (what create_invitation writes)
+  if v_mansur_invited then
+    select u.id into v_yaseen_user from auth.users u where lower(u.email) = lower(btrim(v_emails[1]));
+    if exists (select 1 from public.invitations i
+                where i.organisation_id = v_target and lower(i.email) = lower(btrim(v_emails[2]))
+                  and i.status = 'pending' and i.deleted_at is null) then
+      raise notice 'J04: Mansur already has a pending invitation (kept)';
+    else
+      insert into public.invitations (organisation_id, email, role, expires_at, invited_by, status)
+      values (v_target, lower(btrim(v_emails[2])), 'organisation_admin',
+              timezone('utc', now()) + interval '7 days', v_yaseen_user, 'pending');
+      raise notice 'J04: Mansur has no auth user: pending invitation created (no e-mail sent)';
+    end if;
+  end if;
+
   -- Final state check
   for v_ix in 1 .. 3 loop
+    continue when v_ix = 2 and v_mansur_invited;
     if not exists (
       select 1
       from public.organisation_members m

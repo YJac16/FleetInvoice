@@ -61,7 +61,9 @@ runsql() {
 drop_db() {  $AS $PSQL -d postgres -X -q -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='$DB' and pid<>pg_backend_pid()" >/dev/null 2>&1
   $AS $PSQL -d postgres -X -q -c "drop database if exists $DB" >/dev/null 2>&1
 }
+drop_clone() { $AS $PSQL -d postgres -X -q -c "drop database if exists workops_audit_live" >/dev/null 2>&1; }
 cleanup() {
+  drop_clone
   if [[ -n "${JACOBS_DRYRUN_KEEP:-}" ]]; then
     echo "JACOBS_DRYRUN_KEEP set: leaving database $DB in place (drop it by hand)" >&2
     return
@@ -163,8 +165,8 @@ run "$ROOT/supabase/migrations/00125_owner_tag_mansur.sql"; eq "00125 re-applied
 eq "before J01: no copy functions" 0 "$(q "select count(*) from pg_proc where proname in ('copy_orgs_to_jacobs_org','org_copy_table','org_copy_dedupe','org_copy_remap')")"
 run "$J/J01_copy_machinery_reinstall.sql"; eq "J01 applies" 0 "$RC"
 run "$J/J01_copy_machinery_reinstall.sql"; eq "J01 re-applies (idempotent)" 0 "$RC"
-eq "J01: 4 functions + org_copy_map" "4|true" \
-  "$(q "select (select count(*) from pg_proc where proname in ('copy_orgs_to_jacobs_org','org_copy_table','org_copy_dedupe','org_copy_remap'))||'|'||(to_regclass('public.org_copy_map') is not null)")"
+eq "J01: 5 functions (incl. org_copy_dedupe_plain) + org_copy_map" "5|true" \
+  "$(q "select (select count(*) from pg_proc where proname in ('copy_orgs_to_jacobs_org','org_copy_table','org_copy_dedupe','org_copy_dedupe_plain','org_copy_remap'))||'|'||(to_regclass('public.org_copy_map') is not null)")"
 eq "J01 did not touch generate_driver_weekly_invoice / generate_period_invoice" "$GEN_BEFORE" \
   "$(q "select md5(string_agg(pg_get_functiondef(p.oid), '' order by p.proname)) from pg_proc p where p.proname in ('generate_period_invoice','generate_driver_weekly_invoice') and p.pronamespace='public'::regnamespace")"
 eq "J01 file = 00091 lines 50-580 verbatim + only the fenced J01-EXT blocks" "" \
@@ -284,6 +286,49 @@ eq "J04: Faadiah is organisation_admin in her source org but manager in the targ
   "$(q "select (select m.role::text from organisation_members m join auth.users u on u.id=m.user_id where m.organisation_id='$O_F' and u.email='demo-jacobs-faadiah@example.com')||'|'||(select m.role::text from organisation_members m join auth.users u on u.id=m.user_id where m.organisation_id='$T' and u.email='demo-jacobs-faadiah@example.com')")"
 
 YD="-c app.jacobs_yaseen_drivers=Yaseen\\ Demo,Paulin\\ Demo,Yaseen\\ Driver\\ Demo"
+# --- round-2 fixtures: NULL owner tags (live shape), a banking-only override (no issuer), a deleted untagged driver
+must "update drivers set owner_tag=null where organisation_id='$T' and full_name in ('Shaheed Demo','Paulin Demo','Zain Demo')"
+must "update drivers set deleted_at=now() where organisation_id='$T' and full_name='Zain Demo'"
+must "update vehicles set owner_tag=null where organisation_id='$T' and registration_number in ('CA-DEMO-Y2','CA-DEMO-F1')"
+must "insert into driver_invoice_print_overrides (driver_id, organisation_id, settings) select id, organisation_id, '{\"banking\":{\"bank\":\"DEMO-BANK\",\"account_number\":\"DEMO-ACC-9999\"}}'::jsonb from drivers where organisation_id='$T' and full_name='Yaseen Driver Demo'"
+PRE_TAGS=$(q "select md5(string_agg(x, '|' order by x)) from (select 'd:'||id||':'||coalesce(owner_tag,'-') x from drivers where organisation_id='$T' union all select 'v:'||id||':'||coalesce(owner_tag,'-') from vehicles where organisation_id='$T') z")
+PRE_YDS=$(q "select p.settings::text from driver_invoice_print_overrides p join drivers d on d.id=p.driver_id where d.organisation_id='$T' and d.full_name='Yaseen Driver Demo'")
+PRE_OVR_ALL=$(q "select md5(string_agg(driver_id::text||settings::text, '|' order by driver_id)) from driver_invoice_print_overrides where organisation_id='$T'")
+
+# --- LIVE-mode assertions, rehearsed in a throwaway clone of this database (never the main run)
+DB2=workops_audit_live
+$AS $PSQL -d postgres -X -q -c "drop database if exists $DB2" >/dev/null 2>&1
+$AS $PSQL -d postgres -X -q -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='$DB' and pid<>pg_backend_pid()" >/dev/null 2>&1
+if $AS $PSQL -d postgres -X -q -v ON_ERROR_STOP=1 -c "create database $DB2 template $DB" >/dev/null 2>&1; then
+  LIVE="-c app.jacobs_mode=live -c app.jacobs_confirm_live=tag-live -c app.jacobs_src_yaseen=$O_Y -c app.jacobs_src_fadia=$O_F -c app.jacobs_driver_freddy=Freddy\\ Demo -c app.jacobs_mansur_vehicle=CA-DEMO-F2 $YD"
+  CPRE=$(DB=$DB2 q "select md5(string_agg(x, '|' order by x)) from (select 'd:'||id||':'||coalesce(owner_tag,'-') x from drivers where organisation_id='$T' union all select 'v:'||id||':'||coalesce(owner_tag,'-') from vehicles where organisation_id='$T') z")
+  # live-shaped account numbers (suffixes 0256 / 0332 / 3170)
+  DB=$DB2 must "update org_invoice_banking set banking = jsonb_set(banking,'{account_number}','\"FNB-3170\"') where organisation_id='$O_Y' and owner_tag=''; update org_invoice_banking set banking = jsonb_set(banking,'{account_number}','\"ABSA-0256\"') where organisation_id='$O_F' and owner_tag=''; update driver_invoice_print_overrides p set settings = jsonb_set(settings,'{banking,account_number}','\"ABSA-0332\"') from drivers d where d.id=p.driver_id and d.organisation_id='$T' and d.full_name='Freddy Demo'; update driver_invoice_print_overrides p set settings = jsonb_set(settings,'{banking,account_number}','\"FNB-3170\"') from drivers d where d.id=p.driver_id and d.organisation_id='$T' and d.full_name in ('Yaseen Demo','Yaseen Driver Demo')"
+  DB=$DB2 run "$J/J05_mansur_tags_and_banking.sql" "$LIVE"
+  has "J05 LIVE: an override with a supplier but another contact name fails the issuer assertion" "override contact name is not the Yaseen source contact name" "$OUT"
+  eq "J05 LIVE failure rolled everything back (no snapshot table, Freddy untouched)" "true|fadia" \
+    "$(DB=$DB2 q "select (to_regclass('public.jacobs_j05_snapshot') is null)||'|'||(select owner_tag from drivers where organisation_id='$T' and full_name='Freddy Demo')")"
+  DB=$DB2 must "update driver_invoice_print_overrides p set settings = settings - 'supplier' from drivers d where d.id=p.driver_id and d.organisation_id='$T' and d.full_name='Yaseen Demo'"
+  DB=$DB2 run "$J/J05_mansur_tags_and_banking.sql" "$LIVE"; eq "J05 LIVE runs once the Yaseen overrides carry the Yaseen issuer" 0 "$RC"
+  [[ $RC -ne 0 ]] && echo "$OUT" | tail -4
+  eq "J05 LIVE: every Yaseen-Org override has contact name = the Yaseen source contact name" "Demo Yaseen Org Accounts" \
+    "$(DB=$DB2 q "select string_agg(distinct p.settings->'contact'->>'name', '|') from driver_invoice_print_overrides p join drivers d on d.id=p.driver_id where d.organisation_id='$T' and d.owner_tag='yaseen' and d.deleted_at is null")"
+  # demo-mode rollback-J05 outside the demo/local database is a skip that keeps the snapshot
+  DB=$DB2 run "$J/rollback-J05_mansur_tags_and_banking.sql"
+  has "rollback-J05 demo mode skips outside the demo / local database" "skipped" "$OUT"
+  eq "rollback-J05 demo skip KEEPS the snapshot table and rows" "t" "$(DB=$DB2 q "select (to_regclass('public.jacobs_j05_snapshot') is not null) and (select count(*) from jacobs_j05_snapshot) > 0")"
+  # live rollback; another target's snapshot row keeps the table alive (no blanket drop)
+  DB=$DB2 must "insert into jacobs_j05_snapshot (target_org_id, kind, row_key, prior) values (gen_random_uuid(), 'driver_tag', 'other', '{}')"
+  DB=$DB2 run "$J/rollback-J05_mansur_tags_and_banking.sql" "-c app.jacobs_mode=live -c app.jacobs_confirm_live=untag-live"; eq "rollback-J05 LIVE runs" 0 "$RC"
+  eq "rollback-J05: table kept while another target's snapshot row remains (no CASCADE drop)" "1" "$(DB=$DB2 q "select count(*) from jacobs_j05_snapshot")"
+  eq "rollback-J05 LIVE restored every owner tag exactly" "$CPRE" \
+    "$(DB=$DB2 q "select md5(string_agg(x, '|' order by x)) from (select 'd:'||id||':'||coalesce(owner_tag,'-') x from drivers where organisation_id='$T' union all select 'v:'||id||':'||coalesce(owner_tag,'-') from vehicles where organisation_id='$T') z")"
+  DB=$DB2 must "delete from jacobs_j05_snapshot"
+  $AS $PSQL -d postgres -X -q -c "drop database if exists $DB2" >/dev/null 2>&1
+else
+  bad "live-mode rehearsal clone" "could not create $DB2 from template $DB"
+fi
+
 PRE_PRINT=$(q "select coalesce(settings->'invoice_print','null'::jsonb)::text from organisations where id='$T'")
 PRE_FREDDY_TAG=$(q "select coalesce(owner_tag,'-') from drivers where organisation_id='$T' and full_name='Freddy Demo'")
 PRE_VEH_TAG=$(q "select coalesce(owner_tag,'-') from vehicles where organisation_id='$T' and registration_number='CA-DEMO-F2'")
@@ -302,16 +347,31 @@ eq "J05: target settings.invoice_print = Fadia Org's" "t" \
 eq "J05: org default banking stays Fadia's (Shaheed ABSA stand-in DEMO-ACC-0002)" "DEMO-ACC-0002" \
   "$(q "select banking->>'account_number' from org_invoice_banking where organisation_id='$T' and owner_tag=''")"
 eq "J05: EVERY Yaseen-Org driver has an override (Yaseen own, Paulin + Yaseen Driver from the org block)" \
-  "Paulin Demo:DEMO-ACC-0001|Yaseen Demo:DEMO-ACC-1001|Yaseen Driver Demo:DEMO-ACC-0001" \
+  "Mansur Capture Test:DEMO-ACC-0001|Paulin Demo:DEMO-ACC-0001|Yaseen Demo:DEMO-ACC-1001|Yaseen Driver Demo:DEMO-ACC-9999" \
   "$(q "select string_agg(d.full_name||':'||(p.settings->'banking'->>'account_number'), '|' order by d.full_name) from drivers d join driver_invoice_print_overrides p on p.driver_id=d.id where d.organisation_id='$T' and d.owner_tag='yaseen' and d.deleted_at is null")"
 eq "J05: Freddy keeps his own override (not Shaheed's default, not Yaseen's)" "DEMO-ACC-3003" \
   "$(q "select p.settings->'banking'->>'account_number' from driver_invoice_print_overrides p join drivers d on d.id=p.driver_id where d.organisation_id='$T' and d.full_name='Freddy Demo'")"
 eq "J05: no Yaseen-Org driver can fall back to the org default" 0 \
   "$(q "select count(*) from drivers d where d.organisation_id='$T' and d.deleted_at is null and d.owner_tag='yaseen' and not exists (select 1 from driver_invoice_print_overrides p where p.driver_id=d.id and jsonb_typeof(p.settings->'banking')='object')")"
-eq "J05: snapshot saved the prior state (driver, vehicle, org settings, org banking, 3 new overrides: Paulin, Yaseen Driver, and the 00125 capture-test driver also copied from the Yaseen Org)" "1|1|1|1|3" \
+eq "J05: snapshot saved the prior state (driver, vehicle, org settings, org banking, 3 new overrides: Paulin, Yaseen Driver, and the 00125 capture-test driver also copied from the Yaseen Org)" "4|4|1|1|3" \
   "$(q "select (select count(*) from jacobs_j05_snapshot where kind='driver_tag')||'|'||(select count(*) from jacobs_j05_snapshot where kind='vehicle_tag')||'|'||(select count(*) from jacobs_j05_snapshot where kind='org_settings')||'|'||(select count(*) from jacobs_j05_snapshot where kind='org_banking')||'|'||(select count(*) from jacobs_j05_snapshot where kind='override')")"
 [[ -n "${JACOBS_DRYRUN_DEBUG:-}" ]] && q "select s.kind||' '||coalesce(d.full_name,s.row_key) from jacobs_j05_snapshot s left join drivers d on d.id::text=s.row_key order by 1" | sed 's/^/DEBUG j05 snapshot: /'
 run "$J/J05_mansur_tags_and_banking.sql" "-c app.jacobs_driver_freddy=Nobody $YD"
+eq "J05 owner tags: NULL tags on copied live rows filled by source org (Shaheed fadia, Paulin yaseen, Y2 yaseen, F1 fadia)" "fadia|yaseen|yaseen|fadia" \
+  "$(q "select (select owner_tag from drivers where organisation_id='$T' and full_name='Shaheed Demo')||'|'||(select owner_tag from drivers where organisation_id='$T' and full_name='Paulin Demo')||'|'||(select owner_tag from vehicles where organisation_id='$T' and registration_number='CA-DEMO-Y2')||'|'||(select owner_tag from vehicles where organisation_id='$T' and registration_number='CA-DEMO-F1')")"
+eq "J05 owner tags: a deleted untagged driver is left alone" "t" "$(q "select owner_tag is null from drivers where organisation_id='$T' and full_name='Zain Demo'")"
+eq "J05 owner tags: Freddy + the Mansur vehicle are mansur, not fadia" "mansur|mansur" \
+  "$(q "select (select owner_tag from drivers where organisation_id='$T' and full_name='Freddy Demo')||'|'||(select owner_tag from vehicles where organisation_id='$T' and registration_number='CA-DEMO-F2')")"
+eq "J05 owner tags: prior NULLs snapshotted (3 drivers: Shaheed, Paulin, capture-test; 3 vehicles incl. the capture-test van)" "3|3" \
+  "$(q "select (select count(*) from jacobs_j05_snapshot where kind='driver_tag' and prior->>'owner_tag' is null)||'|'||(select count(*) from jacobs_j05_snapshot where kind='vehicle_tag' and prior->>'owner_tag' is null)")"
+eq "J05 issuer: Paulin / Yaseen Driver / capture-test overrides carry the Yaseen contact" "Demo Yaseen Org Accounts|Demo Yaseen Org Accounts|Demo Yaseen Org Accounts" \
+  "$(q "select string_agg(p.settings->'contact'->>'name','|' order by d.full_name) from drivers d join driver_invoice_print_overrides p on p.driver_id=d.id where d.organisation_id='$T' and d.full_name in ('Paulin Demo','Yaseen Driver Demo','Mansur Capture Test')")"
+eq "J05 issuer: an existing banking-only override keeps its banking and gains the contact" "DEMO-ACC-9999|Demo Yaseen Org Accounts" \
+  "$(q "select (p.settings->'banking'->>'account_number')||'|'||(p.settings->'contact'->>'name') from driver_invoice_print_overrides p join drivers d on d.id=p.driver_id where d.organisation_id='$T' and d.full_name='Yaseen Driver Demo'")"
+eq "J05 issuer: an override that already has a supplier gets no contact added (Yaseen Demo)" "f" \
+  "$(q "select p.settings ? 'contact' from driver_invoice_print_overrides p join drivers d on d.id=p.driver_id where d.organisation_id='$T' and d.full_name='Yaseen Demo'")"
+eq "J05 issuer: Freddy's (Fadia) override is not given the Yaseen contact" "t" \
+  "$(q "select coalesce(p.settings->'contact'->>'name','') <> 'Demo Yaseen Org Accounts' from driver_invoice_print_overrides p join drivers d on d.id=p.driver_id where d.organisation_id='$T' and d.full_name='Freddy Demo'")"
 has "J05 fails when the driver does not match exactly one row" "must match exactly one live driver" "$OUT"
 run "$J/J05_mansur_tags_and_banking.sql" "-c app.jacobs_yaseen_drivers=Yaseen\\ Jacobs"
 has "J05 fails when a required Yaseen-Org driver (e.g. Yaseen Jacobs) is missing" "required Yaseen-Org driver \"Yaseen Jacobs\" not found" "$OUT"
@@ -489,6 +549,35 @@ eq "dropped snapshot leaves no rows" 0 "$(q "select count(*) from org_freeze_sna
 # ---------------------------------------------------------------------------
 # 7. Rollbacks
 # ---------------------------------------------------------------------------
+# J04 invite path (opt-in): Mansur has no auth user
+NOEMAIL_BEFORE=$(q "select count(*) from notification_outbox")
+run "$J/J04_activate_memberships.sql" "-c app.jacobs_email_mansur=mansur-one@example.com"
+has "J04 default (no invite setting) still fails fast for a missing Mansur auth user" "no auth user for Mansur" "$OUT"
+run "$J/J04_activate_memberships.sql" "-c app.jacobs_email_mansur=mansur-one@example.com -c app.jacobs_mansur_invite=pending"; eq "J04 invite path runs" 0 "$RC"
+has "J04 invite path reports the pending invitation" "pending invitation created" "$OUT"
+run "$J/J04_activate_memberships.sql" "-c app.jacobs_email_mansur=mansur-one@example.com -c app.jacobs_mansur_invite=pending"
+has "J04 invite path is idempotent (one pending invitation)" "already has a pending invitation" "$OUT"
+eq "J04 invite: exactly one pending organisation_admin invitation, invited_by Yaseen, ~7 days, token set" "1|organisation_admin|pending|true|true|true" \
+  "$(q "select count(*)||'|'||min(i.role::text)||'|'||min(i.status::text)||'|'||bool_and(i.invited_by=(select id from auth.users where email='demo-jacobs-yaseen@example.com'))||'|'||bool_and(i.expires_at between now()+interval '6 days 23 hours' and now()+interval '7 days 1 hour')||'|'||bool_and(i.token is not null) from invitations i where i.organisation_id='$T' and lower(i.email)='mansur-one@example.com'")"
+eq "J04 invite: no Mansur membership and no e-mail enqueued" "0|0" \
+  "$(q "select (select count(*) from organisation_members m join auth.users u on u.id=m.user_id where m.organisation_id='$T' and u.email='mansur-one@example.com')||'|'||((select count(*) from notification_outbox)-$NOEMAIL_BEFORE)")"
+# Mansur accepts through accept_invitation (what /invite/<token> calls)
+must "insert into auth.users (instance_id,id,aud,role,email) values ('00000000-0000-0000-0000-000000000000','5eed0000-0000-4000-8000-0000000fff02','authenticated','authenticated','mansur-one@example.com'); insert into profiles (id,email,full_name) values ('5eed0000-0000-4000-8000-0000000fff02','mansur-one@example.com','Mansur One') on conflict (id) do update set email=excluded.email"
+TOK=$(q "select token from invitations where organisation_id='$T' and lower(email)='mansur-one@example.com'")
+runsql "select accept_invitation('$TOK')" "-c request.jwt.claim.sub=5eed0000-0000-4000-8000-0000000fff02"; eq "accept_invitation accepts the J04 invitation" 0 "$RC"
+eq "J04 invite: Mansur is an ACTIVE organisation_admin after accepting" "organisation_admin|active|accepted" \
+  "$(q "select m.role::text||'|'||m.status::text||'|'||(select i.status::text from invitations i where i.organisation_id='$T' and lower(i.email)='mansur-one@example.com') from organisation_members m where m.organisation_id='$T' and m.user_id='5eed0000-0000-4000-8000-0000000fff02'")"
+run "$J/J04_activate_memberships.sql" "-c app.jacobs_email_mansur=mansur-one@example.com -c app.jacobs_mansur_invite=pending"
+eq "J04 with the invite setting but Mansur already an auth user = membership path (still admin / active)" "0|organisation_admin|active" \
+  "$(echo "$RC|$(q "select m.role::text||'|'||m.status::text from organisation_members m where m.organisation_id='$T' and m.user_id='5eed0000-0000-4000-8000-0000000fff02'")")"
+# rollback-J04 with Mansur only invited (no membership)
+run "$J/J04_activate_memberships.sql" "-c app.jacobs_email_mansur=mansur-two@example.com -c app.jacobs_mansur_invite=pending"; eq "J04 invite path (second Mansur address) runs" 0 "$RC"
+run "$J/rollback-J04_activate_memberships.sql" "-c app.jacobs_email_mansur=mansur-two@example.com"; eq "rollback-J04 copes with Mansur having no membership" 0 "$RC"
+has "rollback-J04 revokes the pending invitation" "1 pending invitation\(s\) for Mansur revoked" "$OUT"
+eq "rollback-J04 invite: invitation revoked, Yaseen + Faadiah suspended" "revoked|suspended" \
+  "$(q "select (select i.status::text from invitations i where i.organisation_id='$T' and lower(i.email)='mansur-two@example.com')||'|'||(select string_agg(distinct m.status::text,'|') from organisation_members m join auth.users u on u.id=m.user_id where m.organisation_id='$T' and u.email in ('demo-jacobs-yaseen@example.com','demo-jacobs-faadiah@example.com'))")"
+must "update organisation_members m set status='active' from auth.users u where u.id=m.user_id and m.organisation_id='$T' and u.email in ('demo-jacobs-yaseen@example.com','demo-jacobs-faadiah@example.com')"
+
 # rollback-J05 guards: mode, live confirm, provenance, mansur invoices
 run "$J/rollback-J05_mansur_tags_and_banking.sql" "-c app.jacobs_mode=live"
 has "rollback-J05 live mode refuses without confirmation" "untag-live" "$OUT"
@@ -502,10 +591,14 @@ eq "rollback-J05 refusals changed nothing (Freddy still mansur)" "mansur" "$(q "
 run "$J/rollback-J05_mansur_tags_and_banking.sql"; eq "rollback-J05 runs" 0 "$RC"
 eq "rollback-J05: Freddy + vehicle back to their EXACT prior tags" "$PRE_FREDDY_TAG|$PRE_VEH_TAG" \
   "$(q "select (select coalesce(owner_tag,'-') from drivers where organisation_id='$T' and full_name='Freddy Demo')||'|'||(select coalesce(owner_tag,'-') from vehicles where organisation_id='$T' and registration_number='CA-DEMO-F2')")"
+eq "rollback-J05: ALL owner tags (incl. the NULLs J05 filled) restored exactly" "$PRE_TAGS" \
+  "$(q "select md5(string_agg(x, '|' order by x)) from (select 'd:'||id||':'||coalesce(owner_tag,'-') x from drivers where organisation_id='$T' union all select 'v:'||id||':'||coalesce(owner_tag,'-') from vehicles where organisation_id='$T') z")"
+eq "rollback-J05: every override back to its prior settings (banking-only one too)" "$PRE_OVR_ALL" \
+  "$(q "select md5(string_agg(driver_id::text||settings::text, '|' order by driver_id)) from driver_invoice_print_overrides where organisation_id='$T'")"
 eq "rollback-J05: no mansur tags left in the target" 0 "$(q "select (select count(*) from drivers where organisation_id='$T' and owner_tag='mansur')+(select count(*) from vehicles where organisation_id='$T' and owner_tag='mansur')")"
 eq "rollback-J05: the overrides J05 created are gone, the copied ones kept" "$PRE_OVR" "$(q "select count(*) from driver_invoice_print_overrides where organisation_id='$T'")"
 eq "rollback-J05: settings.invoice_print restored to its prior value" "$PRE_PRINT" "$(q "select coalesce(settings->'invoice_print','null'::jsonb)::text from organisations where id='$T'")"
-eq "rollback-J05: snapshot table dropped" "t" "$(q "select to_regclass('public.jacobs_j05_snapshot') is null")"
+eq "rollback-J05: snapshot table dropped once no snapshot rows remain" "t" "$(q "select to_regclass('public.jacobs_j05_snapshot') is null")"
 run "$J/rollback-J05_mansur_tags_and_banking.sql"
 has "second rollback-J05 is refused (no snapshot)" "no J05 snapshot" "$OUT"
 
@@ -523,8 +616,8 @@ eq "rollback-J04: the three logins suspended" "suspended" "$(q "select string_ag
 # J01 rollback guards (map is non-empty here)
 run "$J/rollback-J01_copy_machinery.sql"
 has "rollback-J01 refuses: org_copy_map non-empty and no backup" "no backup is declared" "$OUT"
-eq "rollback-J01 refusal changed nothing" "4|true" \
-  "$(q "select (select count(*) from pg_proc where proname in ('copy_orgs_to_jacobs_org','org_copy_table','org_copy_dedupe','org_copy_remap'))||'|'||(to_regclass('public.org_copy_map') is not null)")"
+eq "rollback-J01 refusal changed nothing" "5|true" \
+  "$(q "select (select count(*) from pg_proc where proname in ('copy_orgs_to_jacobs_org','org_copy_table','org_copy_dedupe','org_copy_dedupe_plain','org_copy_remap'))||'|'||(to_regclass('public.org_copy_map') is not null)")"
 q "create table public.org_copy_map_bak as table public.org_copy_map" >/dev/null
 run "$J/rollback-J01_copy_machinery.sql" "-c app.org_copy_map_backup=org_copy_map_missing"
 has "rollback-J01 refuses a backup table that does not exist" "does not exist" "$OUT"
@@ -547,8 +640,9 @@ eq "J02 rows gone" "0|0|0" \
   "$(q "select (select count(*) from companies where code='DEMO-WNS')||'|'||(select count(*) from trips where id in ('5eed0000-0000-4000-8000-000000004401','5eed0000-0000-4000-8000-000000004402'))||'|'||(select count(*) from auth.users where id='5eed0000-0000-4000-8000-000000000106')")"
 eq "rollback-J02 left the 00090 demo orgs alone" 2 "$(q "select count(*) from organisations where id in ('$O_Y','$O_F')")"
 run "$J/rollback-J01_copy_machinery.sql" "-c app.org_copy_map_backup=org_copy_map_bak"; eq "rollback-J01 runs with an identical backup" 0 "$RC"
-eq "rollback-J01 dropped the 4 functions + org_copy_map; backup kept" "0|false|true" \
-  "$(q "select (select count(*) from pg_proc where proname in ('copy_orgs_to_jacobs_org','org_copy_table','org_copy_dedupe','org_copy_remap'))||'|'||(to_regclass('public.org_copy_map') is not null)||'|'||(to_regclass('public.org_copy_map_bak') is not null)")"
+eq "rollback-J01 dropped the 5 functions (incl. org_copy_dedupe_plain) + org_copy_map; backup kept" "0|false|true" \
+  "$(q "select (select count(*) from pg_proc where proname in ('copy_orgs_to_jacobs_org','org_copy_table','org_copy_dedupe','org_copy_dedupe_plain','org_copy_remap'))||'|'||(to_regclass('public.org_copy_map') is not null)||'|'||(to_regclass('public.org_copy_map_bak') is not null)")"
+eq "rollback-J01 dropped org_copy_dedupe_plain specifically" 0 "$(q "select count(*) from pg_proc where proname='org_copy_dedupe_plain'")"
 eq "rollback-J01 did not touch generate_driver_weekly_invoice" "$GEN_BEFORE" \
   "$(q "select md5(string_agg(pg_get_functiondef(p.oid), '' order by p.proname)) from pg_proc p where p.proname in ('generate_period_invoice','generate_driver_weekly_invoice') and p.pronamespace='public'::regnamespace")"
 run "$J/J01_copy_machinery_reinstall.sql"; eq "J01 reinstalls after its rollback" 0 "$RC"

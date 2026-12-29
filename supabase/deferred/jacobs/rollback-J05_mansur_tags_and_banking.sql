@@ -6,7 +6,8 @@
 --     are restored
 --   * organisations.settings.invoice_print and the org default banking ('' row)
 --     back to their prior values
--- Then the snapshot rows of the target are deleted (the table is dropped when empty).
+-- Then the snapshot rows of the target are deleted; the table is dropped only when
+-- no snapshot rows remain (inside the guarded block: a demo-mode skip keeps everything).
 --
 -- PARAMETERS
 --   app.jacobs_mode 'demo' | 'live'   (required)
@@ -100,9 +101,14 @@ begin
   get diagnostics v_n = row_count;
   delete from public.jacobs_j05_snapshot where target_org_id = v_target;
   raise notice 'rollback-J05: restored prior state of the target from the snapshot';
+  -- drop the snapshot table only when no snapshot rows remain (another target may still use it)
+  perform 1 from public.jacobs_j05_snapshot s1 limit 1;
+  if not found then
+    execute 'drop table public.jacobs_j05_snapshot';
+    raise notice 'rollback-J05: snapshot table dropped (no snapshot rows remain)';
+  end if;
   perform set_config('app.preserve_audit_actor', 'false', true);
 end;
 $rb$;
 
-drop table if exists public.jacobs_j05_snapshot cascade;
 commit;

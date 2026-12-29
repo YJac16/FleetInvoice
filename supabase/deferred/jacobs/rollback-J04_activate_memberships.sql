@@ -13,7 +13,8 @@
 --     'activate-live', so one cannot be pasted for the other).
 --   * provenance: the target must have been created by copy_orgs_to_jacobs_org
 --     (org_copy_map) and must not be Cape Shuttle Ops or a copy SOURCE org.
---   * exactly the three e-mails must match three memberships of the target.
+--   * exactly the three e-mails must match three memberships of the target (two when
+--     Mansur was only invited: his pending invitation is then revoked, status 'revoked').
 -- =============================================================================
 
 begin;
@@ -28,6 +29,8 @@ declare
     nullif(current_setting('app.jacobs_email_mansur', true), ''),
     nullif(current_setting('app.jacobs_email_faadiah', true), '')];
   v_n int;
+  v_expected int := 3;
+  v_mansur_no_user boolean;
 begin
   if v_mode = 'live' then
     if coalesce(current_setting('app.jacobs_confirm_live', true), '') <> 'deactivate-live' then
@@ -63,12 +66,28 @@ begin
      or exists (select 1 from public.org_copy_map m where m.source_table = 'organisations' and m.source_id = v_target) then
     raise exception 'rollback-J04: % was not created by copy_orgs_to_jacobs_org (or is a copy source); refusing', v_slug;
   end if;
+  -- Invite path: Mansur may have no auth user (and so no membership) while his invitation
+  -- is still pending; then only Yaseen's and Faadiah's memberships are expected.
+  v_mansur_no_user := not exists (select 1 from auth.users u where lower(u.email) = lower(btrim(v_emails[2])));
+  if v_mansur_no_user and exists (
+       select 1 from public.invitations i
+        where i.organisation_id = v_target and lower(i.email) = lower(btrim(v_emails[2]))
+          and i.status = 'pending' and i.deleted_at is null) then
+    v_expected := 2;
+  end if;
   if (select count(*) from public.organisation_members m
         join auth.users u on u.id = m.user_id
        where m.organisation_id = v_target
-         and lower(u.email) = any (select lower(btrim(e)) from unnest(v_emails) e)) <> 3 then
-    raise exception 'rollback-J04: the three e-mails must match exactly three memberships of %', v_slug;
+         and lower(u.email) = any (select lower(btrim(e)) from unnest(v_emails) e)) <> v_expected then
+    raise exception 'rollback-J04: the three e-mails must match exactly three memberships of % (two when Mansur is still only invited)', v_slug;
   end if;
+
+  -- a still-pending invitation for Mansur is revoked (an accepted one is left alone)
+  update public.invitations i set status = 'revoked'
+   where i.organisation_id = v_target and lower(i.email) = lower(btrim(v_emails[2]))
+     and i.status = 'pending' and i.deleted_at is null;
+  get diagnostics v_n = row_count;
+  raise notice 'rollback-J04: % pending invitation(s) for Mansur revoked', v_n;
 
   update public.organisation_members m
      set status = 'suspended'

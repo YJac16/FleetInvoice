@@ -90,6 +90,27 @@ override); a mismatch rolls the script back.
 * Populated on live and now copied + freeze-verified: `org_invoice_banking`,
   `gps_points` (36 / 0), `gps_last_positions` (7 / 0).
 
+### Round-2 rehearsal fixes
+
+* **J05 issuer:** every Yaseen-source driver's override that has neither `contact`
+  nor `supplier` (new ones, and existing ones that only carry banking) gets the Yaseen
+  Org's `settings.invoice_print.contact` as `contact`, so invoices print the Yaseen
+  issuer, not Shaheed Jacobs. Live asserts each such override's contact name equals
+  the Yaseen source contact name (an override that carries a `supplier` instead fails
+  that assertion on purpose: resolve it by hand).
+* **J05 owner tags:** copied, non-deleted target drivers / vehicles with a NULL
+  `owner_tag` become `yaseen` (from the Yaseen Org) or `fadia` (from the Fadia Org),
+  except Freddy and the Mansur vehicle (`mansur`). Rows merged from both orgs stay
+  untagged (NOTICE). Prior values are snapshotted; rollback-J05 restores them.
+* **rollback-J05** drops `jacobs_j05_snapshot` inside its guarded block, only when no
+  snapshot rows remain (no CASCADE); a demo-mode skip keeps the snapshot.
+* **J04 optional invite path:** `set local app.jacobs_mansur_invite = 'pending'`. When
+  Mansur has no auth user, J04 writes one pending `invitations` row (organisation_admin,
+  invited by Yaseen, 7 days, same as `create_invitation`; no e-mail is queued) and skips
+  him in the membership / final-state checks; he accepts at `/invite/<token>` and gets an
+  active `organisation_admin` membership. rollback-J04 then revokes the invitation and
+  needs only Yaseen's and Faadiah's memberships. Without the setting nothing changes.
+
 ### What J01 copies beyond 00091 (`00098`-`00121` tables)
 
 Copied inside `copy_orgs_to_jacobs_org` (every block is a no-op when the table is
