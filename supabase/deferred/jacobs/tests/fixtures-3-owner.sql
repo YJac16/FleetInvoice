@@ -53,4 +53,15 @@ insert into public.gps_last_positions (organisation_id, driver_id, vehicle_id, l
   ('5eed0000-0000-4000-8000-000000000002', '5eed0000-0000-4000-8000-000000002102', '5eed0000-0000-4000-8000-000000002202', -33.8, 18.5, now());
 insert into public.geofences (id, organisation_id, name, center_lat, center_lng, radius_m)
 values ('5eed0000-0000-4000-8000-000000005151', '5eed0000-0000-4000-8000-000000000002', 'Demo Fence', -33.8, 18.5, 200);
+
+-- company-level (driver_id null) invoices with NO owner tag, as live has them: one per source org.
+-- J05 must stamp only the Yaseen-source one (and a printed issuer follows from that).
+insert into public.invoices (id, organisation_id, company_id, driver_id, period_start, period_end, status,
+                             subtotal, total, notes, generated_by, updated_by, owner_tag) values
+  ('5eed0000-0000-4000-8000-000000005161', '5eed0000-0000-4000-8000-000000000001', '5eed0000-0000-4000-8000-000000001001', null,
+   '2026-11-23', '2026-11-29', 'draft', 100, 100, 'Demo untagged company invoice (Yaseen)',
+   '5eed0000-0000-4000-8000-000000000101', '5eed0000-0000-4000-8000-000000000101', null),
+  ('5eed0000-0000-4000-8000-000000005162', '5eed0000-0000-4000-8000-000000000002', '5eed0000-0000-4000-8000-000000002001', null,
+   '2026-11-30', '2026-12-06', 'draft', 200, 200, 'Demo untagged company invoice (Fadia)',
+   '5eed0000-0000-4000-8000-000000000102', '5eed0000-0000-4000-8000-000000000102', null);
 commit;

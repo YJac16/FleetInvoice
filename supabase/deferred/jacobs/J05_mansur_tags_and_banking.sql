@@ -27,6 +27,19 @@
 --      (and are not deleted) get 'yaseen' (copied from the Yaseen Org) or 'fadia' (from
 --      the Fadia Org), except Freddy and the Mansur vehicle (-> 'mansur'). Rows merged
 --      from BOTH source orgs are left untagged (NOTICE). Prior values are snapshotted.
+--   3c. Company-level (driver_id null) invoices copied from the Yaseen source org must keep
+--      printing the Yaseen issuer + FNB banking (they have no driver, so no override
+--      applies and they would print the org default, Shaheed ABSA ...0256). The app
+--      (companyInvoiceOwnerOverride, print page + send-email route) uses, for a
+--      driver_id-null invoice with owner_tag T, settings.invoice_print.owners.T when it has
+--      company_invoices = true. J05 therefore:
+--        * stamps owner_tag 'yaseen' on every live, driver_id-null target invoice mapped
+--          (org_copy_map) from the Yaseen source org whose owner_tag is NULL (an existing
+--          'yaseen' stays; any other tag fails live). No other invoice column changes.
+--        * writes owners.yaseen = {contact, supplier (if the source has one), company_invoices:true}
+--          into the target settings.invoice_print (the Yaseen source's issuer), and the
+--          Yaseen banking block into org_invoice_banking(target, 'yaseen').
+--      invoices stay driver_id null; generate_* functions are untouched.
 --   4. Before the first change J05 saves the prior state it is about to overwrite in
 --      public.jacobs_j05_snapshot (first state wins, so a re-run never clobbers it);
 --      rollback-J05 restores exactly that.
@@ -97,6 +110,9 @@ declare
   v_oth uuid;
   v_kind text;
   v_cnt int;
+  v_src_supplier jsonb;
+  v_owner_blk jsonb;
+  v_n int;
 begin
   if v_mode = 'demo' then
     if not (
@@ -370,6 +386,83 @@ begin
       end if;
     end if;
   end loop;
+
+  -- 3c. Company-level invoices copied from the Yaseen Org keep the Yaseen issuer + banking --
+  --     (see the header). Needs the banking table: stripBanking removes row-level banking,
+  --     so the owner block's banking can only be read from org_invoice_banking.
+  if not v_has_banking_tbl then
+    raise exception 'J05: org_invoice_banking is missing; cannot store the Yaseen owner banking block';
+  end if;
+  v_src_supplier := (select o.settings -> 'invoice' -> 'supplier' from public.organisations o where o.id = v_src_y);
+  insert into public.jacobs_j05_snapshot (target_org_id, kind, row_key, prior)
+  select v_target, 'org_banking_owner', 'yaseen',
+         coalesce((select jsonb_build_object('exists', true, 'banking', b.banking)
+                     from public.org_invoice_banking b
+                    where b.organisation_id = v_target and b.owner_tag = 'yaseen'),
+                  jsonb_build_object('exists', false))
+  on conflict do nothing;
+  insert into public.org_invoice_banking (organisation_id, owner_tag, banking)
+  values (v_target, 'yaseen', v_bank)
+  on conflict (organisation_id, owner_tag) do update
+    set banking = excluded.banking, updated_at = timezone('utc', now());
+
+  v_owner_blk := jsonb_build_object('company_invoices', true);
+  if v_src_contact is not null then
+    v_owner_blk := v_owner_blk || jsonb_build_object('contact', v_src_contact);
+  end if;
+  if v_src_supplier is not null and jsonb_typeof(v_src_supplier) = 'object' and v_src_supplier <> '{}'::jsonb then
+    v_owner_blk := v_owner_blk || jsonb_build_object('supplier', v_src_supplier);
+  end if;
+  update public.organisations o
+     set settings = jsonb_set(
+           jsonb_set(coalesce(o.settings, '{}'::jsonb), '{invoice_print}',
+                     coalesce(o.settings -> 'invoice_print', '{}'::jsonb), true),
+           '{invoice_print,owners}',
+           coalesce(o.settings -> 'invoice_print' -> 'owners', '{}'::jsonb)
+             || jsonb_build_object('yaseen', coalesce(o.settings -> 'invoice_print' -> 'owners' -> 'yaseen', '{}'::jsonb)
+                                             || v_owner_blk),
+           true)
+   where o.id = v_target;
+
+  insert into public.jacobs_j05_snapshot (target_org_id, kind, row_key, prior)
+  select v_target, 'invoice_tag', i.id::text, jsonb_build_object('owner_tag', i.owner_tag)
+    from public.invoices i
+   where i.organisation_id = v_target and i.deleted_at is null and i.driver_id is null and i.owner_tag is null
+     and exists (select 1 from public.org_copy_map m
+                  where m.batch_id = v_batch and m.source_table = 'invoices' and m.new_id = i.id
+                    and m.source_org_id = v_src_y)
+  on conflict do nothing;
+  update public.invoices i set owner_tag = 'yaseen'
+   where i.organisation_id = v_target and i.deleted_at is null and i.driver_id is null and i.owner_tag is null
+     and exists (select 1 from public.org_copy_map m
+                  where m.batch_id = v_batch and m.source_table = 'invoices' and m.new_id = i.id
+                    and m.source_org_id = v_src_y);
+  get diagnostics v_n = row_count;
+  raise notice 'J05: % Yaseen-source company invoice(s) stamped owner_tag yaseen', v_n;
+  select count(*) into v_n
+    from public.invoices i
+   where i.organisation_id = v_target and i.deleted_at is null and i.driver_id is null
+     and i.owner_tag is distinct from 'yaseen'
+     and exists (select 1 from public.org_copy_map m
+                  where m.batch_id = v_batch and m.source_table = 'invoices' and m.new_id = i.id
+                    and m.source_org_id = v_src_y);
+  if v_n > 0 then
+    if v_mode = 'live' then
+      raise exception 'J05: % Yaseen-source company invoice(s) carry an owner tag other than yaseen; they would not print the Yaseen issuer/banking', v_n;
+    end if;
+    raise notice 'J05: % Yaseen-source company invoice(s) carry another owner tag (not covered)', v_n;
+  end if;
+  if v_mode = 'live' then
+    if not exists (
+         select 1 from public.organisations o
+          where o.id = v_target
+            and o.settings -> 'invoice_print' -> 'owners' -> 'yaseen' -> 'company_invoices' = 'true'::jsonb
+            and o.settings -> 'invoice_print' -> 'owners' -> 'yaseen' -> 'contact' ->> 'name' is not distinct from (v_src_contact ->> 'name'))
+       or right(regexp_replace(coalesce((select b.banking ->> 'account_number' from public.org_invoice_banking b
+                                          where b.organisation_id = v_target and b.owner_tag = 'yaseen'), ''), '\s', '', 'g'), 4) <> '3170' then
+      raise exception 'J05: the Yaseen owner issuer/banking block for company invoices is not in place (contact / 3170)';
+    end if;
+  end if;
 
   -- 4. The org default must stay Fadia's (Shaheed ABSA ...0256) -------------------------
   if v_mode = 'live' then

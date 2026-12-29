@@ -311,6 +311,11 @@ if $AS $PSQL -d postgres -X -q -v ON_ERROR_STOP=1 -c "create database $DB2 templ
   DB=$DB2 must "update driver_invoice_print_overrides p set settings = settings - 'supplier' from drivers d where d.id=p.driver_id and d.organisation_id='$T' and d.full_name='Yaseen Demo'"
   DB=$DB2 run "$J/J05_mansur_tags_and_banking.sql" "$LIVE"; eq "J05 LIVE runs once the Yaseen overrides carry the Yaseen issuer" 0 "$RC"
   [[ $RC -ne 0 ]] && echo "$OUT" | tail -4
+  DB=$DB2 must "update invoices set owner_tag='fadia' where organisation_id='$T' and notes='Demo untagged company invoice (Yaseen)'"
+  DB=$DB2 run "$J/J05_mansur_tags_and_banking.sql" "$LIVE"
+  has "J05 LIVE: a Yaseen-source company invoice with another owner tag fails (cannot be covered)" "carry an owner tag other than yaseen" "$OUT"
+  DB=$DB2 must "update invoices set owner_tag=null where organisation_id='$T' and notes='Demo untagged company invoice (Yaseen)'"
+  DB=$DB2 run "$J/J05_mansur_tags_and_banking.sql" "$LIVE"; eq "J05 LIVE: covered again once the tag is cleared (idempotent re-run)" 0 "$RC"
   eq "J05 LIVE: every Yaseen-Org override has contact name = the Yaseen source contact name" "Demo Yaseen Org Accounts" \
     "$(DB=$DB2 q "select string_agg(distinct p.settings->'contact'->>'name', '|') from driver_invoice_print_overrides p join drivers d on d.id=p.driver_id where d.organisation_id='$T' and d.owner_tag='yaseen' and d.deleted_at is null")"
   # demo-mode rollback-J05 outside the demo/local database is a skip that keeps the snapshot
@@ -333,6 +338,8 @@ PRE_PRINT=$(q "select coalesce(settings->'invoice_print','null'::jsonb)::text fr
 PRE_FREDDY_TAG=$(q "select coalesce(owner_tag,'-') from drivers where organisation_id='$T' and full_name='Freddy Demo'")
 PRE_VEH_TAG=$(q "select coalesce(owner_tag,'-') from vehicles where organisation_id='$T' and registration_number='CA-DEMO-F2'")
 PRE_OVR=$(q "select count(*) from driver_invoice_print_overrides where organisation_id='$T'")
+PRE_INV_TAGS=$(q "select md5(string_agg(id::text||':'||coalesce(owner_tag,'-'), '|' order by id)) from invoices where organisation_id='$T'")
+PRE_YBANK=$(q "select coalesce((select banking::text from org_invoice_banking where organisation_id='$T' and owner_tag='yaseen'),'none')")
 run "$J/J05_mansur_tags_and_banking.sql" "$YD"; eq "J05 demo tagging + banking runs" 0 "$RC"
 run "$J/J05_mansur_tags_and_banking.sql" "$YD"; eq "J05 is idempotent" 0 "$RC"
 eq "J05: Freddy + his vehicle are mansur in the target" "Freddy Demo:mansur|CA-DEMO-F2:mansur" \
@@ -342,8 +349,8 @@ eq "J05: only one driver and one vehicle tagged mansur" "1|1" \
 eq "J05: other target drivers keep their tag (Shaheed fadia, Yaseen yaseen)" "fadia|yaseen" \
   "$(q "select (select owner_tag from drivers where organisation_id='$T' and full_name='Shaheed Demo')||'|'||(select owner_tag from drivers where organisation_id='$T' and full_name='Yaseen Demo')")"
 eq "J05: source Freddy NOT re-tagged (sources never written)" "fadia" "$(q "select owner_tag from drivers where id='5eed0000-0000-4000-8000-000000002102'")"
-eq "J05: target settings.invoice_print = Fadia Org's" "t" \
-  "$(q "select (select settings->'invoice_print' from organisations where id='$T') = (select settings->'invoice_print' from organisations where id='$O_F')")"
+eq "J05: target settings.invoice_print = Fadia Org's (apart from the owners block 3c adds)" "t" \
+  "$(q "select (select (settings->'invoice_print') - 'owners'::text from organisations where id='$T') = (select settings->'invoice_print' from organisations where id='$O_F')")"
 eq "J05: org default banking stays Fadia's (Shaheed ABSA stand-in DEMO-ACC-0002)" "DEMO-ACC-0002" \
   "$(q "select banking->>'account_number' from org_invoice_banking where organisation_id='$T' and owner_tag=''")"
 eq "J05: EVERY Yaseen-Org driver has an override (Yaseen own, Paulin + Yaseen Driver from the org block)" \
@@ -356,6 +363,19 @@ eq "J05: no Yaseen-Org driver can fall back to the org default" 0 \
 eq "J05: snapshot saved the prior state (driver, vehicle, org settings, org banking, 3 new overrides: Paulin, Yaseen Driver, and the 00125 capture-test driver also copied from the Yaseen Org)" "4|4|1|1|3" \
   "$(q "select (select count(*) from jacobs_j05_snapshot where kind='driver_tag')||'|'||(select count(*) from jacobs_j05_snapshot where kind='vehicle_tag')||'|'||(select count(*) from jacobs_j05_snapshot where kind='org_settings')||'|'||(select count(*) from jacobs_j05_snapshot where kind='org_banking')||'|'||(select count(*) from jacobs_j05_snapshot where kind='override')")"
 [[ -n "${JACOBS_DRYRUN_DEBUG:-}" ]] && q "select s.kind||' '||coalesce(d.full_name,s.row_key) from jacobs_j05_snapshot s left join drivers d on d.id::text=s.row_key order by 1" | sed 's/^/DEBUG j05 snapshot: /'
+# 3c. company-level invoices copied from the Yaseen Org keep the Yaseen issuer + banking
+eq "J05 3c: Yaseen-source company invoices (tagged + untagged) are owner yaseen in the target; the Fadia-source untagged one is NOT stamped" "yaseen|-|yaseen" \
+  "$(q "select string_agg(coalesce(i.owner_tag,'-'), '|' order by i.notes) from invoices i where i.organisation_id='$T' and i.driver_id is null and i.notes in ('Demo Mountain week 1','Demo untagged company invoice (Yaseen)','Demo untagged company invoice (Fadia)')")"
+eq "J05 3c: company invoices stay driver_id null, same count / totals / status as the sources" "$SRC_TOT" \
+  "$(q "select coalesce(sum(total),0)||'|'||count(*) from invoices where organisation_id='$T'")"
+eq "J05 3c: owners.yaseen carries company_invoices + the Yaseen contact; no other owner opts in" "true|Demo Yaseen Org Accounts|1" \
+  "$(q "select (s->'owners'->'yaseen'->>'company_invoices')::boolean::text||'|'||(s->'owners'->'yaseen'->'contact'->>'name')||'|'||(select count(*) from jsonb_each(s->'owners') e where e.value->>'company_invoices'='true') from (select settings->'invoice_print' s from organisations where id='$T') z")"
+eq "J05 3c: org_invoice_banking(target,'yaseen') = the Yaseen source banking; org default stays Fadia's" "true|DEMO-ACC-0002" \
+  "$(q "select ((select banking from org_invoice_banking where organisation_id='$T' and owner_tag='yaseen') = (select banking from org_invoice_banking where organisation_id='$O_Y' and owner_tag=''))::text||'|'||(select banking->>'account_number' from org_invoice_banking where organisation_id='$T' and owner_tag='')")"
+eq "J05 3c: snapshot holds the one untagged Yaseen-source invoice tag and the owner banking row" "1|1" \
+  "$(q "select (select count(*) from jacobs_j05_snapshot where kind='invoice_tag')||'|'||(select count(*) from jacobs_j05_snapshot where kind='org_banking_owner')")"
+eq "J05 3c: the Fadia source invoice and every source org row are untouched" "-" \
+  "$(q "select coalesce(owner_tag,'-') from invoices where id='5eed0000-0000-4000-8000-000000005162'")"
 run "$J/J05_mansur_tags_and_banking.sql" "-c app.jacobs_driver_freddy=Nobody $YD"
 eq "J05 owner tags: NULL tags on copied live rows filled by source org (Shaheed fadia, Paulin yaseen, Y2 yaseen, F1 fadia)" "fadia|yaseen|yaseen|fadia" \
   "$(q "select (select owner_tag from drivers where organisation_id='$T' and full_name='Shaheed Demo')||'|'||(select owner_tag from drivers where organisation_id='$T' and full_name='Paulin Demo')||'|'||(select owner_tag from vehicles where organisation_id='$T' and registration_number='CA-DEMO-Y2')||'|'||(select owner_tag from vehicles where organisation_id='$T' and registration_number='CA-DEMO-F1')")"
@@ -583,10 +603,12 @@ run "$J/rollback-J05_mansur_tags_and_banking.sql" "-c app.jacobs_mode=live"
 has "rollback-J05 live mode refuses without confirmation" "untag-live" "$OUT"
 run "$J/rollback-J05_mansur_tags_and_banking.sql" "-c app.jacobs_target_slug=demo-yaseen-org"
 has "rollback-J05 refuses a source org (copy provenance guard)" "was not created by copy_orgs_to_jacobs_org" "$OUT"
-must "update invoices set owner_tag='mansur' where id=(select id from invoices where organisation_id='$T' order by created_at limit 1)"
+MIN_ID=$(q "select id from invoices where organisation_id='$T' order by created_at limit 1")
+MIN_TAG=$(q "select coalesce(owner_tag,'') from invoices where id='$MIN_ID'")
+must "update invoices set owner_tag='mansur' where id='$MIN_ID'"
 run "$J/rollback-J05_mansur_tags_and_banking.sql"
 has "rollback-J05 refuses while invoices are tagged mansur" "invoices in jacobs-org are tagged mansur" "$OUT"
-must "update invoices set owner_tag=null where organisation_id='$T' and owner_tag='mansur'"
+must "update invoices set owner_tag=nullif('$MIN_TAG','') where id='$MIN_ID'"
 eq "rollback-J05 refusals changed nothing (Freddy still mansur)" "mansur" "$(q "select owner_tag from drivers where organisation_id='$T' and full_name='Freddy Demo'")"
 run "$J/rollback-J05_mansur_tags_and_banking.sql"; eq "rollback-J05 runs" 0 "$RC"
 eq "rollback-J05: Freddy + vehicle back to their EXACT prior tags" "$PRE_FREDDY_TAG|$PRE_VEH_TAG" \
@@ -598,6 +620,9 @@ eq "rollback-J05: every override back to its prior settings (banking-only one to
 eq "rollback-J05: no mansur tags left in the target" 0 "$(q "select (select count(*) from drivers where organisation_id='$T' and owner_tag='mansur')+(select count(*) from vehicles where organisation_id='$T' and owner_tag='mansur')")"
 eq "rollback-J05: the overrides J05 created are gone, the copied ones kept" "$PRE_OVR" "$(q "select count(*) from driver_invoice_print_overrides where organisation_id='$T'")"
 eq "rollback-J05: settings.invoice_print restored to its prior value" "$PRE_PRINT" "$(q "select coalesce(settings->'invoice_print','null'::jsonb)::text from organisations where id='$T'")"
+eq "rollback-J05: invoice owner tags back to their prior values (stamped NULLs restored)" "$PRE_INV_TAGS" "$(q "select md5(string_agg(id::text||':'||coalesce(owner_tag,'-'), '|' order by id)) from invoices where organisation_id='$T'")"
+eq "rollback-J05: org_invoice_banking(target,'yaseen') back to its prior value" "$PRE_YBANK" "$(q "select coalesce((select banking::text from org_invoice_banking where organisation_id='$T' and owner_tag='yaseen'),'none')")"
+eq "rollback-J05: no owners.yaseen company-invoice block left" "f" "$(q "select coalesce(settings->'invoice_print'->'owners'->'yaseen' ? 'company_invoices', false) from organisations where id='$T'")"
 eq "rollback-J05: snapshot table dropped once no snapshot rows remain" "t" "$(q "select to_regclass('public.jacobs_j05_snapshot') is null")"
 run "$J/rollback-J05_mansur_tags_and_banking.sql"
 has "second rollback-J05 is refused (no snapshot)" "no J05 snapshot" "$OUT"

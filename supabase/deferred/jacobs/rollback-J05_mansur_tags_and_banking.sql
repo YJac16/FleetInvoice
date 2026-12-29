@@ -4,7 +4,9 @@
 --   * each driver / vehicle owner_tag back to its prior value
 --   * driver_invoice_print_overrides rows J05 created are deleted, rows it changed
 --     are restored
---   * organisations.settings.invoice_print and the org default banking ('' row)
+--   * Yaseen-source company invoices J05 stamped owner_tag 'yaseen' go back to their prior tag;
+--     org_invoice_banking(target,'yaseen') is restored / deleted
+--   * organisations.settings.invoice_print (incl. owners.yaseen) and the org default banking ('' row)
 --     back to their prior values
 -- Then the snapshot rows of the target are deleted; the table is dropped only when
 -- no snapshot rows remain (inside the guarded block: a demo-mode skip keeps everything).
@@ -89,6 +91,16 @@ begin
                              then coalesce(settings, '{}'::jsonb) - 'invoice_print'
                              else coalesce(settings, '{}'::jsonb) || jsonb_build_object('invoice_print', v_row.prior -> 'invoice_print') end
        where id = v_target;
+    elsif v_row.kind = 'invoice_tag' then
+      update public.invoices set owner_tag = nullif(v_row.prior ->> 'owner_tag', '')
+       where id = v_row.row_key::uuid and organisation_id = v_target;
+    elsif v_row.kind = 'org_banking_owner' and to_regclass('public.org_invoice_banking') is not null then
+      if (v_row.prior ->> 'exists')::boolean then
+        update public.org_invoice_banking set banking = v_row.prior -> 'banking', updated_at = timezone('utc', now())
+         where organisation_id = v_target and owner_tag = v_row.row_key;
+      else
+        delete from public.org_invoice_banking where organisation_id = v_target and owner_tag = v_row.row_key;
+      end if;
     elsif v_row.kind = 'org_banking' and to_regclass('public.org_invoice_banking') is not null then
       if (v_row.prior ->> 'exists')::boolean then
         update public.org_invoice_banking set banking = v_row.prior -> 'banking', updated_at = timezone('utc', now())

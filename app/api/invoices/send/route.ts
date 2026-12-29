@@ -149,7 +149,8 @@ export async function POST(request: Request) {
       name: organisation?.name ?? "WorkOps",
       settings: orgSettings,
     },
-    driverOverride
+    driverOverride,
+    invoice
   );
 
   const emailContent = buildInvoiceEmailContent({

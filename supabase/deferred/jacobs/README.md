@@ -18,7 +18,7 @@ scripts are **`J01`-`J07`** so they can never collide with a migration number.
 | `J02_demo_wns_seed.sql` | Demo only. Fake WNS rows in the `00090` demo orgs. Same guard as `00090`. | `rollback-J02_demo_wns_seed.sql` (fixed ids) |
 | `J03_copy_run_wns_merge.sql` | Copy run `copy_orgs_to_jacobs_org([Yaseen, Fadia], 'Jacobs Org', 'jacobs-org', batch)` + one-off WNS merge in the target org only. No alias table. | `rollback-jacobs-org-copy.sql` (deletes the whole target org + batch) |
 | `J04_activate_memberships.sql` | Yaseen + Mansur `organisation_admin`, Faadiah `manager`, all `active`, immediately. Checks all three auth users first (Mansur has no live auth user yet: invite him before J04). | `rollback-J04_activate_memberships.sql` (suspends the three; live confirm + copy-provenance guard) |
-| `J05_mansur_tags_and_banking.sql` | Tag Freddy + vehicle `9116WP` `mansur`; `settings.invoice_print` + org default banking from Fadia Org; Freddy's override kept; **every** driver copied from the Yaseen Org gets the Yaseen banking override. Saves the prior state in `jacobs_j05_snapshot`. | `rollback-J05_mansur_tags_and_banking.sql` (exact restore from the snapshot; live confirm + provenance guard) |
+| `J05_mansur_tags_and_banking.sql` | Tag Freddy + vehicle `9116WP` `mansur`; `settings.invoice_print` + org default banking from Fadia Org; Freddy's override kept; **every** driver copied from the Yaseen Org gets the Yaseen banking override; Yaseen-source **company** invoices keep the Yaseen issuer + banking (see *Company invoices* below). Saves the prior state in `jacobs_j05_snapshot`. | `rollback-J05_mansur_tags_and_banking.sql` (exact restore from the snapshot; live confirm + provenance guard) |
 | `J06_freeze_v2.sql` | Freeze v2 (verify the copy, then lock the source orgs). | `J07_unfreeze_v2.sql` |
 | `J07_unfreeze_v2.sql` | Unfreeze v2 (exact restore from the snapshot). | - |
 | `tests/dryrun-3-owner.sh` | Local throwaway-Postgres dry run of all of the above. | - |
@@ -244,3 +244,37 @@ for Yaseen Demo): generate-then-sync gives Yaseen `1680.00` (4 lines = 300 +
 410 + 520 staff + 450 route), Shaheed `1380.00`, Freddy `300.00`, Paulin
 `900.00`; sync-then-generate gives Yaseen only `1230.00` (3 lines): the route
 trip is silently dropped.
+
+### Company invoices from the Yaseen Org keep the Yaseen issuer + banking (J05 step 3c)
+
+Company-level invoices (`driver_id` null) have no driver override, so they print the org
+default (Shaheed, ABSA ...0256) after the merge. They stay `driver_id` null (generation,
+the per-company/period unique index, display, filenames and statements are untouched;
+`generate_period_invoice` / `generate_driver_weekly_invoice` are not modified). Instead
+the app resolves the issuer per invoice (`companyInvoiceOwnerOverride` in
+`features/invoices/lib/invoice-print-settings.ts`, used by the print page and the
+send-email route through `resolveInvoicePrintSettings(org, driverOverride, invoice)`).
+
+An invoice prints the owner's issuer + banking instead of the org default **only when all hold**:
+
+1. `invoices.driver_id IS NULL`;
+2. `invoices.owner_tag = T` (non-empty);
+3. `organisations.settings->'invoice_print'->'owners'->T->'company_invoices' = true`
+   (explicit opt-in, so any org without it, e.g. Cape Shuttle Ops, prints as before);
+4. the block (`contact` / `supplier` in the settings row; `banking` from
+   `org_invoice_banking(org, T)`, read through `settings_get_org_settings`) is non-empty.
+
+The block replaces issuer and banking as a unit and never falls back to the org default
+banking (a role that may not read banking prints none, as for any invoice). A driver
+override still wins; driver invoices never use this path.
+
+J05 3c sets this up in the Jacobs target only: `owners.yaseen = {contact, supplier?, company_invoices:true}`
+copied from the Yaseen source's settings, `org_invoice_banking(target,'yaseen')` = the Yaseen
+banking, and `owner_tag='yaseen'` on live, `driver_id` null target invoices mapped (org_copy_map)
+from the Yaseen source org whose tag is NULL (nothing else on the invoice changes). Live
+fails if any such invoice carries another tag, or the block/3170 banking is not in place.
+SQL assertion for "prints Yaseen": `driver_id is null and owner_tag='yaseen'` in the target,
+with the flag and `org_invoice_banking(target,'yaseen')` ending 3170. Caveat: a company
+invoice generated in the target later for all-Yaseen-tagged trips is also tagged `yaseen`
+(00101) and prints the Yaseen issuer too. rollback-J05 restores the prior tags, the
+`'yaseen'` banking row and `invoice_print` from the snapshot.
