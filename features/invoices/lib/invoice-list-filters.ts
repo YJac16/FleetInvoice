@@ -14,7 +14,7 @@ export type InvoiceListFilters = {
   sortOrder: InvoiceSortOrder;
   weekFilter: InvoiceWeekFilter;
   statusFilter: InvoiceStatusFilter;
-  /** All / Yaseen / Fadia (owner = drivers.owner_tag ?? invoices.owner_tag). */
+  /** All / Yaseen / Fadia / Mansur (owner = drivers.owner_tag ?? invoices.owner_tag). */
   ownerFilter?: OwnerFilter;
 };
 

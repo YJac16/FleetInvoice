@@ -7,6 +7,7 @@
 -- Source orgs (Demo Yaseen Org, Demo Fadia Org) and Cape Shuttle Ops are only
 -- read, never written. Refuses to run while a source org is archived: run
 -- supabase/rollback-archive-source-orgs.sql first.
+-- (Revised for the 3-owner merge: also lifts the fuel_fillup_price_events append-only guard.)
 -- Set app.jacobs_target_slug to target a different slug (default jacobs-org).
 -- =============================================================================
 
@@ -25,13 +26,18 @@ declare
     'audit_logs', 'admin_inbox_notifications', 'driver_inbox_notifications', 'notification_outbox',
     'compliance_alerts_sent', 'compliance_scan_events', 'compliance_scan_temp_objects',
     'compliance_storage_purge_queue', 'compliance_scan_quota',
+    'custom_field_values', 'org_custom_field_defs', 'incident_events', 'incident_quotes', 'incident_photos',
+    'incident_injuries', 'incident_parties', 'incident_financials', 'incidents',
+    'maintenance_vehicle_intervals', 'maintenance_intervals', 'maintenance_service_types',
+    'org_invoice_banking', 'org_settings', 'org_role_modules', 'org_required_driver_docs',
+    'dashboard_role_defaults', 'notification_org_defaults',
     'workshop_bill_lines', 'workshop_bills', 'suppliers', 'maintenance_categories',
     'invoice_lines', 'invoices', 'payroll_lines', 'payroll_runs', 'fuel_fillups',
     'attendance_events', 'qr_tokens', 'trip_driver_submission_snapshots', 'trip_billing_overrides',
     'trip_audit', 'trip_passengers', 'trip_events', 'gps_last_positions', 'gps_points',
     'geofence_events', 'trip_assignments', 'trips', 'pay_rates', 'route_prices', 'rate_cards',
     'member_scopes', 'vehicle_documents', 'driver_documents', 'driver_no_trip_days', 'driver_presence',
-    'driver_invoice_print_overrides', 'driver_vehicle_assignments', 'geofences', 'vehicles', 'drivers',
+    'driver_invoice_print_overrides', 'driver_vehicle_assignments', 'geofences', 'vehicles', 'org_vehicle_categories', 'drivers',
     'employees', 'schedules', 'route_stops', 'routes', 'locations', 'pickup_points', 'sites', 'areas',
     'companies', 'invitations', 'white_label_configs', 'organisation_members', 'subscriptions'
   ];
@@ -62,6 +68,9 @@ begin
     end loop;
   end loop;
 
+  if to_regclass('public.jacobs_j05_snapshot') is not null then
+    delete from public.jacobs_j05_snapshot where target_org_id = p_org;
+  end if;
   delete from public.organisations where id = p_org;
 end;
 $fn$;
@@ -74,6 +83,10 @@ begin
   if to_regclass('public.workshop_bills') is not null then
     alter table public.workshop_bills disable trigger workshop_bills_final_lock;
     alter table public.workshop_bill_lines disable trigger workshop_bill_lines_final_lock;
+  end if;
+  -- 00107 fuel slips: price events are append-only and cascade from fuel_fillups
+  if to_regclass('public.fuel_fillup_price_events') is not null then
+    alter table public.fuel_fillup_price_events disable trigger fuel_fillup_price_events_append_only;
   end if;
 end;
 $tg$;
@@ -123,6 +136,10 @@ begin
   if to_regclass('public.workshop_bills') is not null then
     alter table public.workshop_bills enable trigger workshop_bills_final_lock;
     alter table public.workshop_bill_lines enable trigger workshop_bill_lines_final_lock;
+  end if;
+  -- 00107 fuel slips: price events are append-only and cascade from fuel_fillups
+  if to_regclass('public.fuel_fillup_price_events') is not null then
+    alter table public.fuel_fillup_price_events enable trigger fuel_fillup_price_events_append_only;
   end if;
 end;
 $tg$;

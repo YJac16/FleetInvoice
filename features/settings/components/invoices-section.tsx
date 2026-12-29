@@ -129,6 +129,13 @@ function LogoControl({ organisationId, logoUrl, canEdit }: { organisationId: str
   );
 }
 
+/**
+ * Owners with their own bank block. 'mansur' (00125) has none: the DB banking
+ * RPC / org_invoice_banking accept only yaseen and fadia, and Mansur's drivers
+ * print the org default or their per-driver override.
+ */
+const BANKING_OWNER_TAGS = OWNER_TAGS.filter((tag) => tag !== "mansur");
+
 /** One bank block (org default or one owner). Account number stays masked until Change. */
 function BankBlock({
   title,
@@ -413,7 +420,7 @@ export function InvoicesSection({ organisation, organisationId, canEdit }: { org
                 canEdit={canEdit}
                 onDraft={(v, revealed) => setDefaultDraft({ v, revealed })}
               />
-              {OWNER_TAGS.map((tag) => (
+              {BANKING_OWNER_TAGS.map((tag) => (
                 <BankBlock
                   key={tag}
                   title={`${OWNER_LABELS[tag]} bank details`}

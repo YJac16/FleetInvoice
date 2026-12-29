@@ -259,7 +259,7 @@ export function VehiclesPage() {
               { key: "registration_number", label: "Registration" },
               { key: "vehicle_type", label: "Type" },
               { key: "capacity", label: "Capacity" },
-              { key: "owner_tag", label: "Owner (yaseen / fadia / blank)" },
+              { key: "owner_tag", label: "Owner (yaseen / fadia / mansur / blank)" },
               { key: "status", label: "Status" },
             ]}
             schema={vehicleImportSchema}

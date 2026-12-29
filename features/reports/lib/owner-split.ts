@@ -52,7 +52,7 @@ function emptyRow(owner: OwnerBucket): OwnerSplitRow {
 }
 
 /**
- * Subtotals per owner: Yaseen and Fadia always, Unassigned only when it has
+ * Subtotals per owner: Yaseen, Fadia and Mansur always, Unassigned only when it has
  * rows. Sum of the returned rows always equals combinedTotals(rows).
  */
 export function splitByOwner(

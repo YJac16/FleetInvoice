@@ -53,13 +53,18 @@ describe("print issuer has no owner layer (00106)", () => {
     expect(s.banking?.account_number).toBe("DEMO-ACC-3003");
   });
 
-  it("no source still reads owner print blocks", () => {
+  it("no source reads owner print blocks, except the opt-in company-invoice path (Jacobs J05)", () => {
     for (const f of [
       "features/invoices/lib/invoice-print-settings.ts",
       "features/invoices/components/invoice-print-page.tsx",
       "app/api/invoices/send/route.ts",
     ]) {
-      expect(read(f), f).not.toMatch(/owners|parseOwnerInvoicePrintOverride|resolveInvoiceOwner/);
+      // The only owner read is companyInvoiceOwnerOverride (needs company_invoices === true).
+      const src = read(f).replace(
+        /\/\*\*\n \* Per-owner issuer[\s\S]*?\nexport function companyInvoiceOwnerOverride[\s\S]*?\n}\n/,
+        ""
+      );
+      expect(src, f).not.toMatch(/owners|parseOwnerInvoicePrintOverride|resolveInvoiceOwner/);
     }
   });
 

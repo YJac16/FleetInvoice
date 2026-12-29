@@ -312,7 +312,7 @@ export function DriversPage() {
             { key: "license_expires_on", label: "Licence expires (YYYY-MM-DD)" },
             { key: "pdp_number", label: `${PRDP_SHORT_LABEL} number` },
             { key: "pdp_expires_on", label: `${PRDP_SHORT_LABEL} expires` },
-            { key: "owner_tag", label: "Owner (yaseen / fadia / blank)" },
+            { key: "owner_tag", label: "Owner (yaseen / fadia / mansur / blank)" },
             { key: "status", label: "Status" },
           ]}
           schema={driverImportSchema}

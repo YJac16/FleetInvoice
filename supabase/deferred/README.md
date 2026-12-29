@@ -19,8 +19,11 @@ Moved back into `supabase/migrations/` (00073-00075, 00078, 00082, 00083, 00098,
 00090, 00091, 00092, `archive-source-orgs-jacobs.sql`, their rollbacks,
 `rollback-jacobs-org-copy.sql` and `tests/jacobs-org-copy.test.mjs`. 00091
 re-creates `generate_driver_weekly_invoice` and would clobber live: never
-apply it. The Jacobs Org move is out of scope. Removed npm script:
-`test:jacobs-org-copy`.
+apply it. Removed npm script: `test:jacobs-org-copy`.
+
+The 3-owner merge prep (`feat/jacobs-3-owner-merge`: `J01`-`J07`, their
+rollbacks, the Gate F Monday procedure and a local dry run) is documented in
+`jacobs/README.md`. Still prep only: nothing there has been applied anywhere.
 
 ## fuel-rates/ (dropped from this release by Product, 8 Dec)
 

@@ -326,17 +326,59 @@ export function applyDriverInvoicePrintOverride(
   return next;
 }
 
+/** Invoice fields the print resolution reads (company-level invoices only). */
+export type InvoiceOwnerRef = {
+  driver_id?: string | null;
+  owner_tag?: string | null;
+};
+
 /**
- * Issuer for one invoice: driver override > the organisation's own
- * settings.invoice_print. Block-level, never mixing parties.
+ * Per-owner issuer for COMPANY-level invoices (driver_id null), read from
+ * settings.invoice_print.owners.<owner_tag>. Applies only when ALL hold:
+ *  - the invoice has no driver (driver invoices never use this path),
+ *  - the invoice carries an owner_tag,
+ *  - owners.<owner_tag> is an object with `company_invoices === true`
+ *    (an explicit opt-in; only Jacobs J05 sets it, so other organisations,
+ *    including any that already keep owners.<tag>.banking, are unchanged),
+ *  - the block carries at least a supplier, contact or banking.
+ * Returns the block in override shape, or null.
+ */
+export function companyInvoiceOwnerOverride(
+  organisation: Pick<Organisation, "settings">,
+  invoice: InvoiceOwnerRef | null | undefined
+): DriverInvoicePrintOverride | null {
+  if (!invoice || invoice.driver_id) return null;
+  const tag = typeof invoice.owner_tag === "string" ? invoice.owner_tag.trim() : "";
+  if (!tag) return null;
+  const print = organisation.settings?.invoice_print;
+  const owners = isRecord(print) && isRecord(print.owners) ? print.owners : null;
+  const block = owners && Object.prototype.hasOwnProperty.call(owners, tag) ? owners[tag] : null;
+  if (!isRecord(block) || block.company_invoices !== true) return null;
+  return parseDriverInvoicePrintOverride({
+    supplier: block.supplier,
+    contact: block.contact,
+    banking: block.banking,
+  });
+}
+
+/**
+ * Issuer for one invoice: driver override > (company invoice only) the owner's
+ * issuer block > the organisation's own settings.invoice_print. Block-level,
+ * never mixing parties: when an owner block applies, the org default banking
+ * is never used, even if the owner block carries none (e.g. a role that may
+ * not read banking gets none, as for any invoice).
  */
 export function resolveInvoicePrintSettings(
   organisation: Pick<Organisation, "name" | "settings">,
-  driverOverride: DriverInvoicePrintOverride | null | undefined
+  driverOverride: DriverInvoicePrintOverride | null | undefined,
+  invoice?: InvoiceOwnerRef | null
 ): InvoicePrintSettings {
-  return applyDriverInvoicePrintOverride(
-    parseInvoicePrintSettings(organisation),
-    driverOverride,
-    organisation.name
-  );
+  const base = parseInvoicePrintSettings(organisation);
+  if (driverOverride) {
+    return applyDriverInvoicePrintOverride(base, driverOverride, organisation.name);
+  }
+  const ownerOverride = companyInvoiceOwnerOverride(organisation, invoice);
+  if (!ownerOverride) return base;
+  const applied = applyDriverInvoicePrintOverride(base, ownerOverride, organisation.name);
+  return ownerOverride.banking ? applied : { ...applied, banking: {} };
 }

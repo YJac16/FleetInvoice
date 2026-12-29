@@ -156,19 +156,27 @@ const inv = (id: string, driverOwner: string | null, owner: string | null = null
   }) as Invoice;
 
 describe("filterAndSortInvoices owner filter", () => {
-  const list = [inv("y1", "yaseen"), inv("f1", "fadia"), inv("m1", null, "yaseen"), inv("u1", null, null), inv("x1", "fadia", "yaseen")];
-  const ids = (owner: "all" | "yaseen" | "fadia") =>
+  const list = [
+    inv("y1", "yaseen"), inv("f1", "fadia"), inv("m1", null, "yaseen"), inv("u1", null, null), inv("x1", "fadia", "yaseen"),
+    inv("k1", "mansur"), inv("k2", "fadia", "mansur"),
+  ];
+  const ids = (owner: "all" | "yaseen" | "fadia" | "mansur") =>
     filterAndSortInvoices(list, { ...DEFAULT_INVOICE_LIST_FILTERS, ownerFilter: owner }).map((i) => i.id).sort();
 
-  it("All keeps everything", () => expect(ids("all")).toEqual(["f1", "m1", "u1", "x1", "y1"]));
+  it("All keeps everything", () => expect(ids("all")).toEqual(["f1", "k1", "k2", "m1", "u1", "x1", "y1"]));
+  it("Mansur = driver mansur or invoice-level mansur (driver owner wins)", () => {
+    expect(ids("mansur")).toEqual(["k1"]);
+  });
   it("Yaseen = driver yaseen or invoice-level yaseen", () => expect(ids("yaseen")).toEqual(["m1", "y1"]));
-  it("Fadia: driver owner wins over invoice owner_tag", () => expect(ids("fadia")).toEqual(["f1", "x1"]));
+  it("Fadia: driver owner wins over invoice owner_tag", () => expect(ids("fadia")).toEqual(["f1", "k2", "x1"]));
   it("default filters (no ownerFilter) keep everything", () => {
-    expect(filterAndSortInvoices(list, { sortOrder: "newest", weekFilter: "all", statusFilter: "all" })).toHaveLength(5);
+    expect(filterAndSortInvoices(list, { sortOrder: "newest", weekFilter: "all", statusFilter: "all" })).toHaveLength(7);
   });
   it("resolveInvoiceOwner precedence", () => {
     expect(resolveInvoiceOwner({ owner_tag: "yaseen", drivers: { owner_tag: "fadia" } })).toBe("fadia");
     expect(resolveInvoiceOwner({ owner_tag: "yaseen", drivers: null })).toBe("yaseen");
+    expect(resolveInvoiceOwner({ owner_tag: "mansur", drivers: null })).toBe("mansur");
+    expect(resolveInvoiceOwner({ owner_tag: null, drivers: { owner_tag: "mansur" } })).toBe("mansur");
     expect(resolveInvoiceOwner({})).toBeNull();
   });
 });
@@ -182,10 +190,12 @@ const drivers = [
   { id: "dp", owner_tag: "yaseen" },
   { id: "ds", owner_tag: "fadia" },
   { id: "dz", owner_tag: null },
+  { id: "dm", owner_tag: "mansur" },
 ] as Driver[];
 const vehicles = [
   { id: "vy", owner_tag: "yaseen" },
   { id: "vf", owner_tag: "fadia" },
+  { id: "vm", owner_tag: "mansur" },
 ] as Vehicle[];
 const trip = (id: string, driverId: string | null, vehicleId: string | null, createdBy: string, updatedBy = createdBy): Trip =>
   ({
@@ -216,6 +226,7 @@ const trips = [
   trip("t3", "ds", "vf", U.faadiah),
   trip("t4", "dz", "vf", U.clerk), // no driver owner -> vehicle owner (fadia)
   trip("t5", null, null, U.faadiah), // unassigned
+  trip("t6", "dm", "vm", U.clerk), // Mansur (driver and vehicle)
 ];
 const fill = (id: string, driverId: string | null, vehicleId: string, litres: number, amount: number): FuelFillup =>
   ({
@@ -253,6 +264,7 @@ function primeMocks() {
     fill("f1", "dy", "vy", 40, 900),
     fill("f2", "ds", "vf", 30, 650.5),
     fill("f3", null, "vf", 10, 200),
+    fill("f4", "dm", "vm", 20, 300),
   ]);
   vi.mocked(listInvoices).mockResolvedValue([
     { ...inv("iy", "yaseen"), status: "issued", total: 1230, period_start: "2026-11-23" },
@@ -260,21 +272,23 @@ function primeMocks() {
     { ...inv("if", "fadia"), status: "paid", total: 300, period_start: "2026-11-23" },
     { ...inv("im", null, "yaseen"), status: "issued", total: 900, period_start: "2026-11-23" },
     { ...inv("iv", "yaseen"), status: "void", total: 999, period_start: "2026-11-23" },
+    { ...inv("ik", "mansur"), status: "issued", total: 500, period_start: "2026-11-23" },
   ] as Invoice[]);
 }
 
 describe("buildOpsReport owner split", () => {
-  it("trips: All = Yaseen + Fadia + Unassigned, filters match their slice", async () => {
+  it("trips: All = Yaseen + Fadia + Mansur + Unassigned, filters match their slice", async () => {
     primeMocks();
     const all = await buildOpsReport("org", "trips", PERIOD);
     if (all.type !== "trips") throw new Error("trips");
     expect(all.ownerSplit.map((r) => [r.owner, r.count])).toEqual([
       ["yaseen", 2],
       ["fadia", 2],
+      ["mansur", 1],
       ["unassigned", 1],
     ]);
     expect(combinedTotals(all.ownerSplit).count).toBe(all.rows.length);
-    for (const owner of ["yaseen", "fadia"] as const) {
+    for (const owner of ["yaseen", "fadia", "mansur"] as const) {
       const r = await buildOpsReport("org", "trips", PERIOD, { owner });
       if (r.type !== "trips") throw new Error("trips");
       expect(r.rows.length).toBe(all.ownerSplit.find((s) => s.owner === owner)!.count);
@@ -289,6 +303,7 @@ describe("buildOpsReport owner split", () => {
     const t2 = csv.rows.find((r) => r.id === "t2")!;
     expect(t2).toMatchObject({ owner: "Yaseen", entered_by: "Demo Ops Clerk", updated_by: "Demo Yaseen Jacobs" });
     expect(csv.rows.find((r) => r.id === "t5")).toMatchObject({ owner: "Unassigned" });
+    expect(csv.rows.find((r) => r.id === "t6")).toMatchObject({ owner: "Mansur" });
   });
 
   it("fuel: split litres / amounts sum to the combined total; filter = slice", async () => {
@@ -301,38 +316,51 @@ describe("buildOpsReport owner split", () => {
     const y = await buildOpsReport("org", "fuel", PERIOD, { includeFuelAmounts: true, owner: "yaseen" });
     const f = await buildOpsReport("org", "fuel", PERIOD, { includeFuelAmounts: true, owner: "fadia" });
     if (y.type !== "fuel" || f.type !== "fuel") throw new Error("fuel");
+    const m = await buildOpsReport("org", "fuel", PERIOD, { includeFuelAmounts: true, owner: "mansur" });
+    if (m.type !== "fuel") throw new Error("fuel");
     expect(y.totalAmount).toBe(900);
     expect(f.totalAmount).toBe(850.5);
-    expect(y.totalAmount + f.totalAmount).toBe(all.totalAmount);
+    expect(m.totalAmount).toBe(300);
+    expect(y.totalAmount + f.totalAmount + m.totalAmount).toBe(all.totalAmount);
+    expect(all.ownerSplit.find((r) => r.owner === "mansur")).toMatchObject({ count: 1, litres: 20, amount: 300 });
     expect(reportToCsvRows(all, { includeFuelAmounts: true }).headers).toContain("owner");
   });
 
-  it("commercial: void excluded; Yaseen + Fadia = All; owner column in CSV", async () => {
+  it("commercial: void excluded; Yaseen + Fadia + Mansur = All; owner column in CSV", async () => {
     primeMocks();
     const all = await buildOpsReport("org", "commercial", PERIOD);
     if (all.type !== "commercial") throw new Error("commercial");
     const split = Object.fromEntries(all.ownerSplit.map((r) => [r.owner, r]));
     expect(split.yaseen).toMatchObject({ count: 2, amount: 2130, issued: 2130, paid: 0 });
     expect(split.fadia).toMatchObject({ count: 2, amount: 1680, issued: 0, paid: 300 });
+    expect(split.mansur).toMatchObject({ count: 1, amount: 500, issued: 500, paid: 0 });
     expect(all.ownerSplit.find((r) => r.owner === "unassigned")).toBeUndefined();
-    expect(combinedTotals(all.ownerSplit)).toMatchObject({ count: 4, amount: 3810, issued: all.invoiceIssuedTotal, paid: all.invoicePaidTotal });
+    expect(combinedTotals(all.ownerSplit)).toMatchObject({ count: 5, amount: 4310, issued: all.invoiceIssuedTotal, paid: all.invoicePaidTotal });
     const y = await buildOpsReport("org", "commercial", PERIOD, { owner: "yaseen" });
     if (y.type !== "commercial") throw new Error("commercial");
     expect(y.invoiceIssuedTotal).toBe(split.yaseen.issued);
     expect(y.invoiceCount).toBe(split.yaseen.count);
     const csv = reportToCsvRows(all);
     expect(csv.headers).toContain("owner");
-    expect(csv.rows.filter((r) => r.kind === "invoice").map((r) => r.owner).sort()).toEqual(["Fadia", "Fadia", "Yaseen", "Yaseen"]);
+    expect(csv.rows.filter((r) => r.kind === "invoice").map((r) => r.owner).sort()).toEqual(["Fadia", "Fadia", "Mansur", "Yaseen", "Yaseen"]);
   });
 
-  it("splitByOwner always lists Yaseen and Fadia, Unassigned only when non-zero", () => {
-    expect(splitByOwner([]).map((r) => r.owner)).toEqual(["yaseen", "fadia"]);
-    expect(splitByOwner([{ owner: "unassigned", amount: 1 }]).map((r) => r.owner)).toEqual(["yaseen", "fadia", "unassigned"]);
+  it("splitByOwner always lists Yaseen, Fadia and Mansur, Unassigned only when non-zero", () => {
+    expect(splitByOwner([]).map((r) => r.owner)).toEqual(["yaseen", "fadia", "mansur"]);
+    expect(splitByOwner([{ owner: "unassigned", amount: 1 }]).map((r) => r.owner)).toEqual(["yaseen", "fadia", "mansur", "unassigned"]);
+    const three = splitByOwner([
+      { owner: "yaseen", amount: 10 },
+      { owner: "fadia", amount: 20 },
+      { owner: "mansur", amount: 30 },
+    ]);
+    expect(three.map((r) => [r.owner, r.amount])).toEqual([["yaseen", 10], ["fadia", 20], ["mansur", 30]]);
+    expect(combinedTotals(three)).toMatchObject({ count: 3, amount: 60 });
   });
 
   it("report filter schema defaults owner to all and rejects unknown owners", () => {
     const base = { report_type: "trips", period_start: "2026-11-23", period_end: "2026-11-30" };
     expect(reportFilterSchema.parse(base).owner).toBe("all");
+    expect(reportFilterSchema.parse({ ...base, owner: "mansur" }).owner).toBe("mansur");
     expect(reportFilterSchema.safeParse({ ...base, owner: "someone" }).success).toBe(false);
   });
 
@@ -350,16 +378,21 @@ describe("owner_tag capture + import", () => {
   it("capture fields carry owner_tag ('' clears)", () => {
     expect(driverToCaptureFields({ full_name: "A", owner_tag: "fadia" }).owner_tag).toBe("fadia");
     expect(driverToCaptureFields({ full_name: "A", owner_tag: null }).owner_tag).toBe("");
+    expect(driverToCaptureFields({ full_name: "A", owner_tag: "mansur" }).owner_tag).toBe("mansur");
+    expect(vehicleToCaptureFields({ name: "V", owner_tag: "mansur" }).owner_tag).toBe("mansur");
     expect(vehicleToCaptureFields({ name: "V", owner_tag: "yaseen" }).owner_tag).toBe("yaseen");
     expect(driverToCaptureFields({ full_name: "A" })).not.toHaveProperty("owner_tag");
   });
   it("CSV import validates owner_tag", () => {
     expect(driverImportSchema.parse({ full_name: "Demo Driver", owner_tag: " Fadia " }).owner_tag).toBe("fadia");
+    expect(driverImportSchema.parse({ full_name: "Demo Driver", owner_tag: " Mansur " }).owner_tag).toBe("mansur");
+    expect(vehicleImportSchema.parse({ name: "CA-DEMO-F2", owner_tag: "MANSUR" }).owner_tag).toBe("mansur");
     expect(driverImportSchema.parse({ full_name: "Demo Driver", owner_tag: "" }).owner_tag).toBeNull();
     expect(driverImportSchema.safeParse({ full_name: "Demo Driver", owner_tag: "someone" }).success).toBe(false);
     expect(vehicleImportSchema.parse({ name: "CA-DEMO-Y1", owner_tag: "yaseen" }).owner_tag).toBe("yaseen");
     expect(driverImportRowToCaptureFields({ full_name: "Demo Driver", owner_tag: "yaseen" }).owner_tag).toBe("yaseen");
     expect(parseOwnerTag("Unassigned")).toBeNull();
+    expect(parseOwnerTag(" Mansur ")).toBe("mansur");
   });
 });
 

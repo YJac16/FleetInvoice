@@ -216,7 +216,8 @@ export function InvoicePrintPage({
       lines={linesQuery.data ?? []}
       printSettings={resolveInvoicePrintSettings(
         organisation,
-        driverOverrideQuery.data ?? null
+        driverOverrideQuery.data ?? null,
+        invoice
       )}
       backHref={backHref}
       portal={portal}

@@ -1,10 +1,11 @@
 /**
- * Owner dimension (migration 00088): drivers, vehicles and invoices carry
- * owner_tag 'yaseen' | 'fadia' | null (null = unassigned). Driver-week
+ * Owner dimension (migration 00088, 'mansur' added by 00125): drivers,
+ * vehicles and invoices carry owner_tag 'yaseen' | 'fadia' | 'mansur' | null
+ * (null = unassigned). Driver-week
  * invoices take the driver's owner; invoices without a driver use their own
  * owner_tag.
  */
-export const OWNER_TAGS = ["yaseen", "fadia"] as const;
+export const OWNER_TAGS = ["yaseen", "fadia", "mansur"] as const;
 export type OwnerTag = (typeof OWNER_TAGS)[number];
 
 /** "unassigned" is the bucket for rows with no owner. */
@@ -17,12 +18,13 @@ export type OwnerFilter = (typeof OWNER_FILTERS)[number];
 const DEFAULT_OWNER_LABELS: Record<OwnerBucket, string> = {
   yaseen: "Yaseen",
   fadia: "Fadia",
+  mansur: "Mansur",
   unassigned: "Unassigned",
 };
 
 /**
  * Display labels, optionally overridden by NEXT_PUBLIC_OWNER_LABELS, a JSON
- * object such as {"yaseen":"Northgate","fadia":"Harbour"}. Missing, invalid or
+ * object such as {"yaseen":"Northgate","fadia":"Harbour","mansur":"Cedar"}. Missing, invalid or
  * partial JSON falls back to the defaults per key. Stored tags never change.
  */
 export function buildOwnerLabels(raw: string | undefined | null): Record<OwnerBucket, string> {
@@ -47,7 +49,7 @@ export const OWNER_LABELS: Record<OwnerBucket, string> = buildOwnerLabels(
 );
 
 export function buildOwnerFilterLabels(labels: Record<OwnerBucket, string>): Record<OwnerFilter, string> {
-  return { all: "All", yaseen: labels.yaseen, fadia: labels.fadia };
+  return { all: "All", yaseen: labels.yaseen, fadia: labels.fadia, mansur: labels.mansur };
 }
 
 export const OWNER_FILTER_LABELS: Record<OwnerFilter, string> = buildOwnerFilterLabels(OWNER_LABELS);

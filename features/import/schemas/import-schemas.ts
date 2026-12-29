@@ -12,7 +12,7 @@ const isoDate = z
   })
   .transform((v) => v?.trim() || undefined);
 
-/** Owner column: blank / "unassigned" -> null; otherwise yaseen | fadia. */
+/** Owner column: blank / "unassigned" -> null; otherwise yaseen | fadia | mansur. */
 const optionalOwner = z
   .string()
   .optional()
@@ -21,7 +21,7 @@ const optionalOwner = z
       const v = (value ?? "").trim().toLowerCase();
       return v === "" || v === "unassigned" || (OWNER_TAGS as readonly string[]).includes(v);
     },
-    { message: "owner_tag must be yaseen, fadia or blank" }
+    { message: "owner_tag must be yaseen, fadia, mansur or blank" }
   )
   .transform((value) => {
     const v = (value ?? "").trim().toLowerCase();
