@@ -305,6 +305,8 @@ begin
   perform public.rental_i_set_vehicle_status(veh[3], 'rented', m);
   perform public.rental_i_set_vehicle_status(veh[4], 'impounded', m);
   perform public.rental_i_set_vehicle_status(veh[5], 'missing', m);
+  -- the absconded driver's car has been missing for 12 days (drives the 'off the road' days on the Rental fleet tab)
+  update public.rental_vehicle_profiles set status_changed_at = now() - interval '12 days' where vehicle_id = veh[5];
   update public.rental_driver_profiles set status = 'deactivated', status_note = 'Bolt deactivation (demo)' where driver_id = drv[4];
   update public.rental_driver_profiles set status = 'ended', status_note = 'Absconded (demo)' where driver_id = drv[5];
 
@@ -330,7 +332,8 @@ begin
   loop
     v_ck := md5(m || 'ck' || g.d || g.wk)::uuid;
     v_tok := md5(m || 'tok' || g.d || g.wk)::uuid;
-    v_odo := 30000 + g.d * 5000 + ((g.wk - (select start_date from public.rental_agreements where id = agr[g.d])) / 7 + 1) * 650;
+    -- a different weekly distance per car (V5 absconded after two weeks)
+    v_odo := 30000 + g.d * 5000 + ((g.wk - (select start_date from public.rental_agreements where id = agr[g.d])) / 7 + 1) * (array[840, 1120, 490, 610, 700])[g.d];
     insert into public.rental_checkin_tokens (id, organisation_id, agreement_id, vehicle_id, driver_id, week_start, token_hash, expires_at, locked_at)
     values (v_tok, v_org, agr[g.d], veh[g.d], drv[g.d], g.wk, encode(sha256(convert_to(m || 'unusable' || g.d || g.wk, 'UTF8')), 'hex'),
             ((g.wk + 9)::timestamp at time zone 'Africa/Johannesburg'), ((g.wk + 6)::timestamp + time '17:30') at time zone 'Africa/Johannesburg');

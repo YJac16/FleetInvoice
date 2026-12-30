@@ -90,3 +90,40 @@ describe("check-in toggles and fines", () => {
     expect(f("received", "2027-01-04")).toBe("Nomination deadline 4 Jan 2027 · in 5 days");
   });
 });
+
+import { daysLabel } from "@/features/rental/lib/format";
+import { evaluateRentalVehicles } from "@/lib/rental/logic";
+
+describe("round 3 polish", () => {
+  it("pluralises days", () => {
+    expect([0, 1, 8].map(daysLabel)).toEqual(["0 days", "1 day", "8 days"]);
+  });
+  it("a rental driver with no car is 'No car', not 'Paid up'", () => {
+    const base = { endType: null, agreementStatus: null, driverStatus: "approved", closedDebtOpen: 0, closedDebtWrittenOff: 0, overCap: false, overdue: 0 };
+    expect(driverStanding({ ...base, hasActiveAgreement: false })).toEqual({ label: "No car", tone: "muted" });
+    expect(driverStanding({ ...base, agreementStatus: "active", hasActiveAgreement: true }).label).toBe("Paid up");
+    expect(driverStanding({ ...base, hasActiveAgreement: false, overdue: 50 }).label).toBe("Overdue");
+  });
+  it("a missing car shows no weekly km, real off-road days and its closed debt", () => {
+    const range = { from: "2026-12-01", to: "2026-12-31" };
+    const raw = (id: string, extra = {}) => ({
+      vehicleId: id, vehicleName: id, registration: null, rentCharged: 0, rentCollected: 4000, overdueArrears: 0,
+      maintenanceCost: 0, maintenanceRecords: 0, impoundDays: 0, workshopDays: 0, ...extra,
+    });
+    const { rows } = evaluateRentalVehicles({
+      vehicles: [raw("A"), raw("E", { missingDays: 12, closedDebt: 5400 })],
+      items: [], incidents: [], range,
+      signals: new Map([
+        ["A", { status: "rented", latestOdometer: 40000, weeklyKm: 840, openAlerts: 0 }],
+        ["E", { status: "missing", latestOdometer: 40700, weeklyKm: 700, openAlerts: 0 }],
+      ]),
+    });
+    const e = rows.find((r) => r.vehicleId === "E")!;
+    expect(e.weeklyKm).toBeNull();
+    expect(e.downtimeDays).toBe(12);
+    expect(e.closedDebt).toBe(5400);
+    expect(e.reasons).toContain("Closed-rental debt outstanding");
+    expect(vehicleBadge(e.status, e.verdict).label).toBe("Missing");
+    expect(rows.find((r) => r.vehicleId === "A")!.weeklyKm).toBe(840);
+  });
+});

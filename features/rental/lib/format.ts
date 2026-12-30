@@ -103,3 +103,6 @@ export function statementTag(row: { entry_type?: string; label?: string; bucket?
 export function datesInText(text: string | null | undefined): string {
   return (text ?? "").replace(/\b(\d{4}-\d{2}-\d{2})\b/g, (m) => dateSA(m));
 }
+
+/** "0 days", "1 day", "8 days". */
+export const daysLabel = (n: number): string => `${n} day${n === 1 ? "" : "s"}`;

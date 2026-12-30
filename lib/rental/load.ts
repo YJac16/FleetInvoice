@@ -1,6 +1,6 @@
 import "server-only";
 
-import { dateSA, zar } from "@/features/rental/lib/format";
+import { dateSA, daysLabel, zar } from "@/features/rental/lib/format";
 import type { RentalAccess } from "@/lib/rental/server";
 import { mapCostItem, mapIncident, type CostItemRow, type IncidentRpcRow } from "@/lib/profitability/mappers";
 import { addDays, todayInSast, type DateRange } from "@/lib/profitability/engine";
@@ -83,6 +83,7 @@ export async function loadRentalOverview(access: Ok): Promise<RentalOverview> {
       closedDebtOpen: debtSum(p.driver_id as string, (st) => st === "open"),
       closedDebtWrittenOff: debtSum(p.driver_id as string, (st) => st === "written_off"),
       overCap: p.over_cap === true, overdue: num(p.overdue_total),
+      hasActiveAgreement: (latestAgreement.get(p.driver_id as string)?.status ?? (p.agreement_status as string) ?? null) === "active",
     }),
   }));
   const arrears = positions.reduce<{ current: number; late1: number; late21: number }>(
@@ -100,7 +101,7 @@ export async function loadRentalOverview(access: Ok): Promise<RentalOverview> {
 
   for (const f of fines.data ?? []) {
     const flag = fineFlag({ status: f.status as string, nominationDeadline: (f.nomination_deadline as string) ?? null }, today);
-    if (flag) items.push({ key: `fine-${f.id}`, level: flag.level === "seven_days" ? "warn" : "urgent", title: `Fine ${f.notice_number ?? ""} – ${dName.get(f.driver_id as string) ?? "driver"}`, detail: flag.daysLeft < 0 ? `Nomination deadline ${dateSA(f.nomination_deadline as string)} · ${-flag.daysLeft} day(s) overdue` : `Nomination deadline ${dateSA(f.nomination_deadline as string)} · in ${flag.daysLeft} day(s)`, href: `/rental-fleet/drivers/${f.driver_id}` });
+    if (flag) items.push({ key: `fine-${f.id}`, level: flag.level === "seven_days" ? "warn" : "urgent", title: `Fine ${f.notice_number ?? ""} – ${dName.get(f.driver_id as string) ?? "driver"}`, detail: flag.daysLeft < 0 ? `Nomination deadline ${dateSA(f.nomination_deadline as string)} · ${daysLabel(-flag.daysLeft)} overdue` : `Nomination deadline ${dateSA(f.nomination_deadline as string)} · in ${daysLabel(flag.daysLeft)}`, href: `/rental-fleet/drivers/${f.driver_id}` });
   }
 
   const s = (settings.data ?? {}) as Record<string, unknown>;
@@ -124,7 +125,7 @@ export async function loadRentalOverview(access: Ok): Promise<RentalOverview> {
   for (const v of veh.data ?? []) {
     for (const [label, d] of [["Licence disc", v.license_disc_expires_on], ["E-hailing permit", v.operating_permit_expires_on]] as const) {
       const b = renewalBand((d as string) ?? null, today);
-      if (b) items.push({ key: `v-${v.id}-${label}`, level: b.band === "expired" || b.band === 7 ? "urgent" : "warn", title: `${v.name}: ${label}`, detail: b.band === "expired" ? "Expired" : `Renews in ${b.daysLeft} days (${b.band}-day alert)`, href: `/rental-fleet/vehicles/${v.id}` });
+      if (b) items.push({ key: `v-${v.id}-${label}`, level: b.band === "expired" || b.band === 7 ? "urgent" : "warn", title: `${v.name}: ${label}`, detail: b.band === "expired" ? "Expired" : `Renews in ${daysLabel(b.daysLeft)} (${b.band}-day alert)`, href: `/rental-fleet/vehicles/${v.id}` });
     }
     const st = vStatus.get(v.id as string);
     if (st && ["workshop", "impounded", "missing"].includes(st)) items.push({ key: `vs-${v.id}`, level: st === "available" ? "info" : "warn", title: `${v.name}: ${st === "missing" ? "awaiting recovery" : st}`, detail: "Off the road.", href: `/rental-fleet/vehicles/${v.id}` });
@@ -132,7 +133,7 @@ export async function loadRentalOverview(access: Ok): Promise<RentalOverview> {
   for (const d of drv.data ?? []) {
     for (const [label, x] of [["Licence", d.license_expires_on], ["PrDP", d.pdp_expires_on]] as const) {
       const b = renewalBand((x as string) ?? null, today);
-      if (b) items.push({ key: `d-${d.id}-${label}`, level: b.band === "expired" || b.band === 7 ? "urgent" : "warn", title: `${d.full_name}: ${label}`, detail: b.band === "expired" ? "Expired" : `Renews in ${b.daysLeft} days`, href: `/rental-fleet/drivers/${d.id}` });
+      if (b) items.push({ key: `d-${d.id}-${label}`, level: b.band === "expired" || b.band === 7 ? "urgent" : "warn", title: `${d.full_name}: ${label}`, detail: b.band === "expired" ? "Expired" : `Renews in ${daysLabel(b.daysLeft)}`, href: `/rental-fleet/drivers/${d.id}` });
     }
   }
   const order = { urgent: 0, warn: 1, info: 2 } as const;
@@ -157,14 +158,16 @@ export type RentalProfitabilityData = ReturnType<typeof evaluateRentalVehicles> 
 export async function loadRentalProfitability(access: Ok, range: DateRange): Promise<RentalProfitabilityData> {
   const { supabase, organisationId: org } = access;
   const rpcArgs = { p_organisation_id: org, p_from: range.from, p_to: range.to };
-  const [rows, items, incidents, checkins, vprof] = await Promise.all([
+  const [rows, items, incidents, checkins, vprof, debts, agrs] = await Promise.all([
     supabase.rpc("rental_profitability_rows", { p_org: org, p_from: range.from, p_to: range.to }),
     supabase.from("vehicle_cost_items").select("id, vehicle_id, kind, name, frequency, amount, start_date, end_date").eq("organisation_id", org),
     supabase.rpc("profitability_incidents", rpcArgs),
     supabase.from("rental_checkins").select("vehicle_id,submitted_at,odometer,corrected_odometer,odometer_status,needs_attention,acknowledged_at").eq("organisation_id", org).order("submitted_at", { ascending: false }),
-    supabase.from("rental_vehicle_profiles").select("vehicle_id,status").eq("organisation_id", org),
+    supabase.from("rental_vehicle_profiles").select("vehicle_id,status,status_changed_at").eq("organisation_id", org),
+    supabase.from("rental_closed_debts").select("agreement_id,amount,status").eq("organisation_id", org).eq("status", "open"),
+    supabase.from("rental_agreements").select("id,vehicle_id").eq("organisation_id", org),
   ]);
-  for (const r of [rows, items, incidents, checkins, vprof]) if (r.error) throw new Error(r.error.message);
+  for (const r of [rows, items, incidents, checkins, vprof, debts, agrs]) if (r.error) throw new Error(r.error.message);
 
   const signals = new Map<string, RentalSignals>();
   for (const v of vprof.data ?? []) signals.set(v.vehicle_id as string, { status: v.status as string, latestOdometer: null, weeklyKm: null, openAlerts: 0 });
@@ -195,6 +198,26 @@ export async function loadRentalProfitability(access: Ok, range: DateRange): Pro
     maintenanceCost: num(r.maintenance_cost), maintenanceRecords: num(r.maintenance_records),
     impoundDays: num(r.impound_days), workshopDays: num(r.workshop_days),
   }));
+  const today = todayInSast();
+  const agrVehicle = new Map((agrs.data ?? []).map((a) => [a.id as string, a.vehicle_id as string]));
+  const closedDebtByVehicle = new Map<string, number>();
+  for (const d of debts.data ?? []) {
+    const vid = agrVehicle.get(d.agreement_id as string);
+    if (vid) closedDebtByVehicle.set(vid, (closedDebtByVehicle.get(vid) ?? 0) + num(d.amount));
+  }
+  // A missing car is neither in the workshop nor impounded, so its days off the road run from when it was marked missing.
+  const missingDaysByVehicle = new Map<string, number>();
+  for (const v of vprof.data ?? []) {
+    if (v.status !== "missing" || !v.status_changed_at) continue;
+    const since = new Date(new Date(v.status_changed_at as string).getTime() + 2 * 3600_000).toISOString().slice(0, 10);
+    const from = since > range.from ? since : range.from;
+    const to = today < range.to ? today : range.to;
+    missingDaysByVehicle.set(v.vehicle_id as string, Math.max(0, daysBetween(from, to)));
+  }
+  for (const v of vehicles) {
+    v.closedDebt = closedDebtByVehicle.get(v.vehicleId) ?? 0;
+    v.missingDays = missingDaysByVehicle.get(v.vehicleId) ?? 0;
+  }
   const rentalIds = new Set(vehicles.map((v) => v.vehicleId));
   const result = evaluateRentalVehicles({
     vehicles,

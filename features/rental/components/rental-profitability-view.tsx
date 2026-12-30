@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { pct } from "@/features/profitability/lib/format";
-import { AMOUNT_CLS, zar } from "@/features/rental/lib/format";
+import { AMOUNT_CLS, daysLabel, zar } from "@/features/rental/lib/format";
 import { vehicleBadge, vehicleShortReason, type BadgeTone } from "@/lib/rental/logic";
 import type { RentalProfitabilityData } from "@/lib/rental/load";
 import { cn } from "@/lib/utils";
@@ -67,7 +67,8 @@ export function RentalProfitabilityView({ data }: { data: RentalProfitabilityDat
                   ["Latest odometer", r.latestOdometer === null ? "—" : `${r.latestOdometer.toLocaleString("en-ZA")} km`],
                   ["Weekly km", r.weeklyKm === null ? "—" : `${r.weeklyKm.toLocaleString("en-ZA")} km`],
                   ["Open alerts", String(r.openAlerts)],
-                  ["Off the road", `${r.downtimeDays} day(s)`],
+                  ["Off the road", daysLabel(r.downtimeDays)],
+                  ...(r.closedDebt > 0 ? ([["Closed-rental debt (not in arrears)", zar(r.closedDebt)]] as const) : []),
                 ] as const).map(([k, v]) => (
                   <div key={k} className="min-w-0">
                     <dt className="text-xs text-muted-foreground">{k}</dt>

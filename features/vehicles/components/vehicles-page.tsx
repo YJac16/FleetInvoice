@@ -121,7 +121,7 @@ export function VehiclesPage() {
         accessorKey: "registration_number",
         header: "Registration",
         cell: ({ row }) => (
-          <span className="whitespace-nowrap">
+          <span className="break-words sm:whitespace-nowrap">
             {row.original.registration_number}
             <OffRoadBadge active={offRoad.has(row.original.id)} />
           </span>
@@ -131,7 +131,7 @@ export function VehiclesPage() {
         id: "make_model",
         header: "Make / model",
         cell: ({ row }) => (
-          <span className="whitespace-nowrap">{formatVehicleLabel(row.original)}</span>
+          <span className="break-words sm:whitespace-nowrap">{formatVehicleLabel(row.original)}</span>
         ),
       },
       { accessorKey: "model_year", header: "Year" },

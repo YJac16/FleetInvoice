@@ -362,6 +362,10 @@ export type RentalVehicleRaw = {
   maintenanceRecords: number;
   impoundDays: number;
   workshopDays: number;
+  /** Days since the car went missing, within the range. */
+  missingDays?: number;
+  /** Closed-rental debt left by an ended rental on this car (outside active arrears). */
+  closedDebt?: number;
 };
 
 export type RentalSignals = {
@@ -382,6 +386,7 @@ export type RentalVehicleEvaluated = RentalVehicleRaw &
     /** maintenance / collected rent, null when no rent was collected. */
     upkeepPct: number | null;
     downtimeDays: number;
+    closedDebt: number;
     verdict: "worth_running" | "watch" | "not_worth_it";
     reasons: string[];
   };
@@ -418,18 +423,22 @@ export function evaluateRentalVehicles(input: {
     if (upkeepPct !== null && upkeepPct > UPKEEP_WATCH_PCT) reasons.push(`Upkeep is ${upkeepPct.toFixed(0)}% of the rent`);
     if (v.overdueArrears > 0) reasons.push("Rent is overdue");
     if (sig.openAlerts > 0) reasons.push("Open alerts");
-    if (v.impoundDays + v.workshopDays > 0) reasons.push("Days off the road");
+    if ((v.closedDebt ?? 0) > 0) reasons.push("Closed-rental debt outstanding");
+    if (v.impoundDays + v.workshopDays + (v.missingDays ?? 0) > 0) reasons.push("Days off the road");
     const verdict: RentalVehicleEvaluated["verdict"] =
       netCash < 0 ? "not_worth_it" : reasons.length > 0 ? "watch" : "worth_running";
     return {
       ...v,
       ...sig,
+      // A missing car is not being driven: no weekly km.
+      weeklyKm: sig.status === "missing" ? null : sig.weeklyKm,
       ownerFuel: 0,
       vehicleCosts,
       totalCosts,
       netCash,
       upkeepPct,
-      downtimeDays: v.impoundDays + v.workshopDays,
+      downtimeDays: v.impoundDays + v.workshopDays + (v.missingDays ?? 0),
+      closedDebt: v.closedDebt ?? 0,
       verdict,
       reasons,
     };
@@ -461,6 +470,8 @@ export function driverStanding(input: {
   closedDebtWrittenOff: number;
   overCap: boolean;
   overdue: number;
+  /** True when the driver holds an active agreement (a car). */
+  hasActiveAgreement?: boolean;
 }): Badge {
   if (input.endType === "absconding") return { label: "Absconded", tone: "bad" };
   if (input.closedDebtWrittenOff > 0) return { label: "Written off", tone: "bad" };
@@ -470,6 +481,7 @@ export function driverStanding(input: {
   if (input.agreementStatus === "ended" || input.driverStatus === "ended") return { label: "Ended", tone: "muted" };
   if (input.overCap) return { label: "Over cap", tone: "bad" };
   if (input.overdue > 0) return { label: "Overdue", tone: "warn" };
+  if (input.hasActiveAgreement === false) return { label: "No car", tone: "muted" };
   return { label: "Paid up", tone: "ok" };
 }
 

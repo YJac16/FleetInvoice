@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { rentalCall } from "@/app/(dashboard)/rental-fleet/actions";
 import { ActionForm, Amt, Field, OpenFile, Pill, Section, useRentalAct } from "@/features/rental/components/rental-ui";
-import { dateSA, dateTimeSA, inputToIsoDateTime } from "@/features/rental/lib/format";
+import { dateSA, dateTimeSA, daysLabel, inputToIsoDateTime } from "@/features/rental/lib/format";
 import { todayInSast } from "@/lib/profitability/engine";
 import { VEHICLE_STATUSES, VEHICLE_STATUS_LABELS, renewalBand } from "@/lib/rental/logic";
 
@@ -28,7 +28,7 @@ export function VehiclePanel({ vehicle, profile, cover, named, compliance, impou
     return (
       <li className="flex flex-wrap items-center gap-2">
         <span>{label}: {d ? dateSA(d) : "not set"}</span>
-        {!d ? <Pill tone="bad">Missing</Pill> : b?.band === "expired" ? <Pill tone="bad">Expired</Pill> : b ? <Pill tone={b.band === 7 ? "bad" : "warn"}>{b.daysLeft} days</Pill> : <Pill tone="ok">OK</Pill>}
+        {!d ? <Pill tone="bad">Missing</Pill> : b?.band === "expired" ? <Pill tone="bad">Expired</Pill> : b ? <Pill tone={b.band === 7 ? "bad" : "warn"}>{daysLabel(b.daysLeft)}</Pill> : <Pill tone="ok">OK</Pill>}
       </li>
     );
   };
@@ -101,17 +101,49 @@ export function VehiclePanel({ vehicle, profile, cover, named, compliance, impou
         </Section>
         <Section title="Impound">
           {impounds.map((i) => (
-            <p key={i.id} className="break-words text-xs">{dateSA(i.impounded_on)} · {i.place} · fees <Amt v={Number(i.fees)} /> paid by {i.fee_payer} · {i.released_on ? `released ${dateSA(i.released_on)}` : "still impounded"} <OpenFile path={i.release_papers_path} label="release papers" /></p>
+            <div key={i.id} className="space-y-2 rounded-md border border-border p-2">
+              <p className="break-words text-xs">{dateSA(i.impounded_on)} · {i.place} · fees <Amt v={Number(i.fees)} /> paid by {i.fee_payer} · {i.released_on ? `released ${dateSA(i.released_on)}` : <span className="font-medium text-red-700 dark:text-red-300">still impounded</span>} <OpenFile path={i.release_papers_path} label="release papers" /></p>
+              {!i.released_on ? (
+                <div className="space-y-1">
+                  <p className="text-xs font-medium">Mark released</p>
+                  <ActionForm
+                    fn="rental_save_impound"
+                    ok="Released from impound"
+                    fixed={{
+                      p_id: i.id, p_vehicle: vehicle.id, p_driver: i.driver_id ?? null, p_place: i.place, p_impounded_on: i.impounded_on,
+                      p_fee_payer: i.fee_payer, p_rent_effect: i.rent_effect, p_reduced_rent: i.reduced_rent ?? null,
+                    }}
+                    submit="Mark released"
+                    fields={[
+                      { name: "p_released_on", label: "Release date", type: "date", required: true, defaultValue: today },
+                      { name: "p_fees", label: "Total impound fees incl. release (R)", type: "number", defaultValue: Number(i.fees) },
+                      { name: "p_release_papers_path", label: "Release papers", type: "file", folder: "impound" },
+                      { name: "p_notes", label: "Release notes / reference", defaultValue: i.notes ?? "" },
+                    ]}
+                  />
+                </div>
+              ) : null}
+            </div>
           ))}
-          <ActionForm fn="rental_save_impound" fixed={{ p_id: null, p_vehicle: vehicle.id, p_driver: null, p_reduced_rent: null, p_notes: null }} submit="Record impound" fields={[
-            { name: "p_place", label: "Place", required: true },
-            { name: "p_impounded_on", label: "Date", type: "date", required: true, defaultValue: today },
-            { name: "p_fees", label: "Fees (R)", type: "number" },
-            { name: "p_fee_payer", label: "Who pays", type: "select", required: true, defaultValue: "driver", options: [{ value: "driver", label: "Driver" }, { value: "owner", label: "Owner" }] },
-            { name: "p_release_papers_path", label: "Release papers", type: "file", folder: "impound" },
-            { name: "p_released_on", label: "Released on", type: "date" },
-            { name: "p_rent_effect", label: "Rent meanwhile", type: "select", required: true, defaultValue: "continues", options: [{ value: "continues", label: "Continues" }, { value: "reduced", label: "Reduced" }, { value: "stops", label: "Stops" }] },
-          ]} />
+          {(() => {
+            const form = (
+              <ActionForm fn="rental_save_impound" fixed={{ p_id: null, p_vehicle: vehicle.id, p_driver: null, p_reduced_rent: null, p_notes: null }} submit="Record impound" fields={[
+                { name: "p_place", label: "Place", required: true },
+                { name: "p_impounded_on", label: "Date", type: "date", required: true, defaultValue: today },
+                { name: "p_fees", label: "Fees (R)", type: "number" },
+                { name: "p_fee_payer", label: "Who pays", type: "select", required: true, defaultValue: "driver", options: [{ value: "driver", label: "Driver" }, { value: "owner", label: "Owner" }] },
+                { name: "p_release_papers_path", label: "Release papers", type: "file", folder: "impound" },
+                { name: "p_released_on", label: "Released on", type: "date" },
+                { name: "p_rent_effect", label: "Rent meanwhile", type: "select", required: true, defaultValue: "continues", options: [{ value: "continues", label: "Continues" }, { value: "reduced", label: "Reduced" }, { value: "stops", label: "Stops" }] },
+              ]} />
+            );
+            return impounds.some((i) => !i.released_on) ? (
+              <details className="rounded-md border border-border p-2">
+                <summary className="cursor-pointer text-xs text-muted-foreground">Record a new impound</summary>
+                <div className="pt-2">{form}</div>
+              </details>
+            ) : form;
+          })()}
         </Section>
       </div>
     </div>

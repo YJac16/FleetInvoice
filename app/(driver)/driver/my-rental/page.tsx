@@ -59,9 +59,9 @@ export default async function MyRentalPage() {
           {sortStatementDesc(s.statement).map((l, i) => {
             const tag = statementTag(l, todayInSast());
             return (
-            <li key={i} className="flex min-w-0 items-start justify-between gap-3 py-2">
-              <span className="min-w-0 break-words">{tag === "deposit" ? <span className="mr-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">Deposit</span> : null}{tag === "scheduled" ? <span className="mr-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">Scheduled</span> : null}{l.label}{l.reason ? <span className="block text-xs text-muted-foreground">{l.reason}</span> : null}<span className="block text-xs text-muted-foreground">{l.due_date ? `Due ${dateSA(l.due_date)}` : sast(l.at)}</span></span>
-              <span className={`text-right ${AMOUNT_CLS}`}>{z(l.amount)}</span>
+            <li key={i} className="flex min-w-0 items-start justify-between gap-4 py-2.5">
+              <span className="min-w-0 flex-1 leading-snug break-words">{tag === "deposit" ? <span className="mr-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">Deposit</span> : null}{tag === "scheduled" ? <span className="mr-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">Scheduled</span> : null}{l.label}{l.reason ? <span className="block text-xs text-muted-foreground">{l.reason}</span> : null}<span className="block text-xs text-muted-foreground">{l.due_date ? `Due ${dateSA(l.due_date)}` : sast(l.at)}</span></span>
+              <span className={`shrink-0 text-right ${AMOUNT_CLS}`}>{z(l.amount)}</span>
             </li>
             );
           })}

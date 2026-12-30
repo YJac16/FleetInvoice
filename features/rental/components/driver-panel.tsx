@@ -93,15 +93,15 @@ export function DriverPanel(props: {
 
         <Section title="Statement">
           <div className="max-h-96 overflow-auto">
-            <table className="w-full text-xs">
-              <thead className="text-left text-muted-foreground"><tr><th className="py-1 pr-2">Date</th><th className="pr-2">Entry</th><th className="pr-2 text-right">Amount</th></tr></thead>
+            <table className="w-full min-w-[20rem] text-xs">
+              <thead className="text-left text-muted-foreground"><tr><th className="py-1.5 pr-3">Date</th><th className="min-w-[9rem] pr-3">Entry</th><th className="text-right">Amount</th></tr></thead>
               <tbody>
                 {sortStatementDesc(ledger).map((l) => {
                   const tag = statementTag(l, today);
                   return (
                     <tr key={l.id} className="border-t border-border align-top">
-                      <td className="py-1 pr-2 whitespace-nowrap">{dateSA(l.due_date ?? l.created_at)}</td>
-                      <td className="pr-2 break-words">
+                      <td className="py-2 pr-3 whitespace-nowrap">{dateSA(l.due_date ?? l.created_at)}</td>
+                      <td className="min-w-[9rem] pr-3 leading-snug break-words">
                         {tag === "deposit" ? <Pill tone="muted">Deposit</Pill> : null}{tag === "scheduled" ? <Pill tone="warn">Scheduled</Pill> : null}{tag ? " " : ""}
                         {String(l.entry_type).replace(/_/g, " ")}{l.bucket === "closed_debt" ? " (closed debt)" : ""}{l.reason ? ` – ${l.reason}` : ""} <OpenFile path={l.document_path} label="doc" />
                       </td>

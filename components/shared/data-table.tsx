@@ -100,7 +100,7 @@ function MobileCardList<TData>({
                       <dt className="shrink-0 text-muted-foreground capitalize">
                         {label}
                       </dt>
-                      <dd className="min-w-0 text-right">
+                      <dd className="min-w-0 break-words text-right">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
