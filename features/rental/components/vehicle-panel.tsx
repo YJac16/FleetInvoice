@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { rentalCall } from "@/app/(dashboard)/rental-fleet/actions";
-import { ActionForm, Field, OpenFile, Pill, Section, useRentalAct, zar } from "@/features/rental/components/rental-ui";
+import { ActionForm, Field, OpenFile, Pill, Section, useRentalAct } from "@/features/rental/components/rental-ui";
+import { zar } from "@/features/rental/lib/format";
 import { todayInSast } from "@/lib/profitability/engine";
 import { VEHICLE_STATUSES, VEHICLE_STATUS_LABELS, renewalBand } from "@/lib/rental/logic";
 

@@ -56,7 +56,7 @@ export default async function MyRentalPage() {
         <ul className="divide-y divide-border text-sm">
           {s.statement.map((l, i) => (
             <li key={i} className="flex min-w-0 items-start justify-between gap-3 py-2">
-              <span className="min-w-0 break-words">{l.label}{l.reason ? <span className="block text-xs text-muted-foreground">{l.reason}</span> : null}<span className="block text-xs text-muted-foreground">{sast(l.at)}</span></span>
+              <span className="min-w-0 break-words">{l.label}{l.reason ? <span className="block text-xs text-muted-foreground">{l.reason}</span> : null}<span className="block text-xs text-muted-foreground">{l.due_date ? `Due ${l.due_date}` : sast(l.at)}</span></span>
               <span className="text-right tabular-nums">{z(l.amount)}<span className="block text-xs text-muted-foreground">bal {z(l.running_balance)}</span></span>
             </li>
           ))}

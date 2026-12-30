@@ -3,7 +3,9 @@ import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { FleetLabelManager } from "@/features/rental/components/fleet-label-manager";
-import { Pill, Section, zar } from "@/features/rental/components/rental-ui";
+import { DEFAULT_RENTAL_SETTINGS, RentalSettings } from "@/features/rental/components/rental-settings";
+import { Pill, Section } from "@/features/rental/components/rental-ui";
+import { zar } from "@/features/rental/lib/format";
 import { loadRentalOverview } from "@/lib/rental/load";
 import { guardRentalPage } from "@/lib/rental/server";
 import { VEHICLE_STATUS_LABELS, DRIVER_STATUS_LABELS, type RentalDriverStatus, type RentalVehicleStatus } from "@/lib/rental/logic";
@@ -27,6 +29,14 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 export default async function RentalFleetPage() {
   const access = await guardRentalPage();
   const o = await loadRentalOverview(access);
+  const { data: st } = await access.supabase.from("rental_settings").select("*").eq("organisation_id", access.organisationId).maybeSingle();
+  const settings = st
+    ? {
+        checkin_dow: Number(st.checkin_dow), checkin_time: String(st.checkin_time).slice(0, 5), settlement_dow: Number(st.settlement_dow),
+        weekly_km_limit: Number(st.weekly_km_limit), cap_deposit_factor: Number(st.cap_deposit_factor), cap_rent_factor: Number(st.cap_rent_factor),
+        checkin_grace_days: Number(st.checkin_grace_days), missed_pause_after: Number(st.missed_pause_after),
+      }
+    : DEFAULT_RENTAL_SETTINGS;
   const [allVehicles, allDrivers] = await Promise.all([
     access.supabase.from("vehicles").select("id,name,registration_number,fleet_label").eq("organisation_id", access.organisationId).is("deleted_at", null).order("name"),
     access.supabase.from("drivers").select("id,full_name,fleet_label").eq("organisation_id", access.organisationId).is("deleted_at", null).order("full_name"),
@@ -38,6 +48,7 @@ export default async function RentalFleetPage() {
         description={`Weekly owner view · ${o.today}. Only things that need action are listed.`}
         actions={<Link href="/profitability" className="text-sm text-primary underline underline-offset-2">Rental profitability</Link>}
       />
+      <RentalSettings values={settings} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Weekly rent due" value={zar(o.rentDue)} />
         <Stat label="Collected this week" value={zar(o.rentCollected)} sub={o.proofsToConfirm ? `${o.proofsToConfirm} proof(s) to confirm` : undefined} />

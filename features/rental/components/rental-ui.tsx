@@ -7,11 +7,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { zar } from "@/features/rental/lib/format";
 import { cn } from "@/lib/utils";
 import { rentalCall, uploadRentalFile, rentalFileUrl } from "@/app/(dashboard)/rental-fleet/actions";
 
-export const zar = (n: number | null | undefined) =>
-  `R${Number(n ?? 0).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function Pill({ tone = "muted", children }: { tone?: "muted" | "ok" | "warn" | "bad"; children: ReactNode }) {
   const t = {
@@ -71,10 +70,10 @@ export function useRentalAct() {
 export type FormField = {
   name: string;
   label: string;
-  type?: "text" | "number" | "date" | "datetime-local" | "select" | "checkbox" | "textarea" | "file";
+  type?: "text" | "number" | "time" | "date" | "datetime-local" | "select" | "checkbox" | "textarea" | "file";
   options?: { value: string; label: string }[];
   required?: boolean;
-  defaultValue?: string | boolean;
+  defaultValue?: string | number | boolean;
   folder?: string;
 };
 

@@ -6,8 +6,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { shareCheckin } from "@/app/(dashboard)/rental-fleet/actions";
 import { HandoverForm } from "@/features/rental/components/handover-form";
-import { ActionForm, OpenFile, Pill, Section, useRentalAct, zar } from "@/features/rental/components/rental-ui";
+import { ActionForm, OpenFile, Pill, Section, useRentalAct } from "@/features/rental/components/rental-ui";
 import { END_TYPE_LABELS, END_TYPES, FINE_FLAG_LABELS, fineFlag, DRIVER_STATUSES, DRIVER_STATUS_LABELS, ODOMETER_FLAG_LABELS, CHECKIN_ISSUE_LABELS, type CheckinIssue } from "@/lib/rental/logic";
+import { zar } from "@/features/rental/lib/format";
 import { todayInSast } from "@/lib/profitability/engine";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -92,11 +93,11 @@ export function DriverPanel(props: {
         <Section title="Statement">
           <div className="max-h-96 overflow-auto">
             <table className="w-full text-xs">
-              <thead className="text-left text-muted-foreground"><tr><th className="py-1 pr-2">Date</th><th className="pr-2">Entry</th><th className="pr-2 text-right">Amount</th></tr></thead>
+              <thead className="text-left text-muted-foreground"><tr><th className="py-1 pr-2">Date (due or paid)</th><th className="pr-2">Entry</th><th className="pr-2 text-right">Amount</th></tr></thead>
               <tbody>
                 {ledger.map((l) => (
                   <tr key={l.id} className="border-t border-border align-top">
-                    <td className="py-1 pr-2 whitespace-nowrap">{String(l.created_at).slice(0, 10)}</td>
+                    <td className="py-1 pr-2 whitespace-nowrap">{String(l.due_date ?? l.created_at).slice(0, 10)}</td>
                     <td className="pr-2 break-words">{String(l.entry_type).replace(/_/g, " ")}{l.bucket !== "account" ? ` (${l.bucket})` : ""}{l.reason ? ` – ${l.reason}` : ""} <OpenFile path={l.document_path} label="doc" /></td>
                     <td className="text-right tabular-nums">{zar(Number(l.amount))}</td>
                   </tr>
