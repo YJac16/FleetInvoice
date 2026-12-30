@@ -24,6 +24,7 @@ export function SastDateInput({
   onTextChange,
   invalid = false,
   fieldError = null,
+  hideEmptyHint = false,
   className,
 }: {
   id: string;
@@ -34,13 +35,15 @@ export function SastDateInput({
   invalid?: boolean;
   /** Validation message shown under the field (e.g. date order). */
   fieldError?: string | null;
+  /** Skip the "DD/MM/YYYY" hint while empty: the placeholder already says it (narrow drawers). */
+  hideEmptyHint?: boolean;
   className?: string;
 }) {
   const parsed = parseDisplayDateToIso(text);
   const showError = invalid;
   const hint = parsed ? formatIsoDateEnZa(parsed) : null;
   const hintText =
-    fieldError ?? (showError ? "Use DD/MM/YYYY" : hint ? hint : "DD/MM/YYYY");
+    fieldError ?? (showError ? "Use DD/MM/YYYY" : hint ? hint : hideEmptyHint ? "" : "DD/MM/YYYY");
 
   return (
     <div className={cn("space-y-1.5", className)}>

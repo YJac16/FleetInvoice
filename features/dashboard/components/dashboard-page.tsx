@@ -357,6 +357,8 @@ export function DashboardPage({
           description="Overview of your organisation operations."
           actions={needsRange ? periodPicker : undefined}
         />
+        {/* Near the top: visible at a glance. Renders nothing without access. */}
+        {profitabilitySlot}
         <div className="grid gap-3 sm:grid-cols-2">
           {order.map((id) => {
             const n = node(id);
@@ -367,7 +369,6 @@ export function DashboardPage({
             ) : null;
           })}
         </div>
-        {profitabilitySlot}
         {order.length === 0 ? (
           <EmptyState title="No cards shown" description="Choose cards in Settings > My account > Dashboard." />
         ) : null}
@@ -428,6 +429,9 @@ export function DashboardPage({
         actions={showOpsPeriod ? periodPicker : undefined}
       />
 
+      {/* Near the top: visible at a glance. Renders nothing without access. */}
+      {profitabilitySlot}
+
       {/* One KPI strip above the charts: operations for the period + summary cards. */}
       {showOpsPeriod ? (
         <AdminQueryGate
@@ -474,8 +478,6 @@ export function DashboardPage({
       {maintenanceDue && can("maintenance:view") && canModule("maintenance") ? (
         <MaintenanceDueCard data={maintenanceDue} />
       ) : null}
-
-      {profitabilitySlot}
 
       {quickLinks.length ? (
         <>

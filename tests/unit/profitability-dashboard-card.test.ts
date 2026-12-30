@@ -14,6 +14,7 @@ vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NOT_FOUND"); },
 }));
 
+import { todayInSast } from "@/lib/profitability/engine";
 import { getDashboardProfitability } from "@/lib/profitability/server";
 
 const sessionFor = (role: string | null, isPlatformOwner = false) => ({
@@ -94,10 +95,16 @@ describe("dashboard Profitability card access", () => {
       const card = await getDashboardProfitability();
       expect(card).not.toBeNull();
       expect(card!.range.from.endsWith("-01")).toBe(true);
+      expect(card!.range.to).toBe(todayInSast()); // month to date, not the whole month
       expect(card!.summary.revenue).toBe(10000);
       // idle vehicle carries its insurance: a loss, listed first
-      expect(card!.vehicles[0]).toMatchObject({ id: "v2", profit: -1800 });
-      expect(card!.summary.profit).toBe(10000 - 2000 - 1800);
+      expect(card!.vehicles.top.map((v) => v.id)).toEqual(["v1"]);
+      const idle = card!.vehicles.attention[0];
+      expect(idle.id).toBe("v2");
+      // insurance is prorated to today (month to date), so a little under the full R1 800 on most days
+      expect(idle.profit).toBeLessThan(0);
+      expect(idle.profit).toBeGreaterThanOrEqual(-1800);
+      expect(card!.summary.profit).toBeCloseTo(8000 + idle.profit, 2);
     }
   });
 

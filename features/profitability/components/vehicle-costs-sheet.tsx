@@ -225,6 +225,7 @@ export function VehicleCostsSheet({ open, onOpenChange, vehicles, items, inciden
                 </label>
                 <div className={cn("grid gap-2", onceOff ? "grid-cols-1" : "grid-cols-1 min-[420px]:grid-cols-2")}>
                   <SastDateInput
+                    hideEmptyHint
                     id="vc-start"
                     label={onceOff ? "Date of cost" : draft.kind === "finance" ? "First instalment" : "From (optional)"}
                     text={draft.start}
@@ -233,6 +234,7 @@ export function VehicleCostsSheet({ open, onOpenChange, vehicles, items, inciden
                   />
                   {!onceOff ? (
                     <SastDateInput
+                    hideEmptyHint
                       id="vc-end"
                       label={draft.kind === "finance" ? "Last instalment (paid off)" : "Until (optional)"}
                       text={draft.end}

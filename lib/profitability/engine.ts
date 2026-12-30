@@ -638,13 +638,10 @@ export function evaluateVehicles(input: {
   };
 }
 
-/** First and last day of the calendar month containing `today` (ISO date). */
-export function calendarMonthRange(today: string): DateRange {
-  const from = `${today.slice(0, 8)}01`;
-  const next = parseIso(from);
-  if (!next) throw new Error(`Invalid date: ${today}`);
-  next.setUTCMonth(next.getUTCMonth() + 1);
-  return { from, to: addDays(next.toISOString().slice(0, 10), -1) };
+/** The 1st of today's month through today (month to date), as ISO dates. */
+export function monthToDateRange(today: string): DateRange {
+  if (!isIsoDate(today)) throw new Error(`Invalid date: ${today}`);
+  return { from: `${today.slice(0, 8)}01`, to: today };
 }
 
 /** Today's calendar date in South Africa (SAST, UTC+2, no DST). */

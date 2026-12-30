@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 
 import { getSessionContext } from "@/lib/auth/session";
 import {
-  calendarMonthRange,
+  monthToDateRange,
   driverPayByVehicle,
   evaluateProfitability,
   evaluateVehicles,
@@ -17,6 +17,7 @@ import {
   type PayConfig,
   type VehicleEvaluation,
 } from "@/lib/profitability/engine";
+import { pickCardVehicles, type CardPick } from "@/lib/profitability/card";
 import {
   mapCostItem,
   mapIncident,
@@ -200,14 +201,15 @@ export async function loadProfitability(
 }
 
 export type DashboardProfitabilityCard = {
+  /** Month to date: the 1st through today (SAST). The card links to /profitability with this exact range. */
   range: DateRange;
   summary: VehicleEvaluation["summary"];
-  vehicles: { id: string; name: string; registration: string | null; profit: number; revenue: number }[];
+  vehicles: CardPick;
 };
 
 /**
- * Data for the /dashboard Profitability card: the current calendar month (SAST), drawn from
- * the same loadProfitability() as the full page so the numbers always match. Same gate
+ * Data for the /dashboard Profitability card: the current month to date (SAST), drawn from
+ * the same loadProfitability() as the full page (same range, so the totals match). Same gate
  * (Scale + organisation admin / platform owner). Returns null for anyone else and on any
  * error: it must never slow down or break the dashboard.
  */
@@ -217,20 +219,21 @@ export async function getDashboardProfitability(
   try {
     const access = await resolveProfitabilityAccess(resolvedSession);
     if (access.status !== "ok") return null;
-    const range = calendarMonthRange(todayInSast());
+    const range = monthToDateRange(todayInSast());
     const data = await loadProfitability(access, range, false);
     return {
       range,
       summary: data.vehicles.summary,
-      vehicles: [...data.vehicles.rows]
-        .sort((a, b) => a.profit - b.profit)
-        .map((v) => ({
+      vehicles: pickCardVehicles(
+        data.vehicles.rows.map((v) => ({
           id: v.vehicleId,
           name: v.vehicleName,
           registration: v.vehicleRegistration,
           profit: v.profit,
           revenue: v.revenue,
-        })),
+          totalCosts: v.totalCosts,
+        }))
+      ),
     };
   } catch {
     return null;

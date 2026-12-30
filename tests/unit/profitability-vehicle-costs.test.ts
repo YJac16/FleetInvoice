@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   accidentCost,
-  calendarMonthRange,
+  monthToDateRange,
   costItemAmount,
   driverPayByVehicle,
   evaluateProfitability,
@@ -266,10 +266,24 @@ describe("vehicle profit and custom lines", () => {
   });
 });
 
-describe("calendar month range (dashboard card)", () => {
-  it("covers the whole month of today, in December and January", () => {
-    expect(calendarMonthRange("2026-12-29")).toEqual(DEC);
-    expect(calendarMonthRange("2027-01-03")).toEqual(JAN);
-    expect(calendarMonthRange("2027-02-10")).toEqual({ from: "2027-02-01", to: "2027-02-28" });
+describe("month-to-date range (dashboard card)", () => {
+  it("runs from the 1st of the month through today", () => {
+    expect(monthToDateRange("2026-12-29")).toEqual({ from: "2026-12-01", to: "2026-12-29" });
+    expect(monthToDateRange("2027-01-03")).toEqual({ from: "2027-01-01", to: "2027-01-03" });
+    expect(monthToDateRange("2027-01-01")).toEqual({ from: "2027-01-01", to: "2027-01-01" });
+  });
+  it("prorates monthly costs only up to today", () => {
+    const mtd = monthToDateRange("2026-12-15"); // 15 days
+    expect(costItemAmount(item(), mtd)).toBe(Math.round(5_000 * flatPeriodFactor(mtd.from, mtd.to) * 100) / 100);
+    expect(costItemAmount(item(), mtd)).toBeLessThan(5_000);
+    // finance that ends mid-month stops there
+    expect(costItemAmount(item({ endDate: "2026-12-09" }), mtd)).toBe(
+      Math.round(5_000 * flatPeriodFactor("2026-12-01", "2026-12-09") * 100) / 100
+    );
+  });
+  it("a once-off dated after today is not counted yet", () => {
+    const o = item({ kind: "custom", frequency: "once_off", amount: 900, startDate: "2026-12-20", endDate: null });
+    expect(costItemAmount(o, monthToDateRange("2026-12-15"))).toBe(0);
+    expect(costItemAmount(o, monthToDateRange("2026-12-29"))).toBe(900);
   });
 });
