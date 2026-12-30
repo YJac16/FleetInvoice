@@ -144,7 +144,7 @@ export function VehicleCostsSheet({ open, onOpenChange, vehicles, items, inciden
                 tab === t ? "bg-card text-foreground shadow-xs ring-1 ring-foreground/10" : "text-muted-foreground"
               )}
             >
-              {t === "costs" ? "Finance, insurance, custom" : "Accidents"}
+              {t === "costs" ? "Fixed & custom" : "Accidents"}
             </button>
           ))}
         </div>
@@ -169,27 +169,29 @@ export function VehicleCostsSheet({ open, onOpenChange, vehicles, items, inciden
               ) : (
                 <ul className="divide-y rounded-xl border">
                   {mine.map((i) => (
-                    <li key={i.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                    <li key={i.id} className="flex items-start gap-2 px-3 py-2.5 text-sm">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">{i.name}</p>
+                        <p className="truncate pt-1.5 font-medium">{i.name}</p>
                         <p className="text-xs break-words text-muted-foreground">{describeItem(i)}</p>
                       </div>
-                      <Button size="sm" variant="ghost" onClick={() => edit(i)}>Edit</Button>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                      <Button size="sm" variant="ghost" className="h-9 px-2.5" onClick={() => edit(i)}>Edit</Button>
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="text-destructive"
+                        className="h-9 px-2.5 text-destructive"
                         disabled={pending}
                         onClick={() => run(() => deleteCostItemAction(i.id), "Cost removed", () => draft.id === i.id && setDraft(EMPTY))}
                       >
                         Remove
                       </Button>
+                      </div>
                     </li>
                   ))}
                 </ul>
               )}
 
-              <div className="space-y-3 rounded-xl border p-3">
+              <div className="space-y-3.5 rounded-xl border p-3">
                 <p className="text-sm font-medium">{draft.id ? "Edit cost" : "Add a cost"}</p>
                 <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                   Type

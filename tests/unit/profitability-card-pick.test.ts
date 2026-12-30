@@ -23,6 +23,7 @@ describe("dashboard card vehicle mix", () => {
     expect(ids(pick.attention)).toEqual(["g", "f", "e"]);
     expect(pick.hidden).toBe(2); // c and d are in neither group
     expect(pick.active).toBe(8);
+    expect(pick.fleet).toBe(8);
     const all = [...ids(pick.top), ...ids(pick.attention)];
     expect(new Set(all).size).toBe(all.length);
   });
@@ -44,10 +45,11 @@ describe("dashboard card vehicle mix", () => {
   it("skips vehicles with no revenue and no costs", () => {
     const pick = pickCardVehicles([v("idle", 0, { revenue: 0, totalCosts: 0 }), v("a", 200), v("loss", -100, { revenue: 0, totalCosts: 100 })]);
     expect(pick.active).toBe(2);
+    expect(pick.fleet).toBe(3); // the link counts the whole fleet, like /profitability
     expect([...ids(pick.top), ...ids(pick.attention)].sort()).toEqual(["a", "loss"]);
   });
   it("is empty when nothing has happened yet", () => {
-    expect(pickCardVehicles([v("idle", 0, { revenue: 0, totalCosts: 0 })])).toEqual({ top: [], attention: [], hidden: 0, active: 0 });
+    expect(pickCardVehicles([v("idle", 0, { revenue: 0, totalCosts: 0 })])).toEqual({ top: [], attention: [], hidden: 0, active: 0, fleet: 1 });
   });
 });
 
@@ -66,6 +68,21 @@ describe("card link and layout", () => {
     expect(src).toContain("Needs attention");
     expect(src).toMatch(/shrink-0[^"]*whitespace-nowrap/);
     expect(src).toContain("truncate");
+    expect(src).toContain("View all {vehicles.fleet} vehicles");
+    expect(src).not.toContain("Open Profitability");
+  });
+  it("colours profit and top earners emerald, losses red, and anchors the footer", () => {
+    const src = readFileSync("features/dashboard/components/profitability-card.tsx", "utf8");
+    expect(src).toMatch(/GOOD = "text-emerald/);
+    expect(src).toMatch(/v\.profit > 0 && GOOD/);
+    expect(src).toMatch(/summary\.profit > 0 \? GOOD/);
+    expect(src).toContain("sm:divide-x");
+    expect(src).toMatch(/<footer[^>]*border-t/);
+  });
+  it("the Vehicle costs drawer tab label fits on one line", () => {
+    const sheet = readFileSync("features/profitability/components/vehicle-costs-sheet.tsx", "utf8");
+    expect(sheet).toContain('"Fixed & custom"');
+    expect(sheet).not.toContain("Finance, insurance, custom\" :");
   });
   it("sits right under the page header, before the KPI strip, in both dashboard layouts", () => {
     const src = readFileSync("features/dashboard/components/dashboard-page.tsx", "utf8");

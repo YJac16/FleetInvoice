@@ -23,6 +23,8 @@ export type CardPick = {
   hidden: number;
   /** Vehicles with activity. */
   active: number;
+  /** Every active fleet vehicle: the count /profitability lists (idle ones included). */
+  fleet: number;
 };
 
 export function pickCardVehicles(
@@ -47,5 +49,6 @@ export function pickCardVehicles(
     attention: attention.map(strip),
     hidden: active.length - top.length - attention.length,
     active: active.length,
+    fleet: vehicles.length,
   };
 }

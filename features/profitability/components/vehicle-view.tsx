@@ -49,7 +49,7 @@ function VehicleBadge({ v }: { v: EvaluatedVehicle }) {
 }
 
 const ProfitText = ({ v }: { v: EvaluatedVehicle }) => (
-  <span className={cn("font-semibold", v.profit < 0 && "text-red-700 dark:text-red-300")}>
+  <span className={cn("font-semibold tabular-nums", v.profit < 0 && "text-red-700 dark:text-red-300", v.profit > 0 && "text-emerald-700 dark:text-emerald-300")}>
     {zar(v.profit)}
     {v.provisional ? "*" : ""}
   </span>

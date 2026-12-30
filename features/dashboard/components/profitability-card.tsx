@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { ChartCard } from "@/features/dashboard/components/dashboard-visuals";
@@ -15,6 +16,9 @@ export function profitabilityCardHref(range: { from: string; to: string }): stri
 }
 
 /** Name truncates (with the plate on its own line); the amount never shrinks or wraps. */
+const GOOD = "text-emerald-700 dark:text-emerald-300";
+const BAD = "text-red-700 dark:text-red-300";
+
 function VehicleRow({ v }: { v: CardVehicle }) {
   return (
     <li className="flex items-center justify-between gap-3 py-1.5">
@@ -22,18 +26,18 @@ function VehicleRow({ v }: { v: CardVehicle }) {
         <span className="block truncate text-sm" title={v.name}>{v.name}</span>
         {v.registration ? <span className="block truncate text-[11px] text-muted-foreground">{v.registration}</span> : null}
       </span>
-      <span className={cn("shrink-0 text-sm font-medium whitespace-nowrap tabular-nums", v.profit < 0 && "text-red-700 dark:text-red-300")}>
+      <span className={cn("shrink-0 text-sm font-medium whitespace-nowrap tabular-nums", v.profit > 0 && GOOD, v.profit < 0 && BAD)}>
         {zar(v.profit)}
       </span>
     </li>
   );
 }
 
-function Group({ title, list }: { title: string; list: CardVehicle[] }) {
+function Group({ title, list, className }: { title: string; list: CardVehicle[]; className?: string }) {
   if (list.length === 0) return null;
   return (
-    <section aria-label={title}>
-      <h4 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{title}</h4>
+    <section aria-label={title} className={cn("min-w-0", className)}>
+      <h4 className="mb-0.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{title}</h4>
       <ul className="divide-y">
         {list.map((v) => (
           <VehicleRow key={v.id} v={v} />
@@ -58,14 +62,14 @@ export function ProfitabilityCard({ data }: { data: DashboardProfitabilityCard }
       <dl className="grid grid-cols-3 gap-2 text-sm tabular-nums">
         {(
           [
-            ["Revenue", summary.revenue, false],
-            ["Costs", summary.totalCosts, false],
-            [summary.profit < 0 ? "Loss" : "Profit", summary.profit, summary.profit < 0],
+            ["Revenue", summary.revenue, ""],
+            ["Costs", summary.totalCosts, ""],
+            [summary.profit < 0 ? "Loss" : "Profit", summary.profit, summary.profit < 0 ? BAD : summary.profit > 0 ? GOOD : ""],
           ] as const
-        ).map(([label, value, bad]) => (
-          <div key={label} className="min-w-0">
+        ).map(([label, value, tone], i) => (
+          <div key={label} className={cn("min-w-0", i > 0 && "border-l pl-2 sm:pl-4")}>
             <dt className="text-[11px] text-muted-foreground">{label}</dt>
-            <dd className={cn("truncate font-semibold", bad && "text-red-700 dark:text-red-300")}>{zar(value)}</dd>
+            <dd className={cn("truncate text-base font-semibold sm:text-lg", tone)}>{zar(value)}</dd>
           </div>
         ))}
       </dl>
@@ -73,18 +77,21 @@ export function ProfitabilityCard({ data }: { data: DashboardProfitabilityCard }
       {empty ? (
         <p className="text-sm text-muted-foreground">No vehicle revenue or costs yet this month.</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 sm:gap-6">
-          <Group title="Top earners" list={vehicles.top} />
-          <Group title="Needs attention" list={vehicles.attention} />
+        <div className="grid gap-5 sm:grid-cols-2 sm:gap-0 sm:divide-x">
+          <Group title="Top earners" list={vehicles.top} className="sm:pr-6" />
+          <Group title="Needs attention" list={vehicles.attention} className="sm:pl-6" />
         </div>
       )}
-      {summary.provisional ? <p className="text-[11px] text-muted-foreground">Some fuel data is missing: totals are provisional.</p> : null}
-      <Link
-        href={profitabilityCardHref(range)}
-        className="inline-block text-xs font-medium text-[#0050c8] underline-offset-2 hover:underline dark:text-[#7db2ff]"
-      >
-        {vehicles.hidden > 0 ? `View all ${vehicles.active} vehicles` : "Open Profitability"}
-      </Link>
+      <footer className="space-y-2 border-t pt-3">
+        {summary.provisional ? <p className="text-[11px] text-muted-foreground">Some fuel data is missing: totals are provisional.</p> : null}
+        <Link
+          href={profitabilityCardHref(range)}
+          className="inline-flex items-center gap-1 text-xs font-medium text-[#0050c8] underline-offset-2 hover:underline dark:text-[#7db2ff]"
+        >
+          View all {vehicles.fleet} vehicles
+          <ArrowRight className="size-3.5" aria-hidden />
+        </Link>
+      </footer>
     </ChartCard>
   );
 }
