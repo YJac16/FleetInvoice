@@ -98,3 +98,8 @@ export function statementTag(row: { entry_type?: string; label?: string; bucket?
   if (!isPayment && row.due_date && row.due_date > today) return "scheduled";
   return null;
 }
+
+/** Rewrites any ISO dates inside free text ("Valid to 2027-07-18") as SA dates ("18 Jul 2027"). */
+export function datesInText(text: string | null | undefined): string {
+  return (text ?? "").replace(/\b(\d{4}-\d{2}-\d{2})\b/g, (m) => dateSA(m));
+}

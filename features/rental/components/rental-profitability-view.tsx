@@ -81,7 +81,7 @@ export function RentalProfitabilityView({ data }: { data: RentalProfitabilityDat
         ))}
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Rental cars are kept out of Staff &amp; Travel profitability. Rent counts once payments are confirmed. Fuel is paid by the rental driver, so owner fuel is R0.
+        Rental cars are kept out of Staff &amp; Travel profitability. Rent counts once payments are confirmed. Fuel is paid by the rental driver, so owner fuel is R 0,00.
       </p>
     </div>
   );

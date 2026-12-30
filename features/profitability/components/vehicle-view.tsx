@@ -108,14 +108,14 @@ export function VehicleView({ data, includeDrafts }: { data: VehicleEvaluation; 
           ) : (
             <>
               <div className="hidden overflow-x-auto overscroll-x-contain lg:block">
-                <table className="w-full min-w-max text-sm">
+                <table className="w-full min-w-max text-[13px]">
                   <thead className="text-left text-xs text-muted-foreground">
                     <tr className="border-b">
                       <th className="px-3 py-2 font-medium">Vehicle</th>
                       {["Revenue", "Fuel", "Maint.", "Driver pay", "Finance", "Insurance", "Accidents", "Custom", "Profit"].map((h) => (
-                        <th key={h} className="whitespace-nowrap px-1.5 py-2 text-right font-medium">{h}</th>
+                        <th key={h} className="whitespace-nowrap px-1 py-2 text-right font-medium">{h}</th>
                       ))}
-                      <th className="sticky right-0 z-10 min-w-40 whitespace-nowrap bg-card px-3 py-2 font-medium shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.15)]">Rating</th>
+                      <th className="whitespace-nowrap px-3 py-2 font-medium">Rating</th>
                     </tr>
                   </thead>
                   <tbody className="tabular-nums">
@@ -127,16 +127,16 @@ export function VehicleView({ data, includeDrafts }: { data: VehicleEvaluation; 
                             {v.vehicleRegistration ?? "No plate"} · {v.trips} {v.trips === 1 ? "trip" : "trips"}
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums">{zar(v.revenue)}</td>
-                        <td className="whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums"><Money value={v.fuelCost} /></td>
-                        <td className="whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums">{zar(v.maintenanceCost)}</td>
-                        <td className="whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums">{zar(v.driverPay)}</td>
-                        <td className="whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums">{v.hasFinance ? zar(v.financeCost) : "—"}</td>
-                        <td className="whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums">{v.hasInsurance ? zar(v.insuranceCost) : "—"}</td>
-                        <td className="whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums">{zar(v.accidentCost)}</td>
-                        <td className="whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums" title={v.customLines.map((c) => `${c.name} ${zar(c.amount)}`).join(", ")}>{zar(v.customCost)}</td>
-                        <td className="whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums"><ProfitText v={v} /></td>
-                        <td className="sticky right-0 z-10 min-w-40 whitespace-nowrap bg-card px-3 py-2.5 shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.15)]">
+                        <td className="whitespace-nowrap px-1 py-2.5 text-right tabular-nums">{zar(v.revenue)}</td>
+                        <td className="whitespace-nowrap px-1 py-2.5 text-right tabular-nums"><Money value={v.fuelCost} /></td>
+                        <td className="whitespace-nowrap px-1 py-2.5 text-right tabular-nums">{zar(v.maintenanceCost)}</td>
+                        <td className="whitespace-nowrap px-1 py-2.5 text-right tabular-nums">{zar(v.driverPay)}</td>
+                        <td className="whitespace-nowrap px-1 py-2.5 text-right tabular-nums">{v.hasFinance ? zar(v.financeCost) : "—"}</td>
+                        <td className="whitespace-nowrap px-1 py-2.5 text-right tabular-nums">{v.hasInsurance ? zar(v.insuranceCost) : "—"}</td>
+                        <td className="whitespace-nowrap px-1 py-2.5 text-right tabular-nums">{zar(v.accidentCost)}</td>
+                        <td className="whitespace-nowrap px-1 py-2.5 text-right tabular-nums" title={v.customLines.map((c) => `${c.name} ${zar(c.amount)}`).join(", ")}>{zar(v.customCost)}</td>
+                        <td className="whitespace-nowrap px-1 py-2.5 text-right tabular-nums"><ProfitText v={v} /></td>
+                        <td className="whitespace-nowrap px-3 py-2.5">
                           <VehicleBadge v={v} />
                           {v.rating === "rated" || v.rating === "unrated" ? (
                             <div className="mt-0.5 text-[11px] text-muted-foreground">{v.marginPct === null ? "No revenue" : `Margin ${pct(v.marginPct)}`}</div>

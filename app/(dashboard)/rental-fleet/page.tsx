@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { FleetLabelManager } from "@/features/rental/components/fleet-label-manager";
 import { DEFAULT_RENTAL_SETTINGS, RentalSettings } from "@/features/rental/components/rental-settings";
 import { Pill, Section } from "@/features/rental/components/rental-ui";
-import { zar } from "@/features/rental/lib/format";
+import { dateSA, zar } from "@/features/rental/lib/format";
 import { loadRentalOverview } from "@/lib/rental/load";
 import { guardRentalPage } from "@/lib/rental/server";
 import { VEHICLE_STATUS_LABELS, DRIVER_STATUS_LABELS, type RentalDriverStatus, type RentalVehicleStatus } from "@/lib/rental/logic";
@@ -45,7 +45,7 @@ export default async function RentalFleetPage() {
     <div className="min-w-0">
       <PageHeader
         title="Rental fleet"
-        description={`Weekly owner view · ${o.today}. Only things that need action are listed.`}
+        description={`Weekly owner view · ${dateSA(o.today)}. Only things that need action are listed.`}
         actions={<Link href="/profitability" className="text-sm text-primary underline underline-offset-2">Rental profitability</Link>}
       />
       <RentalSettings values={settings} />

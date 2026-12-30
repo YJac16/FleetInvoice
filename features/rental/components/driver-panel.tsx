@@ -8,7 +8,7 @@ import { shareCheckin } from "@/app/(dashboard)/rental-fleet/actions";
 import { HandoverForm } from "@/features/rental/components/handover-form";
 import { ActionForm, Amt, OpenFile, Pill, Section, useRentalAct } from "@/features/rental/components/rental-ui";
 import { canChargeFine, fineDeadlineText, END_TYPE_LABELS, END_TYPES, FINE_FLAG_LABELS, fineFlag, DRIVER_STATUSES, DRIVER_STATUS_LABELS, ODOMETER_FLAG_LABELS, CHECKIN_ISSUE_LABELS, type CheckinIssue } from "@/lib/rental/logic";
-import { AMOUNT_CLS, dateSA, dateTimeSA, sortStatementDesc, statementTag, zar } from "@/features/rental/lib/format";
+import { AMOUNT_CLS, datesInText, dateSA, dateTimeSA, sortStatementDesc, statementTag, zar } from "@/features/rental/lib/format";
 import { todayInSast } from "@/lib/profitability/engine";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -182,7 +182,7 @@ export function DriverPanel(props: {
                 {gateSorted.map((g) => (
                   <li key={g.item_key} className="flex min-w-0 items-start gap-2">
                     <Pill tone={g.ok ? "ok" : "bad"}>{g.ok ? "OK" : "Missing"}</Pill>
-                    <span className="break-words">{g.label}{g.detail ? <span className="text-xs text-muted-foreground"> – {g.detail}</span> : null}</span>
+                    <span className="break-words">{g.label}{g.detail ? <span className="text-xs text-muted-foreground"> – {datesInText(g.detail)}</span> : null}</span>
                   </li>
                 ))}
               </ul>

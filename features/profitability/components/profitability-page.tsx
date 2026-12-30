@@ -7,6 +7,7 @@ import { useMemo, useState, useTransition } from "react";
 import { MarginChart } from "@/features/profitability/components/margin-chart";
 import { RatingBadge } from "@/features/profitability/components/band-badge";
 import { VehicleCostsSheet } from "@/features/profitability/components/vehicle-costs-sheet";
+import { dateSA } from "@/features/rental/lib/format";
 import { RentalProfitabilityView } from "@/features/rental/components/rental-profitability-view";
 import { VehicleView } from "@/features/profitability/components/vehicle-view";
 import { PaySettingsSheet } from "@/features/profitability/components/pay-settings-sheet";
@@ -202,7 +203,7 @@ export function ProfitabilityPage({ data, preset, rental = null }: { data: Profi
 
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <p className="min-w-0 text-muted-foreground">
-              {range.from} to {range.to} · {days} {days === 1 ? "day" : "days"} ·{" "}
+              {dateSA(range.from)} to {dateSA(range.to)} · {days} {days === 1 ? "day" : "days"} ·{" "}
               {rated ? "ratings shown" : "raw numbers only (ratings need 28+ days)"}
             </p>
             <label className="flex items-center gap-2 text-sm">
