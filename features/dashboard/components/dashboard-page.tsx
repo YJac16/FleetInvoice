@@ -1,9 +1,11 @@
 "use client";
 
+import { FleetFilter } from "@/features/rental/components/fleet-filter";
+import type { FleetFilter as FleetFilterValue } from "@/lib/rental/logic";
 import { NO_DRIVER_LABEL } from "@/lib/no-assignee-labels";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Bus, Car, CircleUser, Radar } from "lucide-react";
 
@@ -90,11 +92,14 @@ export function DashboardPage({
       publishMaintenanceOverdue(queryClient, organisationId, maintenanceDue.overdue);
   }, [queryClient, organisationId, maintenanceDue]);
 
+  const [fleet, setFleet] = useState<FleetFilterValue>("all");
   const countsQuery = useQuery({
     queryKey: organisationId
-      ? queryKeys.dashboard(organisationId)
+      ? fleet === "all"
+        ? queryKeys.dashboard(organisationId)
+        : [...queryKeys.dashboard(organisationId), fleet]
       : ["dashboard", "none"],
-    queryFn: () => getDashboardCounts(organisationId!),
+    queryFn: () => getDashboardCounts(organisationId!, fleet),
     enabled: Boolean(organisationId) && can("dashboard:view"),
     meta: primaryRouteQueryMeta,
   });
@@ -333,7 +338,10 @@ export function DashboardPage({
         case "org_counts":
           return counts ? (
             <div>
-              <h2 className="mb-3 font-sans font-semibold text-lg">Organisation</h2>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-sans font-semibold text-lg">Organisation</h2>
+                <FleetFilter value={fleet} onChange={setFleet} />
+              </div>
               {orgGrid()}
             </div>
           ) : showCountsSkeleton ? (
@@ -506,7 +514,10 @@ export function DashboardPage({
       >
         <RangeQueryBody query={countsQuery}>
         <div>
-          <h2 className="mb-3 font-sans font-semibold text-lg">Organisation</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-sans font-semibold text-lg">Organisation</h2>
+                <FleetFilter value={fleet} onChange={setFleet} />
+              </div>
           {orgGrid()}
         </div>
         </RangeQueryBody>

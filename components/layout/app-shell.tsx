@@ -20,7 +20,7 @@ type AppShellProps = {
   activeOrganisationId: string | null;
   isPlatformOwner: boolean;
   /** Gated sidebar links (Profitability), decided on the server. */
-  extraNav?: { profitability: boolean };
+  extraNav?: { profitability: boolean; rentalFleet: boolean };
 };
 
 export function AppShell({

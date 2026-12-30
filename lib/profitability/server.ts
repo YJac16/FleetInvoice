@@ -149,6 +149,7 @@ export async function loadProfitability(
       .select("id, full_name")
       .eq("organisation_id", organisationId)
       .eq("status", "active")
+      .eq("fleet_label", "staff_travel")
       .is("deleted_at", null)
       .order("full_name"),
     supabase.rpc("profitability_vehicle_rows", { ...rpcArgs, p_include_drafts: includeDrafts }),

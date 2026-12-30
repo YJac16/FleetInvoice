@@ -4,10 +4,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Car, Upload } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { useOrg } from "@/components/layout/org-context";
 import { EntityCrudPage } from "@/components/shared/entity-crud-page";
+import { FleetBadge, FleetFilter } from "@/features/rental/components/fleet-filter";
+import { matchesFleet, type FleetFilter as FleetFilterValue } from "@/lib/rental/logic";
 import { OwnerBadge } from "@/components/shared/owner-badge";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -71,6 +73,8 @@ export function VehiclesPage() {
   const canManage = can("vehicles:manage");
   const queryClient = useQueryClient();
   const [importOpen, setImportOpen] = useState(false);
+  const [fleet, setFleet] = useState<FleetFilterValue>("all");
+  const rowFilter = useCallback((row: Vehicle) => matchesFleet(row.fleet_label, fleet), [fleet]);
   const [docsVehicle, setDocsVehicle] = useState<Vehicle | null>(null);
 
   const assignmentsQuery = useQuery({
@@ -155,6 +159,11 @@ export function VehiclesPage() {
         cell: ({ row }) => <OwnerBadge owner={row.original.owner_tag} />,
       },
       {
+        id: "fleet",
+        header: "Fleet",
+        cell: ({ row }) => <FleetBadge label={row.original.fleet_label} />,
+      },
+      {
         accessorKey: "status",
         header: "Status",
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
@@ -166,6 +175,8 @@ export function VehiclesPage() {
   return (
     <>
       <EntityCrudPage<Vehicle>
+        rowFilter={rowFilter}
+        toolbarExtra={<FleetFilter value={fleet} onChange={setFleet} />}
         title="Vehicles"
         description="Manage fleet vehicles for the active organisation."
         organisationId={organisationId}

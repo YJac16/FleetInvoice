@@ -27,6 +27,7 @@ export async function updateSession(request: NextRequest) {
       pathname.startsWith("/forgot-password") ||
       pathname.startsWith("/auth") ||
       pathname.startsWith("/invite") ||
+      pathname.startsWith("/check-in") ||
       pathname.startsWith("/compliance-specimen") ||
       pathname.startsWith("/api/webhooks/") ||
       isPublicBearerApiPath(pathname);
@@ -89,6 +90,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/invite") ||
+    pathname.startsWith("/check-in") ||
     pathname.startsWith("/compliance-specimen");
   const isPublicApiRoute = isPublicBearerApiPath(pathname);
   // Developer Hub: /platform/login is public; every other /platform path needs a session and

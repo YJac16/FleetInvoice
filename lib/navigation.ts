@@ -3,6 +3,7 @@ import {
   Bus,
   Calendar,
   Car,
+  CarFront,
   CircleUser,
   CreditCard,
   FileText,
@@ -155,6 +156,8 @@ export const PROFITABILITY_NAV_ITEM: NavItem = item(
   "finance",
   "core"
 );
+/** Admin-only, server-gated like Profitability (lib/extra-nav.ts). */
+export const RENTAL_NAV_ITEM: NavItem = item("Rental fleet", "/rental-fleet", CarFront, "dashboard:view", "finance", "core");
 export const SECONDARY_NAV: NavItem[] = [
   item("Settings", "/settings", Settings, "settings:view", "system"),
 ];

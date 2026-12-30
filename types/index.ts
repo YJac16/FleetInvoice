@@ -134,6 +134,8 @@ export type PickupPoint = {
 
 export type Driver = {
   id: string;
+  /** staff_travel (default) or rental_fleet. */
+  fleet_label?: "staff_travel" | "rental_fleet";
   organisation_id: string;
   profile_id: string | null;
   full_name: string;
@@ -274,6 +276,8 @@ export type AttendanceEvent = {
 
 export type Vehicle = {
   id: string;
+  /** staff_travel (default) or rental_fleet. */
+  fleet_label?: "staff_travel" | "rental_fleet";
   organisation_id: string;
   company_id: string | null;
   name: string;

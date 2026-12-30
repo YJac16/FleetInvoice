@@ -1,0 +1,39 @@
+DEMO ONLY - GoOps Rental Fleet Phase 1 seed (supabase/seeds/demo_rental_fleet.sql)
+=================================================================================
+Local Postgres only. Fake data, org slug cape-shuttle-ops, marker DEMO-RENTAL-SEED.
+Re-run safely: the seed deletes its own marked rows first. Rollback SQL is in the seed header.
+
+Testable check-in link
+----------------------
+Plain token (DEMO ONLY, never use a pattern like this in production; real tokens are
+32 random bytes and only their sha256 is stored):
+
+    DEMO-ONLY-rental-checkin-token-0000000001XY
+
+Open:  http://localhost:3000/check-in/DEMO-ONLY-rental-checkin-token-0000000001XY
+The database stores only its sha256:
+    df78b1b8d53d037383332e4ded0807ddc042bf18a3402f31d82c6160eeb39c91
+The link belongs to demo driver Thabo (car RFDEMO 001 GP) for the current week. Submitting it
+locks it. Re-run the seed to get a fresh, unlocked link. The route needs SUPABASE_SERVICE_ROLE_KEY
+(photo uploads and the service-role-only RPCs run server-side).
+
+Scenarios
+---------
+RFDEMO 001 GP / Thabo   Handover gate passes; paid up; live check-in link.
+                        Relief driver Mandla FAILS the gate: insurance does not name him.
+RFDEMO 002 GP / Lindiwe Partial payment: R2,600 paid against R2,500 rent + R300 overdue fine instalment
+                        + R200 deposit top-up -> R2,500 rent + R100 fine; R200 fine and R200 top-up remain.
+                        Weekly deposit plan, a brakes alert, permit expiring in 6 days.
+RFDEMO 003 GP / Sipho   Over the arrears cap (21+ days bucket), 2 missed check-ins (pause/recall prompt),
+                        3 fines: deadline in 5 days, in 1 day, 3 days overdue; one transferred.
+RFDEMO 004 GP / Nomsa   Vehicle impounded, driver deactivated on Bolt, flagged odometer jump.
+RFDEMO 005 GP / Bongani Absconded, car missing / awaiting recovery (key + tracker shown), settled,
+                        closed-rental debt R5,400.
+
+Notes
+-----
+* Photo and document paths in the seed are placeholders; no files exist in the rental-files bucket.
+* Dates are relative to the day the seed is run (SAST).
+* "My rental" in the driver portal: link a login to a demo driver, e.g.
+    update drivers set profile_id = '<profile uuid>' where email = 'demo-rental-1@example.com';
+  That user must hold the driver role in the org.

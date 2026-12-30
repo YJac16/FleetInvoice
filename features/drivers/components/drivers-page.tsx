@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { CircleUser, Upload } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 
 import { useOrg } from "@/components/layout/org-context";
@@ -14,6 +14,8 @@ import { useComplianceScanAssist } from "@/hooks/use-compliance-scan-assist";
 import { DriverInvoiceIssuerDialog } from "@/features/drivers/components/driver-invoice-issuer-dialog";
 import { DriverVehicleAssignDialog } from "@/features/drivers/components/driver-vehicle-assign-dialog";
 import { EntityCrudPage } from "@/components/shared/entity-crud-page";
+import { FleetBadge, FleetFilter } from "@/features/rental/components/fleet-filter";
+import { matchesFleet, type FleetFilter as FleetFilterValue } from "@/lib/rental/logic";
 import { OwnerBadge } from "@/components/shared/owner-badge";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -95,6 +97,8 @@ export function DriversPage() {
     (isPlatformOwner || activeRole === "organisation_admin");
   const queryClient = useQueryClient();
   const [importOpen, setImportOpen] = useState(false);
+  const [fleet, setFleet] = useState<FleetFilterValue>("all");
+  const rowFilter = useCallback((row: Driver) => matchesFleet(row.fleet_label, fleet), [fleet]);
   const [assignDriver, setAssignDriver] = useState<Driver | null>(null);
   const [issuerDriver, setIssuerDriver] = useState<Driver | null>(null);
 
@@ -182,6 +186,11 @@ export function DriversPage() {
         },
       },
       {
+        id: "fleet",
+        header: "Fleet",
+        cell: ({ row }) => <FleetBadge label={row.original.fleet_label} />,
+      },
+      {
         accessorKey: "status",
         header: "Status",
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
@@ -193,6 +202,8 @@ export function DriversPage() {
   return (
     <>
       <EntityCrudPage<Driver>
+        rowFilter={rowFilter}
+        toolbarExtra={<FleetFilter value={fleet} onChange={setFleet} />}
         title="Drivers"
         description="Manage drivers for the active organisation."
         organisationId={organisationId}

@@ -244,6 +244,25 @@ END
 $$;
 SQL
 
+# 00127 rental fleet: internal helpers are nobody's, the public check-in RPCs are service_role only.
+# (The broad grants above re-open every function to authenticated; re-close them for the local harness.)
+sudo -u postgres psql -d workops_audit -v ON_ERROR_STOP=1 <<'SQL'
+DO $$
+DECLARE f record;
+BEGIN
+  FOR f IN
+    SELECT p.oid::regprocedure AS sig, p.proname
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND (p.proname LIKE 'rental\_i\_%' OR p.proname LIKE 'rental\_public\_%')
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', f.sig);
+    IF f.proname LIKE 'rental\_public\_%' THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', f.sig);
+    END IF;
+  END LOOP;
+END $$;
+SQL
+
 echo "Restoring column-level SELECT ACLs after bootstrap broad grants..."
 sudo -u postgres psql -d workops_audit -v ON_ERROR_STOP=1 \
   -f "$ROOT/scripts/local-db/column-acl-restore.sql"

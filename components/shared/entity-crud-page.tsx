@@ -51,6 +51,10 @@ type EntityCrudPageProps<T extends { id: string }> = {
   headerActions?: ReactNode;
   rowActions?: (row: T) => ReactNode;
   wrapCells?: boolean;
+  /** Optional extra row filter (e.g. fleet filter). Default: no filtering, behaviour unchanged. */
+  rowFilter?: (row: T) => boolean;
+  /** Optional controls shown beside the search box. */
+  toolbarExtra?: ReactNode;
 };
 
 export function EntityCrudPage<T extends { id: string }>({
@@ -72,6 +76,8 @@ export function EntityCrudPage<T extends { id: string }>({
   createLabel = "Add",
   headerActions,
   rowActions,
+  rowFilter,
+  toolbarExtra,
 }: EntityCrudPageProps<T>) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -137,12 +143,12 @@ export function EntityCrudPage<T extends { id: string }>({
   });
 
   const rows = useMemo(() => {
-    const data = query.data ?? [];
+    const data = rowFilter ? (query.data ?? []).filter(rowFilter) : (query.data ?? []);
     if (!debouncedSearch.trim()) return data;
     return data.filter((row) =>
       searchFilter(row, debouncedSearch.trim().toLowerCase())
     );
-  }, [query.data, debouncedSearch, searchFilter]);
+  }, [query.data, debouncedSearch, searchFilter, rowFilter]);
 
   const actionColumns = useMemo<ColumnDef<T, unknown>[]>(() => {
     if (!canManage) return columns;
@@ -227,6 +233,7 @@ export function EntityCrudPage<T extends { id: string }>({
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <SearchBar value={search} onChange={setSearch} />
+        {toolbarExtra}
         <div className="inline-flex rounded-xl border bg-card p-1">
           <button
             type="button"
@@ -266,7 +273,7 @@ export function EntityCrudPage<T extends { id: string }>({
           void query.refetch();
         }}
       >
-        {rows.length === 0 && !debouncedSearch ? (
+        {rows.length === 0 && !debouncedSearch && !(rowFilter && (query.data?.length ?? 0) > 0) ? (
           <EmptyState
             icon={EmptyIcon}
             title={

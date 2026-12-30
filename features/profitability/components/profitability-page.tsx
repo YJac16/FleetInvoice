@@ -7,6 +7,7 @@ import { useMemo, useState, useTransition } from "react";
 import { MarginChart } from "@/features/profitability/components/margin-chart";
 import { RatingBadge } from "@/features/profitability/components/band-badge";
 import { VehicleCostsSheet } from "@/features/profitability/components/vehicle-costs-sheet";
+import { RentalProfitabilityView } from "@/features/rental/components/rental-profitability-view";
 import { VehicleView } from "@/features/profitability/components/vehicle-view";
 import { PaySettingsSheet } from "@/features/profitability/components/pay-settings-sheet";
 import { pct, zar } from "@/features/profitability/lib/format";
@@ -24,6 +25,7 @@ import {
   type RangePreset,
 } from "@/lib/profitability/engine";
 import type { ProfitabilityData } from "@/lib/profitability/server";
+import type { RentalProfitabilityData } from "@/lib/rental/load";
 import { cn } from "@/lib/utils";
 
 const PRESET_LABELS: Record<RangePreset, string> = {
@@ -88,7 +90,7 @@ function Kpi({ title, value, note }: { title: string; value: string; note?: stri
   );
 }
 
-export function ProfitabilityPage({ data, preset }: { data: ProfitabilityData; preset: RangePreset }) {
+export function ProfitabilityPage({ data, preset, rental = null }: { data: ProfitabilityData; preset: RangePreset; rental?: RentalProfitabilityData | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const [navPending, startNav] = useTransition();
@@ -103,7 +105,7 @@ export function ProfitabilityPage({ data, preset }: { data: ProfitabilityData; p
   const [desc, setDesc] = useState(true);
   const [paySheet, setPaySheet] = useState(false);
   const [costSheet, setCostSheet] = useState(false);
-  const [tab, setTab] = useState<"vehicle" | "combo">("vehicle");
+  const [tab, setTab] = useState<"vehicle" | "combo" | "rental">("vehicle");
 
   const customIso = { from: parseDisplayDateToIso(custom.from), to: parseDisplayDateToIso(custom.to) };
   const customInvalid = !customIso.from || !customIso.to || customIso.from > customIso.to;
@@ -211,8 +213,8 @@ export function ProfitabilityPage({ data, preset }: { data: ProfitabilityData; p
         </CardContent>
       </Card>
 
-      <div role="group" aria-label="View" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:inline-grid sm:w-fit">
-        {([["vehicle", "By vehicle"], ["combo", "Driver–Vehicle"]] as const).map(([k, label]) => (
+      <div role="group" aria-label="View" className={cn("grid gap-1 rounded-xl bg-muted p-1 sm:inline-grid sm:w-fit", rental ? "grid-cols-3" : "grid-cols-2")}>
+        {([["vehicle", "By vehicle"], ["combo", "Driver–Vehicle"], ...(rental ? [["rental", "Rental fleet"]] : [])] as [typeof tab, string][]).map(([k, label]) => (
           <button
             key={k}
             type="button"
@@ -228,7 +230,11 @@ export function ProfitabilityPage({ data, preset }: { data: ProfitabilityData; p
         ))}
       </div>
 
-      {tab === "vehicle" ? (
+      {tab === "rental" && rental ? (
+        <div className={cn("transition-opacity", navPending && "opacity-60")} aria-busy={navPending}>
+          <RentalProfitabilityView data={rental} />
+        </div>
+      ) : tab === "vehicle" ? (
         <div className={cn("transition-opacity", navPending && "opacity-60")} aria-busy={navPending}>
           <VehicleView data={data.vehicles} includeDrafts={includeDrafts} />
         </div>
@@ -444,7 +450,7 @@ export function ProfitabilityPage({ data, preset }: { data: ProfitabilityData; p
       <VehicleCostsSheet
         open={costSheet}
         onOpenChange={setCostSheet}
-        vehicles={data.vehicles.rows.map((v) => ({ id: v.vehicleId, name: v.vehicleName, registration: v.vehicleRegistration }))}
+        vehicles={[...data.vehicles.rows.map((v) => ({ id: v.vehicleId, name: v.vehicleName, registration: v.vehicleRegistration })), ...(rental?.rows.map((v) => ({ id: v.vehicleId, name: v.vehicleName, registration: v.registration })) ?? [])]}
         items={data.costItems}
         incidents={data.incidents}
       />

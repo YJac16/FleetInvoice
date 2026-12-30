@@ -30,7 +30,7 @@ type OrgContextValue = {
   isPlatformOwner: boolean;
   entitledModules: AppModule[];
   /** Server-decided visibility of the Profitability sidebar link. */
-  extraNav: { profitability: boolean };
+  extraNav: { profitability: boolean; rentalFleet: boolean };
   setActiveOrganisationId: (organisationId: string) => void;
   can: (permission: Permission) => boolean;
   canModule: (module: AppModule) => boolean;
@@ -44,7 +44,7 @@ type OrgProviderProps = {
   memberships: MembershipWithOrg[];
   initialOrganisationId: string | null;
   isPlatformOwner: boolean;
-  extraNav?: { profitability: boolean };
+  extraNav?: { profitability: boolean; rentalFleet: boolean };
 };
 
 function writeOrgCookie(organisationId: string) {
@@ -57,7 +57,7 @@ export function OrgProvider({
   memberships,
   initialOrganisationId,
   isPlatformOwner,
-  extraNav = { profitability: false },
+  extraNav = { profitability: false, rentalFleet: false },
 }: OrgProviderProps) {
   const [activeOrganisationId, setActiveOrganisationIdState] = useState<
     string | null

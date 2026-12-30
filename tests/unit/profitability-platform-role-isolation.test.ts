@@ -231,18 +231,23 @@ describe("sidebar visibility", () => {
     expect(MAIN_NAV.some((i) => i.href === "/profitability" || i.href === "/platform")).toBe(false);
   });
   it.each([["manager"], ["driver"], ["dispatcher"]])("%s sees neither link (no DB call)", async (role) => {
-    expect(await resolveExtraNav(sessionFor(role) as never)).toEqual({ profitability: false });
+    expect(await resolveExtraNav(sessionFor(role) as never)).toEqual({ profitability: false, rentalFleet: false });
     expect(rpc).not.toHaveBeenCalled();
   });
   it("org admin: Profitability only when Scale; never Platform", async () => {
     rpc.mockResolvedValue({ data: true, error: null });
-    expect(await resolveExtraNav(sessionFor("organisation_admin") as never)).toEqual({ profitability: true });
+    expect(await resolveExtraNav(sessionFor("organisation_admin") as never)).toEqual({ profitability: true, rentalFleet: true });
     rpc.mockResolvedValue({ data: false, error: null });
-    expect(await resolveExtraNav(sessionFor("organisation_admin") as never)).toEqual({ profitability: false });
+    expect(await resolveExtraNav(sessionFor("organisation_admin") as never)).toEqual({ profitability: false, rentalFleet: false });
+  });
+  it("Rental fleet link follows rental_access separately from Profitability", async () => {
+    rpc.mockImplementation(async (fn: string) => ({ data: fn === "rental_access", error: null }));
+    expect(await resolveExtraNav(sessionFor("organisation_admin") as never)).toEqual({ profitability: false, rentalFleet: true });
+    rpc.mockReset();
   });
   it("platform owner gets no Developer Hub link in the client app; Profitability only on a Scale org", async () => {
     rpc.mockResolvedValue({ data: false, error: null });
-    expect(await resolveExtraNav(sessionFor(null, true) as never)).toEqual({ profitability: false });
+    expect(await resolveExtraNav(sessionFor(null, true) as never)).toEqual({ profitability: false, rentalFleet: false });
   });
 });
 

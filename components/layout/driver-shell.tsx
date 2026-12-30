@@ -11,6 +11,7 @@ import {
   ListChecks,
   PenLine,
   TriangleAlert,
+  CarFront,
 } from "lucide-react";
 
 import { GoOpsLogo } from "@/components/brand/goops-logo";
@@ -39,6 +40,8 @@ const DRIVER_TABS = [
   { href: "/driver/fuel", label: "Fuel", icon: Fuel },
   { href: "/driver/profile", label: "Profile", icon: CircleUser },
 ] as const;
+
+const RENTAL_TAB = { href: "/driver/my-rental", label: "Rental", icon: CarFront } as const;
 
 function PresenceDot() {
   const { state } = useDriverPresence();
@@ -101,8 +104,10 @@ function DriverHeader({ profile }: { profile: Profile }) {
  * amounts anywhere in here. The Mine unread badge is intentionally absent:
  * the shell loads no unread count for submissions.
  */
-function DriverBottomNav() {
+function DriverBottomNav({ rentalDriver = false }: { rentalDriver?: boolean }) {
   const pathname = usePathname();
+  // Rental drivers pay their own petrol, so "My rental" takes the Fuel slot. Staff drivers keep the six tabs.
+  const tabs = rentalDriver ? DRIVER_TABS.map((t) => (t.href === "/driver/fuel" ? RENTAL_TAB : t)) : DRIVER_TABS;
 
   return (
     <nav
@@ -111,7 +116,7 @@ function DriverBottomNav() {
       aria-label="Driver"
       className="fixed inset-x-2.5 bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-30 mx-auto grid h-[66px] max-w-lg grid-cols-6 gap-0.5 rounded-[22px] bg-[#0b1f3b] p-1.5 font-sans shadow-[0_12px_28px_-8px_rgba(11,31,59,.55)]"
     >
-      {DRIVER_TABS.map((tab) => {
+      {tabs.map((tab) => {
         const Icon = tab.icon;
         const active =
           "exact" in tab && tab.exact
@@ -146,6 +151,8 @@ type DriverShellProps = {
   memberships: MembershipWithOrg[];
   activeOrganisationId: string | null;
   isPlatformOwner: boolean;
+  /** Signed-in rental-fleet driver: shows "My rental". Staff drivers are unchanged. */
+  rentalDriver?: boolean;
 };
 
 /** Full-screen form routes hide the floating dock so it never covers a field or the Submit bar. */
@@ -159,6 +166,7 @@ export function DriverShell({
   memberships,
   activeOrganisationId,
   isPlatformOwner,
+  rentalDriver = false,
 }: DriverShellProps) {
   const pathname = usePathname();
   const dockHidden = driverDockHidden(pathname);
@@ -179,7 +187,7 @@ export function DriverShell({
               <PageFadeIn key={pathname}>{children}</PageFadeIn>
             </NavigationPendingRegion>
           </main>
-          {dockHidden ? null : <DriverBottomNav />}
+          {dockHidden ? null : <DriverBottomNav rentalDriver={rentalDriver} />}
         </DriverPresenceProvider>
       </div>
     </OrgProvider>

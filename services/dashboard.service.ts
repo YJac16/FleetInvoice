@@ -15,20 +15,24 @@ import type { DashboardCounts, DashboardOpsSummary } from "@/types";
 async function countRows(
   table: string,
   organisationId: string,
-  column = "id"
+  column = "id",
+  fleet: "all" | "staff_travel" | "rental_fleet" = "all"
 ): Promise<number> {
   const supabase = createClient();
-  const { count, error } = await supabase
+  let q = supabase
     .from(table)
     .select(column, { count: "exact", head: true })
     .eq("organisation_id", organisationId)
     .is("deleted_at", null);
+  if (fleet !== "all") q = q.eq("fleet_label", fleet);
+  const { count, error } = await q;
   if (error) throw error;
   return count ?? 0;
 }
 
 export async function getDashboardCounts(
-  organisationId: string
+  organisationId: string,
+  fleet: "all" | "staff_travel" | "rental_fleet" = "all"
 ): Promise<DashboardCounts> {
   const [
     drivers,
@@ -39,9 +43,9 @@ export async function getDashboardCounts(
     pickup_points,
     users,
   ] = await Promise.all([
-    countRows("drivers", organisationId),
+    countRows("drivers", organisationId, "id", fleet),
     countPassengers(organisationId),
-    countRows("vehicles", organisationId),
+    countRows("vehicles", organisationId, "id", fleet),
     countRows("companies", organisationId),
     countRows("sites", organisationId),
     countRows("pickup_points", organisationId),
