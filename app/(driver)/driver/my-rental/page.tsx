@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 
+import { AMOUNT_CLS, dateSA, dateTimeSA, sortStatementDesc, statementTag, zar } from "@/features/rental/lib/format";
+import { todayInSast } from "@/lib/profitability/engine";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -11,8 +13,8 @@ type Summary = {
   statement: { at: string; label: string; amount: number; due_date: string | null; reason: string | null; running_balance: number }[];
 };
 
-const z = (n: number) => `R${Number(n).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const sast = (iso: string) => new Date(iso).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", dateStyle: "medium", timeStyle: "short" });
+const z = zar;
+const sast = dateTimeSA;
 
 /** The signed-in rental driver's own account only: balance, arrears, reminders. No profit, costs or margins. */
 export default async function MyRentalPage() {
@@ -30,15 +32,15 @@ export default async function MyRentalPage() {
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <p className="text-xs text-muted-foreground">You owe</p>
-        <p className="text-3xl font-semibold tabular-nums">{z(v.balance)}</p>
+        <p className="text-3xl font-semibold whitespace-nowrap tabular-nums">{z(v.balance)}</p>
         {v.overdue_total > 0 ? <p className="mt-1 text-sm text-red-700 dark:text-red-300">Overdue: {z(v.overdue_total)}</p> : <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-300">Nothing overdue</p>}
         <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-          <div><dt className="text-xs text-muted-foreground">Weekly rent</dt><dd className="font-medium tabular-nums">{z(v.weekly_rent)}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">Rent owed</dt><dd className="font-medium tabular-nums">{z(v.rent_owed)}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">Fines and other</dt><dd className="font-medium tabular-nums">{z(v.other_owed)}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">Deposit held</dt><dd className="font-medium tabular-nums">{z(v.deposit_held)} of {z(v.deposit_required)}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">1–20 days late</dt><dd className="font-medium tabular-nums">{z(v.late_1_20)}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">21+ days late</dt><dd className="font-medium tabular-nums">{z(v.late_21_plus)}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">Weekly rent</dt><dd className="font-medium whitespace-nowrap tabular-nums">{z(v.weekly_rent)}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">Rent owed</dt><dd className="font-medium whitespace-nowrap tabular-nums">{z(v.rent_owed)}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">Fines and other</dt><dd className="font-medium whitespace-nowrap tabular-nums">{z(v.other_owed)}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">Deposit held</dt><dd className="font-medium whitespace-nowrap tabular-nums">{z(v.deposit_held)} of {z(v.deposit_required)}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">1–20 days late</dt><dd className="font-medium whitespace-nowrap tabular-nums">{z(v.late_1_20)}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">21+ days late</dt><dd className="font-medium whitespace-nowrap tabular-nums">{z(v.late_21_plus)}</dd></div>
         </dl>
       </section>
 
@@ -54,12 +56,15 @@ export default async function MyRentalPage() {
       <section className="rounded-2xl border border-border bg-card p-4">
         <h2 className="mb-2 text-sm font-medium">Statement</h2>
         <ul className="divide-y divide-border text-sm">
-          {s.statement.map((l, i) => (
+          {sortStatementDesc(s.statement).map((l, i) => {
+            const tag = statementTag(l, todayInSast());
+            return (
             <li key={i} className="flex min-w-0 items-start justify-between gap-3 py-2">
-              <span className="min-w-0 break-words">{l.label}{l.reason ? <span className="block text-xs text-muted-foreground">{l.reason}</span> : null}<span className="block text-xs text-muted-foreground">{l.due_date ? `Due ${l.due_date}` : sast(l.at)}</span></span>
-              <span className="text-right tabular-nums">{z(l.amount)}<span className="block text-xs text-muted-foreground">bal {z(l.running_balance)}</span></span>
+              <span className="min-w-0 break-words">{tag === "deposit" ? <span className="mr-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">Deposit</span> : null}{tag === "scheduled" ? <span className="mr-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">Scheduled</span> : null}{l.label}{l.reason ? <span className="block text-xs text-muted-foreground">{l.reason}</span> : null}<span className="block text-xs text-muted-foreground">{l.due_date ? `Due ${dateSA(l.due_date)}` : sast(l.at)}</span></span>
+              <span className={`text-right ${AMOUNT_CLS}`}>{z(l.amount)}</span>
             </li>
-          ))}
+            );
+          })}
           {s.statement.length === 0 ? <li className="py-2 text-muted-foreground">No entries yet.</li> : null}
         </ul>
       </section>

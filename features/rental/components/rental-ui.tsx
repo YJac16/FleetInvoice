@@ -7,10 +7,15 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { zar } from "@/features/rental/lib/format";
+import { AMOUNT_CLS, inputToIso, inputToIsoDateTime, isoToInput, zar } from "@/features/rental/lib/format";
 import { cn } from "@/lib/utils";
 import { rentalCall, uploadRentalFile, rentalFileUrl } from "@/app/(dashboard)/rental-fleet/actions";
 
+
+/** Currency figure that never wraps. */
+export function Amt({ v, className }: { v: number | null | undefined; className?: string }) {
+  return <span className={cn(AMOUNT_CLS, className)}>{zar(v)}</span>;
+}
 
 export function Pill({ tone = "muted", children }: { tone?: "muted" | "ok" | "warn" | "bad"; children: ReactNode }) {
   const t = {
@@ -19,7 +24,7 @@ export function Pill({ tone = "muted", children }: { tone?: "muted" | "ok" | "wa
     warn: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
     bad: "bg-red-500/15 text-red-700 dark:text-red-300",
   }[tone];
-  return <span className={cn("inline-flex max-w-full items-center rounded-full px-2 py-0.5 text-xs font-medium", t)}>{children}</span>;
+  return <span className={cn("inline-flex max-w-full items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", t)}>{children}</span>;
 }
 
 export function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
@@ -105,7 +110,9 @@ export function ActionForm({
           } else args[f.name] = null;
         } else {
           const raw = String(fd.get(f.name) ?? "").trim();
-          args[f.name] = raw === "" ? null : f.type === "number" ? Number(raw) : f.type === "datetime-local" ? new Date(raw).toISOString() : raw;
+          if (raw !== "" && f.type === "date" && !inputToIso(raw)) { toast.error(`${f.label}: use DD/MM/YYYY`); return; }
+          if (raw !== "" && f.type === "datetime-local" && !inputToIsoDateTime(raw)) { toast.error(`${f.label}: use DD/MM/YYYY HH:MM`); return; }
+          args[f.name] = raw === "" ? null : f.type === "number" ? Number(raw) : f.type === "date" ? inputToIso(raw) : f.type === "datetime-local" ? inputToIsoDateTime(raw) : raw;
         }
       }
     } finally {
@@ -128,12 +135,22 @@ export function ActionForm({
             <textarea name={f.name} required={f.required} defaultValue={String(f.defaultValue ?? "")} className="min-h-16 w-full rounded-md border border-input bg-background p-2 text-sm text-foreground" />
           ) : f.type === "file" ? (
             <Input name={f.name} type="file" accept="image/*,application/pdf" required={f.required} />
+          ) : f.type === "date" || f.type === "datetime-local" ? (
+            <Input
+              name={f.name}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder={f.type === "date" ? "DD/MM/YYYY" : "DD/MM/YYYY HH:MM"}
+              required={f.required}
+              defaultValue={typeof f.defaultValue === "string" ? isoToInput(f.defaultValue) : ""}
+            />
           ) : (
             <Input name={f.name} type={f.type ?? "text"} step={f.type === "number" ? "0.01" : undefined} required={f.required} defaultValue={String(f.defaultValue ?? "")} />
           )}
         </Field>
       ))}
-      <div className="sm:col-span-2">
+      <div className="pb-3 sm:col-span-2">
         <Button type="submit" size="sm" disabled={pending || busy}>{pending || busy ? "Working…" : submit}</Button>
       </div>
     </form>

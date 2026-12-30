@@ -365,6 +365,8 @@ export type RentalVehicleRaw = {
 };
 
 export type RentalSignals = {
+  /** Rental vehicle status (available, rented, workshop, impounded, missing, retired). */
+  status?: string | null;
   latestOdometer: number | null;
   weeklyKm: number | null;
   openAlerts: number;
@@ -441,4 +443,86 @@ export function evaluateRentalVehicles(input: {
       arrears: r2(rows.reduce((s, r) => s + r.overdueArrears, 0)),
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Standing badges and check-in toggle rules
+// ---------------------------------------------------------------------------
+
+export type BadgeTone = "ok" | "warn" | "bad" | "muted";
+export type Badge = { label: string; tone: BadgeTone };
+
+/** Driver list badge. An ended / absconded / written-off driver is never "Paid up". */
+export function driverStanding(input: {
+  endType: string | null;
+  agreementStatus: string | null;
+  driverStatus: string | null;
+  closedDebtOpen: number;
+  closedDebtWrittenOff: number;
+  overCap: boolean;
+  overdue: number;
+}): Badge {
+  if (input.endType === "absconding") return { label: "Absconded", tone: "bad" };
+  if (input.closedDebtWrittenOff > 0) return { label: "Written off", tone: "bad" };
+  if (input.endType === "theft") return { label: "Theft", tone: "bad" };
+  if (input.endType === "termination") return { label: "Terminated", tone: "bad" };
+  if (input.closedDebtOpen > 0) return { label: "Closed debt", tone: "bad" };
+  if (input.agreementStatus === "ended" || input.driverStatus === "ended") return { label: "Ended", tone: "muted" };
+  if (input.overCap) return { label: "Over cap", tone: "bad" };
+  if (input.overdue > 0) return { label: "Overdue", tone: "warn" };
+  return { label: "Paid up", tone: "ok" };
+}
+
+/** Vehicle badge on the Rental fleet tab: a car that is off the road is never "Worth running". */
+export function vehicleBadge(status: string | null | undefined, verdict: "worth_running" | "watch" | "not_worth_it"): Badge {
+  if (status === "missing") return { label: "Missing", tone: "bad" };
+  if (status === "impounded") return { label: "Impounded", tone: "bad" };
+  if (status === "workshop") return { label: "Off road", tone: "warn" };
+  if (status === "retired") return { label: "Retired", tone: "muted" };
+  return {
+    label: VERDICT_LABELS[verdict],
+    tone: verdict === "worth_running" ? "ok" : verdict === "watch" ? "warn" : "bad",
+  };
+}
+
+/** Three-to-five word reason shown beside the badge. */
+export function vehicleShortReason(r: {
+  status?: string | null; openAlerts: number; overdueArrears: number; netCash: number; upkeepPct: number | null; downtimeDays: number; verdict: string;
+}): string {
+  if (r.status === "missing") return "Vehicle unrecovered";
+  if (r.status === "impounded") return "Held at impound";
+  if (r.status === "workshop") return "In the workshop";
+  if (r.status === "retired") return "No longer in service";
+  if (r.openAlerts > 0) return `${r.openAlerts} open alert${r.openAlerts === 1 ? "" : "s"}`;
+  if (r.netCash < 0) return "Costs exceed rent";
+  if (r.overdueArrears > 0) return "Rent overdue";
+  if (r.upkeepPct !== null && r.upkeepPct > UPKEEP_WATCH_PCT) return "Upkeep is high";
+  if (r.downtimeDays > 0) return "Days off the road";
+  return "On time";
+}
+
+/** "All OK" and the defect boxes are mutually exclusive. */
+export function setAllOk(): CheckinIssue[] {
+  return [];
+}
+export function toggleIssue(current: readonly CheckinIssue[], issue: CheckinIssue, on: boolean): CheckinIssue[] {
+  const rest = current.filter((i) => i !== issue);
+  return on ? [...rest, issue] : rest;
+}
+export const isAllOk = (issues: readonly CheckinIssue[]) => issues.length === 0;
+
+/** Fines already transferred, accepted or rejected can no longer be charged to the driver. */
+export function canChargeFine(fine: { status: string; charged_at?: string | null }): boolean {
+  return !fine.charged_at && !["transferred", "accepted", "rejected"].includes(fine.status);
+}
+
+/** Deadline line derived from the same status and date the badges use, so they cannot disagree. */
+export function fineDeadlineText(fine: { status: string; nominationDeadline: string | null }, today: string, fmt: (iso: string) => string): string {
+  if (!fine.nominationDeadline) return "No nomination deadline recorded";
+  const date = fmt(fine.nominationDeadline);
+  if (["accepted", "transferred", "rejected"].includes(fine.status)) return `Nomination deadline ${date} · resolved (${fine.status})`;
+  const d = daysBetween(today, fine.nominationDeadline);
+  if (d < 0) return `Nomination deadline ${date} · ${-d} day${d === -1 ? "" : "s"} overdue`;
+  if (d === 0) return `Nomination deadline ${date} · due today`;
+  return `Nomination deadline ${date} · in ${d} day${d === 1 ? "" : "s"}`;
 }

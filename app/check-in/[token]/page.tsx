@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { GoOpsLogo } from "@/components/brand/goops-logo";
 import { CheckinForm } from "@/features/rental/components/checkin-form";
+import { zar } from "@/features/rental/lib/format";
 import { lookupCheckin, type DriverView } from "@/lib/rental/public";
 
 export const dynamic = "force-dynamic";
@@ -34,8 +35,8 @@ export default async function CheckInPage({ params }: { params: Promise<{ token:
 }
 
 function Balance({ view }: { view: DriverView }) {
-  const z = (n: number) => `R${n.toLocaleString("en-ZA", { minimumFractionDigits: 2 })}`;
+  const z = zar;
   return (
-    <p className="mt-3 text-sm">Your balance: <strong>{z(view.balance)}</strong>{view.overdue_total > 0 ? ` (overdue ${z(view.overdue_total)})` : ""}</p>
+    <p className="mt-3 text-sm">Your balance: <strong className="whitespace-nowrap tabular-nums">{z(view.balance)}</strong>{view.overdue_total > 0 ? <span className="whitespace-nowrap tabular-nums"> (overdue {z(view.overdue_total)})</span> : null}</p>
   );
 }

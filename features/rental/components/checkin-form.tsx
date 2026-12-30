@@ -5,10 +5,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { compressImage } from "@/features/incidents/lib/image-compress";
-import { CHECKIN_ISSUES, CHECKIN_ISSUE_LABELS } from "@/lib/rental/logic";
+import { zar } from "@/features/rental/lib/format";
+import { CHECKIN_ISSUES, CHECKIN_ISSUE_LABELS, isAllOk, setAllOk, toggleIssue, type CheckinIssue } from "@/lib/rental/logic";
 import type { CheckinInfo, DriverView } from "@/lib/rental/public";
 
-const z = (n: number) => `R${n.toLocaleString("en-ZA", { minimumFractionDigits: 2 })}`;
+const z = zar;
 
 const ERRORS: Record<string, string> = {
   odometer_required: "Please enter the odometer reading.",
@@ -31,12 +32,12 @@ function Photo({ name, label, required, hint, capture }: { name: string; label: 
 
 /** 60-second weekly check-in. Photos are compressed on the phone before upload. */
 export function CheckinForm({ token, info }: { token: string; info: Extract<CheckinInfo, { status: "ok" }> }) {
-  const [issues, setIssues] = useState<string[]>([]);
+  const [issues, setIssues] = useState<CheckinIssue[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const view: DriverView = info.view;
-  const allOk = issues.length === 0;
+  const allOk = isAllOk(issues);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -91,11 +92,11 @@ export function CheckinForm({ token, info }: { token: string; info: Extract<Chec
       <div className="space-y-2 rounded-xl border border-border bg-card p-4">
         <p className="text-sm font-medium">How is the car?</p>
         <label className="flex items-center gap-2 text-sm">
-          <input type="radio" className="size-4" checked={allOk} onChange={() => setIssues([])} /> All OK
+          <input type="checkbox" className="size-4" checked={allOk} onChange={() => setIssues(setAllOk())} /> All OK
         </label>
         {CHECKIN_ISSUES.map((i) => (
           <label key={i} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="size-4" checked={issues.includes(i)} onChange={(e) => setIssues((s) => (e.target.checked ? [...s, i] : s.filter((x) => x !== i)))} />
+            <input type="checkbox" className="size-4" checked={issues.includes(i)} onChange={(e) => setIssues((s) => toggleIssue(s, i, e.target.checked))} />
             {CHECKIN_ISSUE_LABELS[i]}
           </label>
         ))}
@@ -105,8 +106,8 @@ export function CheckinForm({ token, info }: { token: string; info: Extract<Chec
 
       <div className="space-y-2 rounded-xl border border-border bg-card p-4">
         <p className="text-sm font-medium">Your account</p>
-        <p className="text-sm">Balance: <strong>{z(view.balance)}</strong>{view.overdue_total > 0 ? <span className="text-red-700 dark:text-red-300"> · overdue {z(view.overdue_total)}</span> : null}</p>
-        <p className="text-xs text-muted-foreground">Weekly rent {z(view.weekly_rent)} · deposit held {z(view.deposit_held)}</p>
+        <p className="text-sm">Balance: <strong className="whitespace-nowrap tabular-nums">{z(view.balance)}</strong>{view.overdue_total > 0 ? <span className="whitespace-nowrap tabular-nums text-red-700 dark:text-red-300"> · overdue {z(view.overdue_total)}</span> : null}</p>
+        <p className="text-xs text-muted-foreground">Weekly rent <span className="whitespace-nowrap tabular-nums">{z(view.weekly_rent)}</span> · deposit held <span className="whitespace-nowrap tabular-nums">{z(view.deposit_held)}</span></p>
         <details>
           <summary className="cursor-pointer text-sm text-primary">I paid (optional proof)</summary>
           <div className="mt-2 space-y-2">

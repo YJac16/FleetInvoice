@@ -23,7 +23,7 @@ import { offRoadVehicleIds, sastToday } from "@/features/vehicles/lib/incident-o
 import { listVehicleIncidentSummaries } from "@/services/incidents.service";
 import { VehicleDocumentsDialog } from "@/features/vehicles/components/vehicle-documents-dialog";
 import { useComplianceScanAssist } from "@/hooks/use-compliance-scan-assist";
-import { listOpenDriverVehicleAssignments } from "@/services/driver-vehicle-assignment.service";
+import { listActiveRentalHolders, listOpenDriverVehicleAssignments } from "@/services/driver-vehicle-assignment.service";
 import { useActiveOrgId } from "@/hooks/use-active-org-id";
 import { useEntityOptions } from "@/hooks/use-entity-options";
 import { VEHICLE_TYPE_LABELS } from "@/lib/constants";
@@ -85,6 +85,17 @@ export function VehiclesPage() {
     enabled: Boolean(organisationId),
   });
 
+  // Rental cars have no staff assignment: their holder comes from the active rental agreement (admins only; empty otherwise).
+  const rentalHoldersQuery = useQuery({
+    queryKey: ["rental-holders", organisationId],
+    queryFn: () => listActiveRentalHolders(organisationId!),
+    enabled: Boolean(organisationId) && fleet !== "staff_travel",
+  });
+  const rentalHolder = useMemo(
+    () => new Map((rentalHoldersQuery.data ?? []).map((r) => [r.vehicle_id, r.driver_name])),
+    [rentalHoldersQuery.data]
+  );
+
   const incidentView = useVehicleIncidentAccess();
   const incidentsQuery = useQuery({
     queryKey: ["vehicle-incidents", organisationId, "all"],
@@ -128,7 +139,9 @@ export function VehiclesPage() {
         id: "assigned_driver",
         header: "Assigned driver",
         cell: ({ row }) =>
-          assignmentByVehicle.get(row.original.id)?.drivers?.full_name ?? "—",
+          assignmentByVehicle.get(row.original.id)?.drivers?.full_name ??
+          rentalHolder.get(row.original.id) ??
+          "—",
       },
       {
         accessorKey: "operating_permit_expires_on",
@@ -171,7 +184,7 @@ export function VehiclesPage() {
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
       },
     ],
-    [assignmentByVehicle, offRoad]
+    [assignmentByVehicle, offRoad, rentalHolder]
   );
 
   return (

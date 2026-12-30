@@ -6,8 +6,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { rentalCall } from "@/app/(dashboard)/rental-fleet/actions";
-import { ActionForm, Field, OpenFile, Pill, Section, useRentalAct } from "@/features/rental/components/rental-ui";
-import { zar } from "@/features/rental/lib/format";
+import { ActionForm, Amt, Field, OpenFile, Pill, Section, useRentalAct } from "@/features/rental/components/rental-ui";
+import { dateSA, dateTimeSA, inputToIsoDateTime } from "@/features/rental/lib/format";
 import { todayInSast } from "@/lib/profitability/engine";
 import { VEHICLE_STATUSES, VEHICLE_STATUS_LABELS, renewalBand } from "@/lib/rental/logic";
 
@@ -27,7 +27,7 @@ export function VehiclePanel({ vehicle, profile, cover, named, compliance, impou
     const b = band(d);
     return (
       <li className="flex flex-wrap items-center gap-2">
-        <span>{label}: {d ?? "not set"}</span>
+        <span>{label}: {d ? dateSA(d) : "not set"}</span>
         {!d ? <Pill tone="bad">Missing</Pill> : b?.band === "expired" ? <Pill tone="bad">Expired</Pill> : b ? <Pill tone={b.band === 7 ? "bad" : "warn"}>{b.daysLeft} days</Pill> : <Pill tone="ok">OK</Pill>}
       </li>
     );
@@ -41,21 +41,21 @@ export function VehiclePanel({ vehicle, profile, cover, named, compliance, impou
             { name: "p_status", label: "Status", type: "select", required: true, defaultValue: profile?.status ?? "available", options: VEHICLE_STATUSES.map((s) => ({ value: s, label: VEHICLE_STATUS_LABELS[s] })) },
             { name: "p_note", label: "Note" },
           ]} />
-          <ul className="space-y-1 text-xs text-muted-foreground">{log.map((l) => <li key={l.id}>{String(l.created_at).slice(0, 10)} · {l.status}{l.note ? ` – ${l.note}` : ""}</li>)}</ul>
+          <ul className="space-y-1 text-xs text-muted-foreground">{log.map((l) => <li key={l.id}>{dateSA(l.created_at)} · {l.status}{l.note ? ` – ${l.note}` : ""}</li>)}</ul>
         </Section>
         <Section title="Who had the car?">
           <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={async (e) => {
             e.preventDefault();
-            const at = String(new FormData(e.currentTarget).get("at") ?? "");
-            if (!at) return;
-            const r = await rentalCall({ fn: "rental_who_had_vehicle", args: { p_vehicle: vehicle.id, p_at: new Date(at).toISOString() } });
+            const at = inputToIsoDateTime(String(new FormData(e.currentTarget).get("at") ?? ""));
+            if (!at) return toast.error("Use DD/MM/YYYY HH:MM");
+            const r = await rentalCall({ fn: "rental_who_had_vehicle", args: { p_vehicle: vehicle.id, p_at: at } });
             if (!r.ok) return toast.error(r.error);
             setWho((r.data as R[]) ?? []);
           }}>
-            <Field label="Date and time"><Input name="at" type="datetime-local" required /></Field>
+            <Field label="Date and time (DD/MM/YYYY HH:MM)"><Input name="at" type="text" inputMode="numeric" placeholder="DD/MM/YYYY HH:MM" required /></Field>
             <Button size="sm" type="submit">Look up</Button>
           </form>
-          {who ? (who.length ? who.map((w) => <p key={w.agreement_id}>{w.driver_name} (since {String(w.since).slice(0, 16).replace("T", " ")})</p>) : <p className="text-muted-foreground">Nobody held the car then.</p>) : null}
+          {who ? (who.length ? who.map((w) => <p key={w.agreement_id}>{w.driver_name} (since {dateTimeSA(w.since)})</p>) : <p className="text-muted-foreground">Nobody held the car then.</p>) : null}
         </Section>
         <Section title="Key, tracker & notes (admin only)">
           <ActionForm fn="rental_save_vehicle_profile" fixed={{ p_vehicle: vehicle.id }} submit="Save" fields={[
@@ -84,7 +84,7 @@ export function VehiclePanel({ vehicle, profile, cover, named, compliance, impou
           ]} />
         </Section>
         <Section title="Insurance cover">
-          {cover ? <p className="break-words">{cover.insurer} · {cover.policy_number} · {cover.valid_from} to {cover.valid_to} · {cover.covers_vehicle ? "covers this car" : "does NOT cover this car"} · {named.length} named driver(s) <OpenFile path={cover.document_path} label="policy" /></p> : <p className="text-muted-foreground">No cover recorded. Handover stays blocked.</p>}
+          {cover ? <p className="break-words">{cover.insurer} · {cover.policy_number} · {dateSA(cover.valid_from)} to {dateSA(cover.valid_to)} · {cover.covers_vehicle ? "covers this car" : "does NOT cover this car"} · {named.length} named driver(s) <OpenFile path={cover.document_path} label="policy" /></p> : <p className="text-muted-foreground">No cover recorded. Handover stays blocked.</p>}
           <ActionForm fn="rental_save_insurance" fixed={{ p_id: cover?.id ?? null, p_vehicle: vehicle.id, p_named: named }} submit="Save cover" fields={[
             { name: "p_insurer", label: "Insurer", required: true, defaultValue: cover?.insurer ?? "" },
             { name: "p_policy", label: "Policy number", required: true, defaultValue: cover?.policy_number ?? "" },
@@ -101,7 +101,7 @@ export function VehiclePanel({ vehicle, profile, cover, named, compliance, impou
         </Section>
         <Section title="Impound">
           {impounds.map((i) => (
-            <p key={i.id} className="break-words text-xs">{i.impounded_on} · {i.place} · fees {zar(Number(i.fees))} paid by {i.fee_payer} · {i.released_on ? `released ${i.released_on}` : "still impounded"} <OpenFile path={i.release_papers_path} label="release papers" /></p>
+            <p key={i.id} className="break-words text-xs">{dateSA(i.impounded_on)} · {i.place} · fees <Amt v={Number(i.fees)} /> paid by {i.fee_payer} · {i.released_on ? `released ${dateSA(i.released_on)}` : "still impounded"} <OpenFile path={i.release_papers_path} label="release papers" /></p>
           ))}
           <ActionForm fn="rental_save_impound" fixed={{ p_id: null, p_vehicle: vehicle.id, p_driver: null, p_reduced_rent: null, p_notes: null }} submit="Record impound" fields={[
             { name: "p_place", label: "Place", required: true },

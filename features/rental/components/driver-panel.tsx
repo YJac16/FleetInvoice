@@ -6,9 +6,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { shareCheckin } from "@/app/(dashboard)/rental-fleet/actions";
 import { HandoverForm } from "@/features/rental/components/handover-form";
-import { ActionForm, OpenFile, Pill, Section, useRentalAct } from "@/features/rental/components/rental-ui";
-import { END_TYPE_LABELS, END_TYPES, FINE_FLAG_LABELS, fineFlag, DRIVER_STATUSES, DRIVER_STATUS_LABELS, ODOMETER_FLAG_LABELS, CHECKIN_ISSUE_LABELS, type CheckinIssue } from "@/lib/rental/logic";
-import { zar } from "@/features/rental/lib/format";
+import { ActionForm, Amt, OpenFile, Pill, Section, useRentalAct } from "@/features/rental/components/rental-ui";
+import { canChargeFine, fineDeadlineText, END_TYPE_LABELS, END_TYPES, FINE_FLAG_LABELS, fineFlag, DRIVER_STATUSES, DRIVER_STATUS_LABELS, ODOMETER_FLAG_LABELS, CHECKIN_ISSUE_LABELS, type CheckinIssue } from "@/lib/rental/logic";
+import { AMOUNT_CLS, dateSA, dateTimeSA, sortStatementDesc, statementTag, zar } from "@/features/rental/lib/format";
 import { todayInSast } from "@/lib/profitability/engine";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -26,6 +26,7 @@ export function DriverPanel(props: {
   const today = todayInSast();
   const [share, setShare] = useState<{ waUrl: string; link: string } | null>(null);
   const missing = gate.filter((g) => !g.ok);
+  const gateSorted = [...gate].sort((x, y) => Number(x.ok) - Number(y.ok) || (x.sort_order ?? 0) - (y.sort_order ?? 0));
   const holding = handovers[0]?.kind === "handover";
   const driverVeh = vehicles.map((v) => ({ value: v.id, label: v.label }));
 
@@ -54,7 +55,7 @@ export function DriverPanel(props: {
                   ]} />
                 </div>
               ) : null}
-              {Number(p.closed_debt) > 0 ? <p className="text-muted-foreground">Closed-rental debt: {zar(Number(p.closed_debt))} (outside active arrears)</p> : null}
+              {Number(p.closed_debt) > 0 ? <p className="text-muted-foreground">Closed-rental debt: <Amt v={Number(p.closed_debt)} /> (outside active arrears)</p> : null}
             </>
           ) : <p className="text-muted-foreground">No account yet. Create an agreement first.</p>}
         </Section>
@@ -71,7 +72,7 @@ export function DriverPanel(props: {
           ]} />
           {payments.filter((x) => x.status === "pending").map((x) => (
             <div key={x.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-2">
-              <span className="break-words">Proof of {zar(Number(x.amount))} · {x.reference ?? "no reference"} <OpenFile path={x.proof_path} label="proof" /></span>
+              <span className="break-words">Proof of <Amt v={Number(x.amount)} /> · {x.reference ?? "no reference"} <OpenFile path={x.proof_path} label="proof" /></span>
               <span className="flex gap-2">
                 <Button size="sm" disabled={pending} onClick={() => act("rental_confirm_payment", { p_payment: x.id, p_amount: Number(x.amount) }, "Payment confirmed")}>Confirm</Button>
                 <Button size="sm" variant="outline" disabled={pending} onClick={() => { const r = window.prompt("Reason for rejecting?"); if (r) act("rental_reject_payment", { p_payment: x.id, p_reason: r }, "Rejected"); }}>Reject</Button>
@@ -93,15 +94,21 @@ export function DriverPanel(props: {
         <Section title="Statement">
           <div className="max-h-96 overflow-auto">
             <table className="w-full text-xs">
-              <thead className="text-left text-muted-foreground"><tr><th className="py-1 pr-2">Date (due or paid)</th><th className="pr-2">Entry</th><th className="pr-2 text-right">Amount</th></tr></thead>
+              <thead className="text-left text-muted-foreground"><tr><th className="py-1 pr-2">Date</th><th className="pr-2">Entry</th><th className="pr-2 text-right">Amount</th></tr></thead>
               <tbody>
-                {ledger.map((l) => (
-                  <tr key={l.id} className="border-t border-border align-top">
-                    <td className="py-1 pr-2 whitespace-nowrap">{String(l.due_date ?? l.created_at).slice(0, 10)}</td>
-                    <td className="pr-2 break-words">{String(l.entry_type).replace(/_/g, " ")}{l.bucket !== "account" ? ` (${l.bucket})` : ""}{l.reason ? ` – ${l.reason}` : ""} <OpenFile path={l.document_path} label="doc" /></td>
-                    <td className="text-right tabular-nums">{zar(Number(l.amount))}</td>
-                  </tr>
-                ))}
+                {sortStatementDesc(ledger).map((l) => {
+                  const tag = statementTag(l, today);
+                  return (
+                    <tr key={l.id} className="border-t border-border align-top">
+                      <td className="py-1 pr-2 whitespace-nowrap">{dateSA(l.due_date ?? l.created_at)}</td>
+                      <td className="pr-2 break-words">
+                        {tag === "deposit" ? <Pill tone="muted">Deposit</Pill> : null}{tag === "scheduled" ? <Pill tone="warn">Scheduled</Pill> : null}{tag ? " " : ""}
+                        {String(l.entry_type).replace(/_/g, " ")}{l.bucket === "closed_debt" ? " (closed debt)" : ""}{l.reason ? ` – ${l.reason}` : ""} <OpenFile path={l.document_path} label="doc" />
+                      </td>
+                      <td className={`text-right ${AMOUNT_CLS}`}>{zar(Number(l.amount))}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -130,7 +137,7 @@ export function DriverPanel(props: {
         <Section title="Agreement">
           {a ? (
             <p className="break-words">
-              {zar(Number(a.weekly_rent))}/week · pay day {a.payment_day} · deposit {zar(Number(a.deposit_required))} · {a.status}
+              <Amt v={Number(a.weekly_rent)} />/week · pay day {a.payment_day} · deposit <Amt v={Number(a.deposit_required)} /> · {a.status}
               {a.signed_at ? <> · signed <OpenFile path={a.signed_document_path} label="agreement" /></> : " · not signed"}
             </p>
           ) : <p className="text-muted-foreground">No agreement yet.</p>}
@@ -172,7 +179,7 @@ export function DriverPanel(props: {
                 {missing.length ? `Blocked: ${missing.length} item(s) missing. There is no override.` : "All checks pass. Handover is allowed."}
               </p>
               <ul className="space-y-1">
-                {gate.map((g) => (
+                {gateSorted.map((g) => (
                   <li key={g.item_key} className="flex min-w-0 items-start gap-2">
                     <Pill tone={g.ok ? "ok" : "bad"}>{g.ok ? "OK" : "Missing"}</Pill>
                     <span className="break-words">{g.label}{g.detail ? <span className="text-xs text-muted-foreground"> – {g.detail}</span> : null}</span>
@@ -229,7 +236,7 @@ export function DriverPanel(props: {
             {checkins.map((c) => (
               <li key={c.id} className="rounded-md border border-border p-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span>{String(c.submitted_at).slice(0, 16).replace("T", " ")} · {c.odometer} km</span>
+                  <span>{dateTimeSA(c.submitted_at)} · {c.odometer} km</span>
                   {c.odometer_status === "flagged" ? <Pill tone="warn">Flagged: {(c.odometer_flags as string[]).map((f) => ODOMETER_FLAG_LABELS[f] ?? f).join(", ")}</Pill> : <Pill tone="ok">{c.odometer_status}</Pill>}
                   {c.all_ok ? <Pill tone="ok">All OK</Pill> : <Pill tone={c.needs_attention ? "bad" : "warn"}>{(c.issues as string[]).map((i) => CHECKIN_ISSUE_LABELS[i as CheckinIssue] ?? i).join(", ")}</Pill>}
                 </div>
@@ -253,17 +260,17 @@ export function DriverPanel(props: {
             return (
               <div key={f.id} className="space-y-1 rounded-md border border-border p-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{f.notice_number ?? "No notice no."}</span><span>{zar(Number(f.amount))}</span><Pill>{f.status}</Pill>
+                  <span className="font-medium">{f.notice_number ?? "No notice no."}</span><Amt v={Number(f.amount)} /><Pill tone={["accepted", "transferred"].includes(f.status) ? "ok" : f.status === "rejected" ? "muted" : "warn"}>{String(f.status).replace(/^./, (c: string) => c.toUpperCase())}</Pill>
                   {f.charged_at ? <Pill tone="warn">Charged to driver</Pill> : null}
                   {flag ? <Pill tone={flag.level === "seven_days" ? "warn" : "bad"}>{FINE_FLAG_LABELS[flag.level]}</Pill> : null}
                   <OpenFile path={f.document_path} label="notice" />
                 </div>
-                <p className="text-muted-foreground">Nomination deadline {f.nomination_deadline ?? "—"}</p>
+                <p className="text-muted-foreground">{fineDeadlineText({ status: f.status, nominationDeadline: f.nomination_deadline }, today, dateSA)}</p>
                 <div className="flex flex-wrap gap-2">
                   {FINE_STATUSES.filter((s) => s !== f.status).map((s) => (
                     <Button key={s} size="sm" variant="outline" disabled={pending} onClick={() => act("rental_set_fine_status", { p_fine: f.id, p_status: s, p_note: null }, `Marked ${s}`)}>{s}</Button>
                   ))}
-                  {!f.charged_at ? <Button size="sm" disabled={pending} onClick={() => { const r = window.prompt("Reason for charging the driver?"); if (r) act("rental_charge_fine", { p_fine: f.id, p_reason: r, p_document_path: f.document_path, p_instalments: null }, "Charged to driver"); }}>Charge driver</Button> : null}
+                  {canChargeFine({ status: f.status, charged_at: f.charged_at }) ? <Button size="sm" disabled={pending} onClick={() => { const r = window.prompt("Reason for charging the driver?"); if (r) act("rental_charge_fine", { p_fine: f.id, p_reason: r, p_document_path: f.document_path, p_instalments: null }, "Charged to driver"); }}>Charge driver</Button> : null}
                 </div>
               </div>
             );
@@ -326,7 +333,7 @@ function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="break-words font-medium tabular-nums">{value}</p>
+      <p className={`font-medium ${AMOUNT_CLS}`}>{value}</p>
     </div>
   );
 }

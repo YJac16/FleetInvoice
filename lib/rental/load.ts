@@ -1,5 +1,6 @@
 import "server-only";
 
+import { dateSA, zar } from "@/features/rental/lib/format";
 import type { RentalAccess } from "@/lib/rental/server";
 import { mapCostItem, mapIncident, type CostItemRow, type IncidentRpcRow } from "@/lib/profitability/mappers";
 import { addDays, todayInSast, type DateRange } from "@/lib/profitability/engine";
@@ -9,6 +10,8 @@ import {
   fineFlag,
   missedCheckins,
   renewalBand,
+  driverStanding,
+  type Badge,
   type RentalSignals,
   type RentalVehicleRaw,
 } from "@/lib/rental/logic";
@@ -28,7 +31,7 @@ export type RentalOverview = {
   items: ActionItem[];
   drivers: {
     id: string; name: string; vehicle: string | null; vehicleId: string | null; status: string; agreementId: string | null;
-    balance: number; overdue: number; depositHeld: number; overCap: boolean; closedDebt: number; weeklyRent: number;
+    balance: number; overdue: number; depositHeld: number; overCap: boolean; closedDebt: number; weeklyRent: number; standing: Badge;
   }[];
   vehicles: { id: string; name: string; registration: string | null; status: string }[];
 };
@@ -37,7 +40,7 @@ export async function loadRentalOverview(access: Ok): Promise<RentalOverview> {
   const { supabase, organisationId: org } = access;
   const today = todayInSast();
   const weekStart = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
-  const [pos, veh, drv, vprof, dprof, fines, pays, checkins, agreements, settings] = await Promise.all([
+  const [pos, veh, drv, vprof, dprof, fines, pays, checkins, agreements, settings, debtRows] = await Promise.all([
     supabase.rpc("rental_positions", { p_org: org }),
     supabase.from("vehicles").select("id,name,registration_number,license_disc_expires_on,operating_permit_expires_on").eq("organisation_id", org).eq("fleet_label", "rental_fleet").is("deleted_at", null),
     supabase.from("drivers").select("id,full_name,license_expires_on,pdp_expires_on").eq("organisation_id", org).eq("fleet_label", "rental_fleet").is("deleted_at", null),
@@ -46,8 +49,9 @@ export async function loadRentalOverview(access: Ok): Promise<RentalOverview> {
     supabase.from("rental_fines").select("id,driver_id,notice_number,status,nomination_deadline").eq("organisation_id", org),
     supabase.from("rental_payments").select("id,driver_id,amount,status,source,received_on,confirmed_at").eq("organisation_id", org),
     supabase.from("rental_checkins").select("id,agreement_id,week_start,odometer_status,needs_attention,acknowledged_at,issues").eq("organisation_id", org),
-    supabase.from("rental_agreements").select("id,driver_id,vehicle_id,start_date,end_date,status,weekly_rent").eq("organisation_id", org),
+    supabase.from("rental_agreements").select("id,driver_id,vehicle_id,start_date,end_date,status,weekly_rent,end_type,created_at").eq("organisation_id", org).order("created_at", { ascending: false }),
     supabase.from("rental_settings").select("*").eq("organisation_id", org).maybeSingle(),
+    supabase.from("rental_closed_debts").select("driver_id,amount,status").eq("organisation_id", org),
   ]);
   for (const r of [pos, veh, drv, vprof, dprof, fines, pays, checkins, agreements]) if (r.error) throw new Error(r.error.message);
 
@@ -59,6 +63,10 @@ export async function loadRentalOverview(access: Ok): Promise<RentalOverview> {
   const items: ActionItem[] = [];
 
   const positions = (pos.data ?? []) as Record<string, unknown>[];
+  const latestAgreement = new Map<string, { status: string; end_type: string | null }>();
+  for (const a of agreements.data ?? []) if (!latestAgreement.has(a.driver_id as string)) latestAgreement.set(a.driver_id as string, { status: a.status as string, end_type: (a.end_type as string) ?? null });
+  const debtSum = (id: string, wanted: (st: string) => boolean) =>
+    (debtRows.data ?? []).filter((d) => d.driver_id === id && wanted(String(d.status))).reduce((t, d) => t + num(d.amount), 0);
   const drivers = positions.map((p) => ({
     id: p.driver_id as string,
     name: (p.driver_name as string) ?? dName.get(p.driver_id as string) ?? "Driver",
@@ -68,6 +76,14 @@ export async function loadRentalOverview(access: Ok): Promise<RentalOverview> {
     agreementId: (p.agreement_id as string) ?? null,
     balance: num(p.balance), overdue: num(p.overdue_total), depositHeld: num(p.deposit_held),
     overCap: p.over_cap === true, closedDebt: num(p.closed_debt), weeklyRent: num(p.weekly_rent),
+    standing: driverStanding({
+      endType: latestAgreement.get(p.driver_id as string)?.end_type ?? null,
+      agreementStatus: latestAgreement.get(p.driver_id as string)?.status ?? (p.agreement_status as string) ?? null,
+      driverStatus: dStatus.get(p.driver_id as string) ?? null,
+      closedDebtOpen: debtSum(p.driver_id as string, (st) => st === "open"),
+      closedDebtWrittenOff: debtSum(p.driver_id as string, (st) => st === "written_off"),
+      overCap: p.over_cap === true, overdue: num(p.overdue_total),
+    }),
   }));
   const arrears = positions.reduce<{ current: number; late1: number; late21: number }>(
     (a, p) => ({ current: a.current + num(p.current_due), late1: a.late1 + num(p.late_1_20), late21: a.late21 + num(p.late_21_plus) }),
@@ -75,7 +91,7 @@ export async function loadRentalOverview(access: Ok): Promise<RentalOverview> {
   );
   for (const d of drivers) {
     if (d.overCap) items.push({ key: `cap-${d.id}`, level: "urgent", title: `${d.name} is over the arrears cap`, detail: "New handovers are blocked until you review.", href: `/rental-fleet/drivers/${d.id}` });
-    if (d.closedDebt > 0) items.push({ key: `cd-${d.id}`, level: "info", title: `${d.name}: closed-rental debt`, detail: `R${d.closedDebt.toFixed(2)} to collect or write off.`, href: `/rental-fleet/drivers/${d.id}` });
+    if (d.closedDebt > 0) items.push({ key: `cd-${d.id}`, level: "info", title: `${d.name}: closed-rental debt`, detail: `${zar(d.closedDebt)} to collect or write off.`, href: `/rental-fleet/drivers/${d.id}` });
   }
 
   const pendingProofs = (pays.data ?? []).filter((p) => p.status === "pending");
@@ -84,7 +100,7 @@ export async function loadRentalOverview(access: Ok): Promise<RentalOverview> {
 
   for (const f of fines.data ?? []) {
     const flag = fineFlag({ status: f.status as string, nominationDeadline: (f.nomination_deadline as string) ?? null }, today);
-    if (flag) items.push({ key: `fine-${f.id}`, level: flag.level === "seven_days" ? "warn" : "urgent", title: `Fine ${f.notice_number ?? ""} – ${dName.get(f.driver_id as string) ?? "driver"}`, detail: flag.daysLeft < 0 ? `Nomination deadline passed ${-flag.daysLeft} day(s) ago` : `Nomination deadline in ${flag.daysLeft} day(s)`, href: `/rental-fleet/drivers/${f.driver_id}` });
+    if (flag) items.push({ key: `fine-${f.id}`, level: flag.level === "seven_days" ? "warn" : "urgent", title: `Fine ${f.notice_number ?? ""} – ${dName.get(f.driver_id as string) ?? "driver"}`, detail: flag.daysLeft < 0 ? `Nomination deadline ${dateSA(f.nomination_deadline as string)} · ${-flag.daysLeft} day(s) overdue` : `Nomination deadline ${dateSA(f.nomination_deadline as string)} · in ${flag.daysLeft} day(s)`, href: `/rental-fleet/drivers/${f.driver_id}` });
   }
 
   const s = (settings.data ?? {}) as Record<string, unknown>;
@@ -141,15 +157,17 @@ export type RentalProfitabilityData = ReturnType<typeof evaluateRentalVehicles> 
 export async function loadRentalProfitability(access: Ok, range: DateRange): Promise<RentalProfitabilityData> {
   const { supabase, organisationId: org } = access;
   const rpcArgs = { p_organisation_id: org, p_from: range.from, p_to: range.to };
-  const [rows, items, incidents, checkins] = await Promise.all([
+  const [rows, items, incidents, checkins, vprof] = await Promise.all([
     supabase.rpc("rental_profitability_rows", { p_org: org, p_from: range.from, p_to: range.to }),
     supabase.from("vehicle_cost_items").select("id, vehicle_id, kind, name, frequency, amount, start_date, end_date").eq("organisation_id", org),
     supabase.rpc("profitability_incidents", rpcArgs),
     supabase.from("rental_checkins").select("vehicle_id,submitted_at,odometer,corrected_odometer,odometer_status,needs_attention,acknowledged_at").eq("organisation_id", org).order("submitted_at", { ascending: false }),
+    supabase.from("rental_vehicle_profiles").select("vehicle_id,status").eq("organisation_id", org),
   ]);
-  for (const r of [rows, items, incidents, checkins]) if (r.error) throw new Error(r.error.message);
+  for (const r of [rows, items, incidents, checkins, vprof]) if (r.error) throw new Error(r.error.message);
 
   const signals = new Map<string, RentalSignals>();
+  for (const v of vprof.data ?? []) signals.set(v.vehicle_id as string, { status: v.status as string, latestOdometer: null, weeklyKm: null, openAlerts: 0 });
   const seen = new Map<string, number[]>();
   for (const c of checkins.data ?? []) {
     const id = c.vehicle_id as string;

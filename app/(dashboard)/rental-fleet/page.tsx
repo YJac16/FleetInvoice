@@ -19,7 +19,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
     <Card>
       <CardContent className="space-y-1 p-4">
         <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="break-words text-xl font-semibold tabular-nums">{value}</p>
+        <p className="whitespace-nowrap text-xl font-semibold tabular-nums">{value}</p>
         {sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
       </CardContent>
     </Card>
@@ -80,7 +80,7 @@ export default async function RentalFleetPage() {
                     <p className="break-words text-xs text-muted-foreground">{d.vehicle ?? "No car"} · {DRIVER_STATUS_LABELS[d.status as RentalDriverStatus] ?? d.status}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {d.overCap ? <Pill tone="bad">Over cap</Pill> : d.overdue > 0 ? <Pill tone="warn">Overdue {zar(d.overdue)}</Pill> : <Pill tone="ok">Paid up</Pill>}
+                    <Pill tone={d.standing.tone}>{d.standing.label}{d.standing.label === "Overdue" ? ` ${zar(d.overdue)}` : d.standing.label === "Closed debt" || d.standing.label === "Absconded" || d.standing.label === "Written off" ? (d.closedDebt > 0 ? ` ${zar(d.closedDebt)}` : "") : ""}</Pill>
                   </div>
                 </li>
               ))}

@@ -3,16 +3,18 @@
 import Link from "next/link";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { pct, zar } from "@/features/profitability/lib/format";
-import { VERDICT_LABELS } from "@/lib/rental/logic";
+import { pct } from "@/features/profitability/lib/format";
+import { AMOUNT_CLS, zar } from "@/features/rental/lib/format";
+import { vehicleBadge, vehicleShortReason, type BadgeTone } from "@/lib/rental/logic";
 import type { RentalProfitabilityData } from "@/lib/rental/load";
 import { cn } from "@/lib/utils";
 
-const verdictCls = {
-  worth_running: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-  watch: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  not_worth_it: "bg-red-500/15 text-red-700 dark:text-red-300",
-} as const;
+const toneCls: Record<BadgeTone, string> = {
+  ok: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  warn: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  bad: "bg-red-500/15 text-red-700 dark:text-red-300",
+  muted: "bg-muted text-muted-foreground",
+};
 
 /** Per rental car: rent collected, owner fuel R0 (driver pays), upkeep, vehicle costs, arrears, net cash and monitoring signals. */
 export function RentalProfitabilityView({ data }: { data: RentalProfitabilityData }) {
@@ -29,7 +31,7 @@ export function RentalProfitabilityView({ data }: { data: RentalProfitabilityDat
           <Card key={t} className="rounded-2xl shadow-none">
             <CardContent className="space-y-1 p-4">
               <p className="text-xs text-muted-foreground">{t}</p>
-              <p className="break-words text-xl font-semibold tabular-nums">{v}</p>
+              <p className={cn("text-xl font-semibold", AMOUNT_CLS)}>{v}</p>
             </CardContent>
           </Card>
         ))}
@@ -43,7 +45,15 @@ export function RentalProfitabilityView({ data }: { data: RentalProfitabilityDat
                 <Link href={`/rental-fleet/vehicles/${r.vehicleId}`} className="min-w-0 font-medium break-words hover:underline">
                   {r.vehicleName}{r.registration ? ` · ${r.registration}` : ""}
                 </Link>
-                <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", verdictCls[r.verdict])}>{VERDICT_LABELS[r.verdict]}</span>
+                {(() => {
+                  const b = vehicleBadge(r.status, r.verdict);
+                  return (
+                    <span className="flex items-center gap-1.5">
+                      <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", toneCls[b.tone])}>{b.label}</span>
+                      <span className="text-xs text-muted-foreground">· {vehicleShortReason(r)}</span>
+                    </span>
+                  );
+                })()}
               </div>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                 {([
@@ -61,7 +71,7 @@ export function RentalProfitabilityView({ data }: { data: RentalProfitabilityDat
                 ] as const).map(([k, v]) => (
                   <div key={k} className="min-w-0">
                     <dt className="text-xs text-muted-foreground">{k}</dt>
-                    <dd className={cn("break-words font-medium tabular-nums", k === "Net cash" && r.netCash < 0 && "text-red-700 dark:text-red-300")}>{v}</dd>
+                    <dd className={cn("font-medium", AMOUNT_CLS, k === "Net cash" && r.netCash < 0 && "text-red-700 dark:text-red-300")}>{v}</dd>
                   </div>
                 ))}
               </dl>
