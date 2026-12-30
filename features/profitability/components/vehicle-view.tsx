@@ -107,13 +107,13 @@ export function VehicleView({ data, includeDrafts }: { data: VehicleEvaluation; 
             </p>
           ) : (
             <>
-              <div className="hidden overflow-x-auto lg:block">
-                <table className="w-full text-sm">
+              <div className="hidden overflow-x-auto overscroll-x-contain lg:block">
+                <table className="w-full min-w-max text-sm">
                   <thead className="text-left text-xs text-muted-foreground">
                     <tr className="border-b">
                       <th className="px-4 py-2 font-medium">Vehicle</th>
                       {["Revenue", "Fuel", "Maint.", "Driver pay", "Finance", "Insurance", "Accidents", "Custom", "Profit"].map((h) => (
-                        <th key={h} className="px-2 py-2 text-right font-medium">{h}</th>
+                        <th key={h} className="whitespace-nowrap px-2 py-2 text-right font-medium">{h}</th>
                       ))}
                       <th className="px-4 py-2 font-medium">Rating</th>
                     </tr>
@@ -127,15 +127,15 @@ export function VehicleView({ data, includeDrafts }: { data: VehicleEvaluation; 
                             {v.vehicleRegistration ?? "No plate"} · {v.trips} {v.trips === 1 ? "trip" : "trips"}
                           </div>
                         </td>
-                        <td className="px-2 py-2.5 text-right">{zar(v.revenue)}</td>
-                        <td className="px-2 py-2.5 text-right"><Money value={v.fuelCost} /></td>
-                        <td className="px-2 py-2.5 text-right">{zar(v.maintenanceCost)}</td>
-                        <td className="px-2 py-2.5 text-right">{zar(v.driverPay)}</td>
-                        <td className="px-2 py-2.5 text-right">{v.hasFinance ? zar(v.financeCost) : "—"}</td>
-                        <td className="px-2 py-2.5 text-right">{v.hasInsurance ? zar(v.insuranceCost) : "—"}</td>
-                        <td className="px-2 py-2.5 text-right">{zar(v.accidentCost)}</td>
-                        <td className="px-2 py-2.5 text-right" title={v.customLines.map((c) => `${c.name} ${zar(c.amount)}`).join(", ")}>{zar(v.customCost)}</td>
-                        <td className="px-2 py-2.5 text-right"><ProfitText v={v} /></td>
+                        <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums">{zar(v.revenue)}</td>
+                        <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums"><Money value={v.fuelCost} /></td>
+                        <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums">{zar(v.maintenanceCost)}</td>
+                        <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums">{zar(v.driverPay)}</td>
+                        <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums">{v.hasFinance ? zar(v.financeCost) : "—"}</td>
+                        <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums">{v.hasInsurance ? zar(v.insuranceCost) : "—"}</td>
+                        <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums">{zar(v.accidentCost)}</td>
+                        <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums" title={v.customLines.map((c) => `${c.name} ${zar(c.amount)}`).join(", ")}>{zar(v.customCost)}</td>
+                        <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums"><ProfitText v={v} /></td>
                         <td className="px-4 py-2.5">
                           <VehicleBadge v={v} />
                           {v.rating === "rated" || v.rating === "unrated" ? (
